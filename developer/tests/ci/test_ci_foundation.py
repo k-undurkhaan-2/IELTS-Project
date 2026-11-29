@@ -27,6 +27,7 @@ import unittest
 import unicodedata
 import uuid
 from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -276,6 +277,3080 @@ def _resolved_local_test_authority(
             f"TEST-TOOL-AUTHORITY-UNAVAILABLE: {type(exc).__name__}: {exc}"
         ) from exc
     return policy, authoritative
+
+
+@dataclass(frozen=True)
+class _R2SourceInventoryProfile:
+    name: str
+    authority_commit: str
+    authority_tree: str
+    tree_manifest_sha256: str
+    # A1 binds the complete three-blob R3 replacement set in the same inventory.
+    a1_integrated_tree_manifest_sha256: str
+    # A3 binds only the authenticated dual-profile fixture replacement.
+    a3_integrated_tree_manifest_sha256: str
+    # A4.1 binds the exact workflow/runner pair and the accepted A3 sources.
+    a4_1_integrated_tree_manifest_sha256: str
+    path_count: int
+    serialized_bytes: int
+    sorted_path_sha256: str
+    javascript_path_count: int
+    static_command_count: int
+    all_command_count: int
+    target_reference_count: int
+    static_insertions: tuple[tuple[int, str], ...]
+    all_insertions: tuple[tuple[int, str], ...]
+    late_all_ordinals: tuple[tuple[str, int], ...]
+
+
+_R2_ADDED_JAVASCRIPT_PATHS = (
+    "backend/src/publicListeningFrontend.js",
+    "backend/test/publicListeningFrontend.test.js",
+)
+_R2_AUTHORIZED_MUTABLE_PATH = "developer/tests/ci/test_ci_foundation.py"
+_R2_MUTABLE_OBJECT_SENTINEL = "AUTHORIZED-TEST-CONTENT"
+_R2_ADDED_COMMAND_IDS = tuple(
+    f"node-check:{relative}" for relative in _R2_ADDED_JAVASCRIPT_PATHS
+)
+_R2_ORDINARY_PROFILE = _R2SourceInventoryProfile(
+    name="ordinary-ci",
+    authority_commit="c685981e1108e827db5631a52c00f6a42c76f6e7",
+    authority_tree="b76786aec92ddd202f86ffa132eded709fd52a5a",
+    tree_manifest_sha256=(
+        "90f1f395d496430ff82e0707d73b885c6ef55ceeda15c3603f2afe0e2f3af92c"
+    ),
+    a1_integrated_tree_manifest_sha256=(
+        "a3b8feff145885570a0efdfcbd8570922189e6b17c51f8987bc9fafcea04e4da"
+    ),
+    a3_integrated_tree_manifest_sha256=(
+        "5c470cad937ad449092fa066a202c46d27f4ac49527ab00ff85df80f9d9d72a1"
+    ),
+    a4_1_integrated_tree_manifest_sha256=(
+        "334cd06b7802c9ca0ca8ef1d06c30fa689ffe086812bf32e6127f6a355f2c98f"
+    ),
+    path_count=914,
+    serialized_bytes=40_446,
+    sorted_path_sha256=(
+        "ea143c283e5b8b28098505a303530d0fc9c0c2731273f5bde84d00d5022c52aa"
+    ),
+    javascript_path_count=669,
+    static_command_count=677,
+    all_command_count=705,
+    target_reference_count=19_940,
+    static_insertions=(),
+    all_insertions=(),
+    late_all_ordinals=(
+        ("frontend-security:vocabSessionExportGuard.test.js", 699),
+        ("frontend-security:messageOriginGuard.test.js", 700),
+        ("backend-canonical", 701),
+        ("standalone-packaging", 702),
+        ("standalone-membership-audit", 703),
+        ("lockfile-integrity", 704),
+    ),
+)
+_R2_SECURITY_PROFILE = _R2SourceInventoryProfile(
+    name="security-candidate",
+    authority_commit="f34cb368568a4b6db5c4758f6c9235ef8a3a98b7",
+    authority_tree="604e9b1fbd7387239c83fd18d3e1114f30ae6e93",
+    tree_manifest_sha256=(
+        "d799a0d0d49633157cf074bc27df0593e4d0338136d066f76f278ff501cf0688"
+    ),
+    a1_integrated_tree_manifest_sha256=(
+        "0ceef47379c22e6630ccaabd5a7b027bac418364980da30846f6169da116ad94"
+    ),
+    a3_integrated_tree_manifest_sha256=(
+        "56d4692cd91ec95ed7753b9831042f67b2aad50b55d5fda1f574fd7a4f71618c"
+    ),
+    a4_1_integrated_tree_manifest_sha256=(
+        "21d19f7596f5d295d81493b4b1a60dc9d8ae09b9020c9b07331cdeb73ead6085"
+    ),
+    path_count=916,
+    serialized_bytes=40_530,
+    sorted_path_sha256=(
+        "5b9401b4afa1b964ebd2887ec023c247a605d4faad6532de6cc168720f70c786"
+    ),
+    javascript_path_count=671,
+    static_command_count=679,
+    all_command_count=707,
+    target_reference_count=19_986,
+    static_insertions=(
+        (443, _R2_ADDED_COMMAND_IDS[0]),
+        (447, _R2_ADDED_COMMAND_IDS[1]),
+    ),
+    all_insertions=(
+        (452, _R2_ADDED_COMMAND_IDS[0]),
+        (456, _R2_ADDED_COMMAND_IDS[1]),
+    ),
+    late_all_ordinals=(
+        ("frontend-security:vocabSessionExportGuard.test.js", 701),
+        ("frontend-security:messageOriginGuard.test.js", 702),
+        ("backend-canonical", 703),
+        ("standalone-packaging", 704),
+        ("standalone-membership-audit", 705),
+        ("lockfile-integrity", 706),
+    ),
+)
+_R2_STAGING_PATHS = (
+    "developer/tests/ci/public-listening-frontend/"
+    "lpf-v1-1a576be93d7d-a2-fad166773fa6259a.manifest.json",
+    "developer/tests/ci/stage_public_listening_frontend.py",
+    "developer/tests/ci/test_stage_public_listening_frontend.py",
+)
+
+
+_R2_STAGING_MANIFEST = (
+    "29429a7c07fd55e9e0b7db12d7c0bebd1958d6d3e1686f94711e6ac126157931"
+)
+
+
+_R2_STAGING_LINUX24_MANIFEST = "2a5e45ae58b5e0afa411ba059ddaa301141f34358753935f18702190e48e6e67"
+
+
+_R2_STAGING_BACKEND_FIXTURE_MANIFEST = "c7c6a8f6f39970dde693662f233c5b05550bad9c5827d32f4a7595ccfd01474b"
+
+
+_R2_STAGING_PROFILE = replace(
+    _R2_ORDINARY_PROFILE,
+    name="ci-staging-foundation",
+    authority_commit="46ab73e743bbb832fa582c2ed1003b58603178dc",
+    authority_tree="849b4071bf43642387b120c5ecefe2e833b33e9d",
+    tree_manifest_sha256=_R2_STAGING_MANIFEST,
+    a1_integrated_tree_manifest_sha256=_R2_STAGING_MANIFEST,
+    a3_integrated_tree_manifest_sha256=_R2_STAGING_LINUX24_MANIFEST,
+    a4_1_integrated_tree_manifest_sha256=_R2_STAGING_BACKEND_FIXTURE_MANIFEST,
+    path_count=917,
+    serialized_bytes=40_658,
+    sorted_path_sha256=(
+        "098c1776cc517b3793e5848c2b30e90f30d4c56eefa18cf6592a34d92b1fda14"
+    ),
+    # Three new targets in 21 candidate-wide commands and two Python targets.
+    target_reference_count=20_005,
+)
+
+
+_R2_PRE_STAGING_GITIGNORE = {
+    "gitBlob": "b1678ed64b160bf63445fe166d2e6aad49b53f85",
+    "size": 5_734,
+    "sha256": "deba41e5b06609abf5ebfaaeb917127877c86ab5f01518cc0abe594fbdc6247b",
+}
+
+
+_R2_PRE_STAGING_BACKEND_FIXTURE = {
+    "gitBlob": 'b41be609abec19c96577ce2446dcabc8eb649ea1',
+    "size": 161484,
+    "sha256": '8a3804068d52749a843b8d8ae070e80d17f824577c394cdc0c01145b3ad06d5d',
+}
+
+
+_R2_STAGING_BACKEND_FIXTURE_CONTENT = {
+    "gitBlob": "3a7c0cf641d358fc2362040a739a8d4ef786d2e8",
+    "size": 167720,
+    "sha256": "2b28dfbf322d1fba252043325bf2bdac39e109f224b21ddfc66c04003d268f49"
+}
+
+
+_R2_PRE_STAGING_BACKEND_VERIFIER = {
+    "gitBlob": "00694ffbe4780e13a8c57dee1ae39e40dfc7a9cd",
+    "size": 53492,
+    "sha256": "eb6760be9000161103e259d7e75fecc68a489848ce3db83a9afc421369dcf25d"
+}
+
+
+_R2_STAGING_BACKEND_VERIFIER_CONTENT = {
+    "gitBlob": "af36e4a0d0c34b9ce44fbac8cee626d0b6eaf2e9",
+    "size": 53907,
+    "sha256": "e06077c2cfc2ec1947a5cb0e06c369ad553524dbd872ae92c53d0803e6871569"
+}
+
+
+_R2_RUNTIME_PATHS = (
+    ".github/workflows/issue79-runtime-verification.yml",
+    "developer/tests/ci/public-listening-runtime/authority.json",
+    "developer/tests/ci/public-listening-runtime/runtime.py",
+)
+
+
+_R2_RUNTIME_MANIFEST = "dc043f61067b271957da1ba786d23409badef0757cd71bc3a239855a684da9f7"
+
+
+_R2_RUNTIME_PROFILE = replace(
+    _R2_STAGING_PROFILE,
+    name="ci-listening-runtime",
+    authority_commit="d1f5bccc5acab9691e919b7a6be9201f39ccae1c",
+    authority_tree="e52cd8a614546cd87b147fe4ba8568d4957e0791",
+    tree_manifest_sha256=_R2_RUNTIME_MANIFEST,
+    a1_integrated_tree_manifest_sha256=_R2_RUNTIME_MANIFEST,
+    a3_integrated_tree_manifest_sha256=_R2_RUNTIME_MANIFEST,
+    a4_1_integrated_tree_manifest_sha256=_R2_RUNTIME_MANIFEST,
+    path_count=920,
+    serialized_bytes=40823,
+    sorted_path_sha256="f821db51f0d43ca46ea4379127d80e95b8fdb2b7ce1b7c5c9d19c6edbdb50802",
+    target_reference_count=20_069,
+)
+
+
+_R2_RUNTIME_CONTENT = {
+    ".github/workflows/issue79-runtime-verification.yml": {
+        "gitBlob": "d881c51b41c7707541958863c1f77d99aaefb48a",
+        "size": 6195,
+        "sha256": "05b4dfc5a105d2a3b8772c0eb4e118795cdf97fd05394221c3004046e404f3be"
+    },
+    "developer/tests/ci/public-listening-runtime/authority.json": {
+        "gitBlob": "b975474f194a59acdd75cbdf797b33a0aff860b5",
+        "size": 8654,
+        "sha256": "64fd0950dbaf27843031c67661a706767a5d371c16830048dbfe5e5dcdcd02a1"
+    },
+    "developer/tests/ci/public-listening-runtime/runtime.py": {
+        "gitBlob": "b18676c9ba2d3e8e9f78592679c8bf0cc489601c",
+        "size": 92212,
+        "sha256": "7c5ca048556dfd963341db7d45649557ecf58b74a449df475aa0b4acb9d1a47e"
+    },
+    "developer/tests/ci/backend_canonical_portable_result.py": {
+        "gitBlob": "d26c74af6b6fbcbee37143e9b396db0dca356e50",
+        "size": 54306,
+        "sha256": "8942977160bf96f88be4695d7f303fd3396558d9b1dece06f9885f01755e3ef7"
+    },
+    "developer/tests/ci/test_backend_canonical_portable_result.py": {
+        "gitBlob": "6619cbbca4a0a872f395e69424a4369023b2345a",
+        "size": 171889,
+        "sha256": "5e0805b025115af32b36c8b730eb664d219fd24eb002f2fa1282ccaa941c2176"
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "77a61ac763d3750f41cc4bb0d7b8d91e3362acf8",
+        "size": 1133644,
+        "sha256": "b2bcf6fafe57c02042206e029d1cd0cfa7b7b5490c3142d06083708fbeca6cd3"
+    }
+}
+
+
+# Issue #79 I1: exact proposed Dev fixture identities; independent V1 acceptance is external.
+_R2_DEV_MANIFEST_SHA256 = "cad3807ebe5fac189e166ce2864d82550624eb1c640160960fa4e5a48ead8621"
+_R2_DEV_CONTENT_AUTHORITY = {
+    "ListeningPractice/vip special/js/bundles/browse.bundle.js": {
+        "gitBlob": "3d2a33305b19b0e0035498a98d6c9d0d89013557",
+        "size": 802620,
+        "sha256": "06eb3573a62d9cf038a0a75c706d7a91cec6b652ea94303cfeeeb98f209b7f5b"
+    },
+    "ListeningPractice/vip special/js/bundles/listening-record-bridge.bundle.js": {
+        "gitBlob": "1fbf755d5b5378f3fa3b625db0be869598c98430",
+        "size": 112851,
+        "sha256": "ace151239dfd1185e947cf5aeb9c0c204ba9142a83adf75897055d7593281ae8"
+    },
+    "ListeningPractice/vip special/js/bundles/practice-page-enhancer.bundle.js": {
+        "gitBlob": "6e64eadcab8d8e2b9ce99fef27afefe8c3bea66d",
+        "size": 268328,
+        "sha256": "5c7e3c920cbbe007b2e7689cb7a30d86aa872a935499a175f66c826b0c10b61f"
+    },
+    "ListeningPractice/vip special/js/bundles/reading-page.bundle.js": {
+        "gitBlob": "52522138a7baf8264decccb5cf81ad2fdec9ab64",
+        "size": 287073,
+        "sha256": "ef0593dcfbf75cf369b832be60a8d6ab33e3e7155632c6f312c894aa8acea982"
+    },
+    "ListeningPractice/vip special/js/bundles/session.bundle.js": {
+        "gitBlob": "026d6e518b4a162907ed74278bd13c098c4b7063",
+        "size": 128559,
+        "sha256": "0b970c33e58dc646355eefda01674069a4128b2d0684046fce04bbfe52642df7"
+    },
+    "developer/tests/js/answerComparisonUtilsGuard.test.js": {
+        "gitBlob": "842d6bbcbeb5870a2223e4a6ef39471ab8965258",
+        "size": 4266,
+        "sha256": "289b0f9e9eb3c3bbfdecc082569af1da532b6bd518df22a79eb12123f0eb3354"
+    },
+    "developer/tests/js/reviewHighlightDictionaryGuard.test.js": {
+        "gitBlob": "c3eae5887cf256960180912ee67dbfe13a2cb2a6",
+        "size": 13746,
+        "sha256": "de0eec3887c298acdd9f64b66daff2c7f4fd5e566b1f406ecc9ffec090b855c8"
+    },
+    "developer/tests/js/suitePracticeStorageFallback.test.js": {
+        "gitBlob": "42a66964f5c5f998a6548912f1c6a1a3369439f8",
+        "size": 12718,
+        "sha256": "a3e3cd3d01b91eb5b581eff9c43f2d3090eadcfb5dd0c0964acc78d9d6642e02"
+    },
+    "developer/tests/js/unifiedReadingDraftGuard.test.js": {
+        "gitBlob": "0a641db064481815c4fb5dea2bac34f748dfd346",
+        "size": 15690,
+        "sha256": "5287719fc1d49e9721d6f195a166adeb5f5baf470a80bfc7b1ca03cc57838079"
+    },
+    "js/app/suitePracticeMixin.js": {
+        "gitBlob": "b225b43610c27812ec6bccaf1ca10133964c7304",
+        "size": 130372,
+        "sha256": "191ee741ce0b5f0955f64ef38dda5befef8c92464443de5617a1dbe461574b4b"
+    },
+    "js/bundles/browse.bundle.js": {
+        "gitBlob": "86ccb986dffe0efeaa7f05246a2a8ecd1138c5a1",
+        "size": 802606,
+        "sha256": "ac9a8dcdfce487d9db7a99cfeef486a8c30afe6e3096fe1f5a4a61e07b3bb064"
+    },
+    "js/bundles/listening-record-bridge.bundle.js": {
+        "gitBlob": "4eb96923b6057a3f6fbc34b80229a0f98facb3b6",
+        "size": 112837,
+        "sha256": "cdf3720d933db5faebfa038fa5b54ba45604c9fee953e63834e49201b2c51eae"
+    },
+    "js/bundles/practice-page-enhancer.bundle.js": {
+        "gitBlob": "ea7bd32cf586b832fb711a13618570e6cb9ef377",
+        "size": 268314,
+        "sha256": "1c0d710ccc59513591a5a47b4fa4e65afe57834fdb0f9637a348945aaacc35aa"
+    },
+    "js/bundles/reading-page.bundle.js": {
+        "gitBlob": "c92574fc04ddf095d4283515277b98e4b7f80812",
+        "size": 6175640,
+        "sha256": "af0ab435e402dfde3ae43a83de4c561d8a0195607c6df608a135c2cb39407b16"
+    },
+    "js/bundles/session.bundle.js": {
+        "gitBlob": "e5d44544670ca23753c25e2be5dc7622ff32bef6",
+        "size": 128545,
+        "sha256": "6e14b5aaf31a68666f91db52baf4a1700c5dc14c908a92924f602881197ddc54"
+    },
+    "js/runtime/reviewHighlightDictionary.js": {
+        "gitBlob": "4dc577236726a0dc4c352a17ae2fe08f299ba224",
+        "size": 33862,
+        "sha256": "0b9cc6f56d99c8b188ca739ae99e1c98ccd882d48be7da117d11e220fed2e9e4"
+    },
+    "js/runtime/unifiedReadingPage.js": {
+        "gitBlob": "9c1468590dac9216853cdfb62810d3f797dcd5ed",
+        "size": 199490,
+        "sha256": "ffa97f0d0db652c0ffc2d1042cb4de1abe16d611d445024b2262665931fd813e"
+    },
+    "js/utils/answerMatchCore.js": {
+        "gitBlob": "1e770ea2ea8df1d77a1c2f36484bc083f8387b65",
+        "size": 6445,
+        "sha256": "d01fe1807441237a168b5e1ff8d204394d6a170533277fbac11482ec3aec39c4"
+    },
+    "backend/Dockerfile": {
+        "gitBlob": "3cda28fa6fe82476f6b4750b282075b36f1d771c",
+        "size": 1222,
+        "sha256": "be87830d91db221b19de4a67c67b953ba6ee111c29372e87c7e6397415d1c825"
+    },
+    "backend/src/app.js": {
+        "gitBlob": "c18e0b98772b80a218dc34d79b8bfc2508cffcbc",
+        "size": 82196,
+        "sha256": "7e2a3c01fef143e952d2e5eada139ed79461a959721004d2bb6ac9cfca417513"
+    },
+    "backend/src/publicListeningFrontend.js": {
+        "gitBlob": "e4b5d6a67eff5e8de5718fa4ef744405c7829eb9",
+        "size": 36102,
+        "sha256": "92ded411a1cc6de6d4bbfabe6294652ba5ed8d361c2b9c52edd8a71a22e4ce60"
+    },
+    "backend/test/publicListeningFrontend.test.js": {
+        "gitBlob": "475f2785d853213b1e7eeb5c8f1f0955267dae98",
+        "size": 43973,
+        "sha256": "9b8917b372ee78fdab1f59659762d06d0fd5d6af9cd9f2bfc9021f8b83b0e695"
+    },
+    ".gitignore": {
+        "gitBlob": "f4e40f628fa1ef3c5c7ff4dd3cde512a8aee72e7",
+        "size": 5751,
+        "sha256": "12fa4995223fa81b1928b3c4ad215d87973e6425e438f6408b9fa436f48ed14f"
+    },
+    "developer/tests/ci/public-listening-frontend/lpf-v1-1a576be93d7d-a2-fad166773fa6259a.manifest.json": {
+        "gitBlob": "b3bdd14cbebb09779045bc25e5972c2ace85d39e",
+        "size": 12153,
+        "sha256": "fad166773fa6259a18c752c240030aa228390f8380b7be5dacac3b8ba8d4b75d"
+    },
+    "developer/tests/ci/stage_public_listening_frontend.py": {
+        "gitBlob": "e904ff5a23198f0d00ba69450f7cc4bc27bb0daa",
+        "size": 58371,
+        "sha256": "07d80b1725b3467ee06018cb49d9c6565cb84e022d09fbf28d56a61b7e7c8c6a"
+    },
+    "developer/tests/ci/test_stage_public_listening_frontend.py": {
+        "gitBlob": "1d9790ce89c7f0c3ba3e341e4831f321d371afc6",
+        "size": 43439,
+        "sha256": "042360e898a1f351627871660cd8a696a0331f3347750694c6133acbc33789d9"
+    },
+    "backend/DEPLOYMENT-RUNBOOK.md": {
+        "gitBlob": "6928f553b6221608604d195dcdc6be3f23e52c6d",
+        "size": 41531,
+        "sha256": "dd5003ef77850a2cbbaac405319e8b47f0c5266c52ac4937b817443eb312a0da"
+    },
+    "backend/test/backend.test.js": {
+        "gitBlob": "d35ab152f5d4f869e062bda9eaaaf024d0524984",
+        "size": 412276,
+        "sha256": "71af3d8e1b9e0a7f15823157c685ff99c6f2699a7f6cd3703e8872811f8ef09e"
+    },
+    ".github/workflows/ci.yml": {
+        "gitBlob": "1a2fb6782aaa4f73dddc8e500d1fdc37889fb1a8",
+        "size": 16724,
+        "sha256": "465708c13f8365ccd0d0984e917fdf213dc33094a9e053d9d09b69c1c1aa0cfe"
+    },
+    ".github/workflows/issue79-runtime-verification.yml": {
+        "gitBlob": "b387220c0f577c5495636fa645054825d998a4ae",
+        "size": 9621,
+        "sha256": "004cda3ce35538166dad3804d4ce9c2a7b1389aed2448e77fc21d258c3d5bd03"
+    },
+    "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md": {
+        "gitBlob": "fe294dc0291207407f5ee3469e1245808ee832d6",
+        "size": 71875,
+        "sha256": "8c32c917a12336b7780efb186784f9423254d139bf8f67ceb7d185ce31ced814"
+    },
+    "developer/tests/ci/backend_canonical_portable_result.py": {
+        "gitBlob": "2a73288f6e4a7f2be8731cb5152c8591829983d5",
+        "size": 78092,
+        "sha256": "3ab7b216f90edfb31f7b4559af636e5390b291055c6016b9ab310dbde669d086"
+    },
+    "developer/tests/ci/public-listening-runtime/authority.json": {
+        "gitBlob": "2c52f03b790115a2ae3c3e9ae0e08ce4e9342105",
+        "size": 16798,
+        "sha256": "deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6"
+    },
+    "developer/tests/ci/public-listening-runtime/runtime.py": {
+        "gitBlob": "c81b45ee01f75fe00c67b2631c7ac20446712660",
+        "size": 98834,
+        "sha256": "3af379e276c0551cd09b0ccb18743461419299d302524d2deb6f2ddad15bdc22"
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "ebb7f6ca89a552f93058b86b18264e306548c05d",
+        "size": 1149056,
+        "sha256": "499769a33657c08a7e2129caebde4e420b79103014cb18a8f420252ad7cc186d"
+    },
+    "developer/tests/ci/test_backend_canonical_portable_result.py": {
+        "gitBlob": "8be8f5ffa991e8b9ba67174db479880e6b7fd864",
+        "size": 227100,
+        "sha256": "36c1d2f96b97dcf81cfc093fa51c4bb6d4f261eea37994e5695510370d05a76f"
+    },
+    "developer/tests/ci/test_governance_state.py": {
+        "gitBlob": "a299b9e54602cd4b7a199cadc622652aa102ded5",
+        "size": 38265,
+        "sha256": "071f14ea3b91d5727d3fd62a8a5d038f89fc4abdb2b49a44f044a6f4953fb558"
+    }
+}
+_R2_DEV_PROFILE = replace(
+    _R2_SECURITY_PROFILE, name="dev-integration-v1",
+    authority_commit="554f375527b95d9081bc2ded08d92478d40f74d5",
+    authority_tree="4e837e2f763005840ed0948fb1470f66f38d78c3",
+    tree_manifest_sha256=_R2_DEV_MANIFEST_SHA256,
+    a1_integrated_tree_manifest_sha256=_R2_DEV_MANIFEST_SHA256,
+    a3_integrated_tree_manifest_sha256=_R2_DEV_MANIFEST_SHA256,
+    a4_1_integrated_tree_manifest_sha256=_R2_DEV_MANIFEST_SHA256,
+    path_count=923, serialized_bytes=40933,
+    sorted_path_sha256="bdb98da92dae169fd055fc56c1adabc33723b5f3fcaa2cc07e2f154a8e83471e",
+    target_reference_count=20136,
+)
+_R2_DEV_SECURITY_REMOVALS = ('.github/workflows/issue79-runtime-verification.yml', 'developer/tests/ci/public-listening-frontend/lpf-v1-1a576be93d7d-a2-fad166773fa6259a.manifest.json', 'developer/tests/ci/public-listening-runtime/authority.json', 'developer/tests/ci/public-listening-runtime/runtime.py', 'developer/tests/ci/stage_public_listening_frontend.py', 'developer/tests/ci/test_stage_public_listening_frontend.py', 'docs/BRANCH_GOVERNANCE.md')
+_R2_DEV_SECURITY_OBJECTS = {'.github/workflows/ci.yml': ('100644', 'blob', 'de665cbbd178bb7e25a312e6e5bac987e8132c32'),
+ '.gitignore': ('100644', 'blob', 'b1678ed64b160bf63445fe166d2e6aad49b53f85'),
+ 'CONTRIBUTING.md': ('100644', 'blob', 'c09b7610381eb942c91ca99dd9a9be0bfaa68e4d'),
+ 'ListeningPractice/vip special/js/bundles/browse.bundle.js': ('100644',
+                                                               'blob',
+                                                               'f809e4a9b62788636fe6aed475981412f109550d'),
+ 'ListeningPractice/vip special/js/bundles/listening-record-bridge.bundle.js': ('100644',
+                                                                                'blob',
+                                                                                '295bcf26ecb72665b89d7c1c537bad6acf584332'),
+ 'ListeningPractice/vip special/js/bundles/practice-page-enhancer.bundle.js': ('100644',
+                                                                               'blob',
+                                                                               'dabd6f3deda74fea65486ef8a9f6d694fa10c820'),
+ 'ListeningPractice/vip special/js/bundles/reading-page.bundle.js': ('100644',
+                                                                     'blob',
+                                                                     '2797b4e2a1f82c44aaf8ff25b96e67ac47fd84fa'),
+ 'ListeningPractice/vip special/js/bundles/session.bundle.js': ('100644',
+                                                                'blob',
+                                                                '834062cdea85d7a1bb5307cb0db9150b96f1e7c8'),
+ 'README.md': ('100644', 'blob', 'ed517e9bed458bb6d0c1aca0e40e20621ee36763'),
+ 'README.zh-CN.md': ('100644', 'blob', '9571484e4b633a5a55a442e3dbb09ffe03496f0b'),
+ 'backend/DEPLOYMENT-RUNBOOK.md': ('100644', 'blob', 'c32eeea64db9539bee3320c16f07a9aceddc416c'),
+ 'backend/test/backend.test.js': ('100644', 'blob', '1692e8f51d2d537d8776931003cd3e46b1bfcdc3'),
+ 'developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md': ('100644',
+                                                           'blob',
+                                                           '0e96d07cb016d8109417fa967e45295b58621259'),
+ 'developer/tests/ci/backend_canonical_portable_result.py': ('100644',
+                                                             'blob',
+                                                             '4311c71b1e0fd7061abd5a616c01118ce535f966'),
+ 'developer/tests/ci/run_ci_foundation.py': ('100644', 'blob', 'cc013237ad95a489ef5f71e933fdec2e84fb06a5'),
+ 'developer/tests/ci/test_backend_canonical_portable_result.py': ('100644',
+                                                                  'blob',
+                                                                  'c191b3edf3aa74e285d3052f4813eff3d41b4993'),
+ 'developer/tests/ci/test_governance_state.py': ('100644',
+                                                 'blob',
+                                                 '51bda451251db3e1907163b4b404ae86d3b75af9'),
+ 'developer/tests/js/answerComparisonUtilsGuard.test.js': ('100644',
+                                                           'blob',
+                                                           'ddbed469307d1676b65ebd383c84e4c897041a01'),
+ 'developer/tests/js/reviewHighlightDictionaryGuard.test.js': ('100644',
+                                                               'blob',
+                                                               '6e4d0e36b2ea762545c3ffd6e30737326d7584ab'),
+ 'developer/tests/js/suitePracticeStorageFallback.test.js': ('100644',
+                                                             'blob',
+                                                             '95af5ea9fe17371657149de0a29efb700249ef35'),
+ 'developer/tests/js/unifiedReadingDraftGuard.test.js': ('100644',
+                                                         'blob',
+                                                         'ecc5a587969bd98b633acd57273f9fa13192ebb8'),
+ 'docs/CI_POLICY.md': ('100644', 'blob', 'e59f01e8d08066a4c94f307fa28245ba77475430'),
+ 'docs/STATUS.md': ('100644', 'blob', '0e2b666d767e91487b77f58fc508e7433c8de411'),
+ 'js/app/suitePracticeMixin.js': ('100644', 'blob', '3c588ec64e44f055a2d5e566354b6aeca0cbe6ba'),
+ 'js/bundles/browse.bundle.js': ('100644', 'blob', 'd566b1b554f6c61cb1147f458830e6d0d1599258'),
+ 'js/bundles/listening-record-bridge.bundle.js': ('100644',
+                                                  'blob',
+                                                  '570fa5beda54a6fd9da41c49098f05b0126af264'),
+ 'js/bundles/practice-page-enhancer.bundle.js': ('100644',
+                                                 'blob',
+                                                 '5566cfefb5e877a2626c724e53c5de078f0e0f01'),
+ 'js/bundles/reading-page.bundle.js': ('100644', 'blob', '3467de2ba31ae914c690c162a4d2bd22f6514bbd'),
+ 'js/bundles/session.bundle.js': ('100644', 'blob', '29501002245459b6349281b0ff2196a2a72d93f1'),
+ 'js/runtime/reviewHighlightDictionary.js': ('100644', 'blob', 'f721f58fb20c060861c1ecfc8080d9370c6f92a3'),
+ 'js/runtime/unifiedReadingPage.js': ('100644', 'blob', '744c79902e10cc259106c430c85757ce25fcf600'),
+ 'js/utils/answerMatchCore.js': ('100644', 'blob', 'b034c8eca32ef11db5242bcd13945768ce94c2f0')}
+_R2_DEV_SECURITY_CONTENT = {'.github/workflows/ci.yml': {'gitBlob': 'de665cbbd178bb7e25a312e6e5bac987e8132c32',
+                              'sha256': '233461e15af069c501074aa091fafb4fdb22dd8d8a80e431e1fd2a29ab798666',
+                              'size': 16725},
+ '.gitignore': {'gitBlob': 'b1678ed64b160bf63445fe166d2e6aad49b53f85',
+                'sha256': 'deba41e5b06609abf5ebfaaeb917127877c86ab5f01518cc0abe594fbdc6247b',
+                'size': 5734},
+ 'CONTRIBUTING.md': {'gitBlob': 'c09b7610381eb942c91ca99dd9a9be0bfaa68e4d',
+                     'sha256': '2350491bcf5508d0726805e1f5a6573bb3a2d20f5544e0f2c23e3a643dcc6b09',
+                     'size': 10196},
+ 'ListeningPractice/vip special/js/bundles/browse.bundle.js': {'gitBlob': 'f809e4a9b62788636fe6aed475981412f109550d',
+                                                               'sha256': 'a6e109ff50556ac41e27b94f77c1d09dbc57f56fbe5a559ea02382cc81c0d3b7',
+                                                               'size': 802625},
+ 'ListeningPractice/vip special/js/bundles/listening-record-bridge.bundle.js': {'gitBlob': '295bcf26ecb72665b89d7c1c537bad6acf584332',
+                                                                                'sha256': 'da74c79d6b637f665cc2c593fdeb91384f9f4a40e0b0bf5149112debc1e486b9',
+                                                                                'size': 112856},
+ 'ListeningPractice/vip special/js/bundles/practice-page-enhancer.bundle.js': {'gitBlob': 'dabd6f3deda74fea65486ef8a9f6d694fa10c820',
+                                                                               'sha256': '5dfcf4c5c4e5352424bcf8909a86977c9625b6b487b64dbfac29d5ba3c20a86d',
+                                                                               'size': 268333},
+ 'ListeningPractice/vip special/js/bundles/reading-page.bundle.js': {'gitBlob': '2797b4e2a1f82c44aaf8ff25b96e67ac47fd84fa',
+                                                                     'sha256': '6e254dcdaa01995cb465c5e298d269b94502bb7bb9c420a1953dd245119672d8',
+                                                                     'size': 282904},
+ 'ListeningPractice/vip special/js/bundles/session.bundle.js': {'gitBlob': '834062cdea85d7a1bb5307cb0db9150b96f1e7c8',
+                                                                'sha256': 'f02f3e59ca4f8bd8d7173920ce5f255ed072aefc0b6b6330475048e6e786a3e0',
+                                                                'size': 128082},
+ 'README.md': {'gitBlob': 'ed517e9bed458bb6d0c1aca0e40e20621ee36763',
+               'sha256': '1040ab430d40832096cdcbef4f81a44d5bb8f68b2d48efe9443f5cb8234b73fb',
+               'size': 20938},
+ 'README.zh-CN.md': {'gitBlob': '9571484e4b633a5a55a442e3dbb09ffe03496f0b',
+                     'sha256': 'fdc043f5aecc40c767c2d6f652c222ef354ba66526a34ac6239139b57e073311',
+                     'size': 18946},
+ 'backend/DEPLOYMENT-RUNBOOK.md': {'gitBlob': 'c32eeea64db9539bee3320c16f07a9aceddc416c',
+                                   'sha256': '44b19fe5ff19499f409f73d6cc5e22b42bb32cd71bc4d47081974b88b119b73d',
+                                   'size': 11538},
+ 'backend/test/backend.test.js': {'gitBlob': '1692e8f51d2d537d8776931003cd3e46b1bfcdc3',
+                                  'sha256': '787d7c6763736960f7013b17161f2fc4445b2005a1d6c8b3ca04eb4cf13558ca',
+                                  'size': 410758},
+ 'developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md': {'gitBlob': '0e96d07cb016d8109417fa967e45295b58621259',
+                                                           'sha256': '85875f5b5eba6b1fd1ca48d44493df2430e653e9f3089b45acf6724e0ef85d63',
+                                                           'size': 68122},
+ 'developer/tests/ci/backend_canonical_portable_result.py': {'gitBlob': '4311c71b1e0fd7061abd5a616c01118ce535f966',
+                                                             'sha256': '03823e57363e7874989a8f194ec98a5131d58fe017aa752c1ab98ef9a76eac9c',
+                                                             'size': 75189},
+ 'developer/tests/ci/run_ci_foundation.py': {'gitBlob': 'cc013237ad95a489ef5f71e933fdec2e84fb06a5',
+                                             'sha256': '8e1b3e33ff93cf6a0e904e3aacfdf21a8c8f4cf01740c88c044b25bf8b7f7f8f',
+                                             'size': 1166031},
+ 'developer/tests/ci/test_backend_canonical_portable_result.py': {'gitBlob': 'c191b3edf3aa74e285d3052f4813eff3d41b4993',
+                                                                  'sha256': 'ec09c36854c2dc2ada6ba1ed2305d16b958787dd719453563df263ed2d59a23e',
+                                                                  'size': 201985},
+ 'developer/tests/ci/test_governance_state.py': {'gitBlob': '51bda451251db3e1907163b4b404ae86d3b75af9',
+                                                 'sha256': '6b343cd1c50c006882a30630c3eb562e8369163b1835c8470bea8773d41d589d',
+                                                 'size': 38265},
+ 'developer/tests/js/answerComparisonUtilsGuard.test.js': {'gitBlob': 'ddbed469307d1676b65ebd383c84e4c897041a01',
+                                                           'sha256': '6e3cf1108ac8a4e9358a556b3749886c5694f5dfd6528508b8b8d62c4e2e5d4b',
+                                                           'size': 3278},
+ 'developer/tests/js/reviewHighlightDictionaryGuard.test.js': {'gitBlob': '6e4d0e36b2ea762545c3ffd6e30737326d7584ab',
+                                                               'sha256': '80d5a07359a71b2e0029c63de2e694964103a77a3bcfff071dd115ee1a3772f9',
+                                                               'size': 6514},
+ 'developer/tests/js/suitePracticeStorageFallback.test.js': {'gitBlob': '95af5ea9fe17371657149de0a29efb700249ef35',
+                                                             'sha256': '28335a90d36658204680bf58c757ae8e50aac849d227d26bd40bd01f7889890b',
+                                                             'size': 4409},
+ 'developer/tests/js/unifiedReadingDraftGuard.test.js': {'gitBlob': 'ecc5a587969bd98b633acd57273f9fa13192ebb8',
+                                                         'sha256': 'f2bb312890db8e2c3de0f7bf0d1dffee05aae2ce082bd04f75496fe7918424f0',
+                                                         'size': 6142},
+ 'docs/CI_POLICY.md': {'gitBlob': 'e59f01e8d08066a4c94f307fa28245ba77475430',
+                       'sha256': '9de82f8ba4b2ab6a7718eff9d7514d86f2a4c77998021d3e295343be904558dc',
+                       'size': 96847},
+ 'docs/STATUS.md': {'gitBlob': '0e2b666d767e91487b77f58fc508e7433c8de411',
+                    'sha256': 'b2509bf88082c6afda0a1c17e12983083607287afe9fa88e941c798645846cb4',
+                    'size': 12783},
+ 'js/app/suitePracticeMixin.js': {'gitBlob': '3c588ec64e44f055a2d5e566354b6aeca0cbe6ba',
+                                  'sha256': 'de09598bb5df27628440772143175dbe4aa9790a6041448d3e02fd58b117a71c',
+                                  'size': 129903},
+ 'js/bundles/browse.bundle.js': {'gitBlob': 'd566b1b554f6c61cb1147f458830e6d0d1599258',
+                                 'sha256': '10d2cbaaf44f5a2a8efdf9c307f59fc26c3fc0913a694641a6c5fb561c23b264',
+                                 'size': 802611},
+ 'js/bundles/listening-record-bridge.bundle.js': {'gitBlob': '570fa5beda54a6fd9da41c49098f05b0126af264',
+                                                  'sha256': 'dce5e71ed95961d2484e9400fd14622e010516fa5d8380fad11f799ee3c6acf7',
+                                                  'size': 112842},
+ 'js/bundles/practice-page-enhancer.bundle.js': {'gitBlob': '5566cfefb5e877a2626c724e53c5de078f0e0f01',
+                                                 'sha256': 'c1ee1c59e40c7631ef13d36ffcb2eed0f75451144935388cc5178afb1a9f69d4',
+                                                 'size': 268319},
+ 'js/bundles/reading-page.bundle.js': {'gitBlob': '3467de2ba31ae914c690c162a4d2bd22f6514bbd',
+                                       'sha256': '7c47623a39ab0a82109e5e2950ba3a664f715bc4cf9bb322b1e3e223b0fe4de3',
+                                       'size': 6171471},
+ 'js/bundles/session.bundle.js': {'gitBlob': '29501002245459b6349281b0ff2196a2a72d93f1',
+                                  'sha256': '97381dbddfa0d3618282805d2be388a13f28549b2c8462c102b1de4a90234e61',
+                                  'size': 128068},
+ 'js/runtime/reviewHighlightDictionary.js': {'gitBlob': 'f721f58fb20c060861c1ecfc8080d9370c6f92a3',
+                                             'sha256': '2c9bb3842920e0d565b068e460a87f34e55b125abef4346910b71728f08b5c41',
+                                             'size': 31711},
+ 'js/runtime/unifiedReadingPage.js': {'gitBlob': '744c79902e10cc259106c430c85757ce25fcf600',
+                                      'sha256': 'e56f6bdafcc20710f0821801f7a3cbe7fb4b229deb0ade3c450879c30553b53a',
+                                      'size': 197467},
+ 'js/utils/answerMatchCore.js': {'gitBlob': 'b034c8eca32ef11db5242bcd13945768ce94c2f0',
+                                 'sha256': 'd996e137fbd80e69b536501a4940778c7f326512be0f55831d64e667065bffcf',
+                                 'size': 6450}}
+_R2_DEV_CI_REMOVALS = ('backend/src/publicListeningFrontend.js', 'backend/test/publicListeningFrontend.test.js', 'docs/BRANCH_GOVERNANCE.md')
+_R2_DEV_CI_OBJECTS = {'.dockerignore': ('100644', 'blob', 'e2e156be6cf46a4dd20185d08391452f142f13a9'),
+ '.github/workflows/ci.yml': ('100644', 'blob', '986592e06b067bdeeaf6997d39e7e7f333f8826d'),
+ '.github/workflows/issue79-runtime-verification.yml': ('100644',
+                                                        'blob',
+                                                        'd881c51b41c7707541958863c1f77d99aaefb48a'),
+ 'CONTRIBUTING.md': ('100644', 'blob', 'c09b7610381eb942c91ca99dd9a9be0bfaa68e4d'),
+ 'ListeningPractice/vip special/js/bundles/browse.bundle.js': ('100644',
+                                                               'blob',
+                                                               'f809e4a9b62788636fe6aed475981412f109550d'),
+ 'ListeningPractice/vip special/js/bundles/listening-record-bridge.bundle.js': ('100644',
+                                                                                'blob',
+                                                                                '295bcf26ecb72665b89d7c1c537bad6acf584332'),
+ 'ListeningPractice/vip special/js/bundles/practice-page-enhancer.bundle.js': ('100644',
+                                                                               'blob',
+                                                                               'dabd6f3deda74fea65486ef8a9f6d694fa10c820'),
+ 'ListeningPractice/vip special/js/bundles/reading-page.bundle.js': ('100644',
+                                                                     'blob',
+                                                                     '2797b4e2a1f82c44aaf8ff25b96e67ac47fd84fa'),
+ 'ListeningPractice/vip special/js/bundles/session.bundle.js': ('100644',
+                                                                'blob',
+                                                                '834062cdea85d7a1bb5307cb0db9150b96f1e7c8'),
+ 'README.md': ('100644', 'blob', 'ed517e9bed458bb6d0c1aca0e40e20621ee36763'),
+ 'README.zh-CN.md': ('100644', 'blob', '9571484e4b633a5a55a442e3dbb09ffe03496f0b'),
+ 'backend/DEPLOYMENT-RUNBOOK.md': ('100644', 'blob', 'c32eeea64db9539bee3320c16f07a9aceddc416c'),
+ 'backend/Dockerfile': ('100644', 'blob', 'dda70a01f25e74a29817a84058de11902171d41f'),
+ 'backend/src/app.js': ('100644', 'blob', 'ef6e3fa4e3e173103becdcbe3752c19548f24510'),
+ 'backend/test/backend.test.js': ('100644', 'blob', 'a6e8a7c32bb04faaa78ac297491098c4cadcc21d'),
+ 'developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md': ('100644',
+                                                           'blob',
+                                                           'b6394258b2af39102522a041301ee9b27d46741f'),
+ 'developer/tests/ci/backend_canonical_portable_result.py': ('100644',
+                                                             'blob',
+                                                             'd26c74af6b6fbcbee37143e9b396db0dca356e50'),
+ 'developer/tests/ci/public-listening-runtime/authority.json': ('100644',
+                                                                'blob',
+                                                                'b975474f194a59acdd75cbdf797b33a0aff860b5'),
+ 'developer/tests/ci/public-listening-runtime/runtime.py': ('100644',
+                                                            'blob',
+                                                            'b18676c9ba2d3e8e9f78592679c8bf0cc489601c'),
+ 'developer/tests/ci/run_ci_foundation.py': ('100644', 'blob', '77a61ac763d3750f41cc4bb0d7b8d91e3362acf8'),
+ 'developer/tests/ci/test_backend_canonical_portable_result.py': ('100644',
+                                                                  'blob',
+                                                                  '6619cbbca4a0a872f395e69424a4369023b2345a'),
+ 'developer/tests/ci/test_governance_state.py': ('100644',
+                                                 'blob',
+                                                 '51bda451251db3e1907163b4b404ae86d3b75af9'),
+ 'developer/tests/js/answerComparisonUtilsGuard.test.js': ('100644',
+                                                           'blob',
+                                                           'ddbed469307d1676b65ebd383c84e4c897041a01'),
+ 'developer/tests/js/reviewHighlightDictionaryGuard.test.js': ('100644',
+                                                               'blob',
+                                                               '6e4d0e36b2ea762545c3ffd6e30737326d7584ab'),
+ 'developer/tests/js/suitePracticeStorageFallback.test.js': ('100644',
+                                                             'blob',
+                                                             '95af5ea9fe17371657149de0a29efb700249ef35'),
+ 'developer/tests/js/unifiedReadingDraftGuard.test.js': ('100644',
+                                                         'blob',
+                                                         'ecc5a587969bd98b633acd57273f9fa13192ebb8'),
+ 'docs/STATUS.md': ('100644', 'blob', '0e2b666d767e91487b77f58fc508e7433c8de411'),
+ 'js/app/suitePracticeMixin.js': ('100644', 'blob', '3c588ec64e44f055a2d5e566354b6aeca0cbe6ba'),
+ 'js/bundles/browse.bundle.js': ('100644', 'blob', 'd566b1b554f6c61cb1147f458830e6d0d1599258'),
+ 'js/bundles/listening-record-bridge.bundle.js': ('100644',
+                                                  'blob',
+                                                  '570fa5beda54a6fd9da41c49098f05b0126af264'),
+ 'js/bundles/practice-page-enhancer.bundle.js': ('100644',
+                                                 'blob',
+                                                 '5566cfefb5e877a2626c724e53c5de078f0e0f01'),
+ 'js/bundles/reading-page.bundle.js': ('100644', 'blob', '3467de2ba31ae914c690c162a4d2bd22f6514bbd'),
+ 'js/bundles/session.bundle.js': ('100644', 'blob', '29501002245459b6349281b0ff2196a2a72d93f1'),
+ 'js/runtime/reviewHighlightDictionary.js': ('100644', 'blob', 'f721f58fb20c060861c1ecfc8080d9370c6f92a3'),
+ 'js/runtime/unifiedReadingPage.js': ('100644', 'blob', '744c79902e10cc259106c430c85757ce25fcf600'),
+ 'js/utils/answerMatchCore.js': ('100644', 'blob', 'b034c8eca32ef11db5242bcd13945768ce94c2f0')}
+_R2_DEV_CI_CONTENT = {'.dockerignore': {'gitBlob': 'e2e156be6cf46a4dd20185d08391452f142f13a9',
+                   'sha256': '42e9a1e038e984a375941b3c136084da54214839436c24e92b2fdc0db0a483c1',
+                   'size': 802},
+ '.github/workflows/ci.yml': {'gitBlob': '986592e06b067bdeeaf6997d39e7e7f333f8826d',
+                              'sha256': '35c55bd4500ffc064ccda249c4a10aa8df9d0764a5775d54cf892a9f5dc8a40e',
+                              'size': 15648},
+ '.github/workflows/issue79-runtime-verification.yml': {'gitBlob': 'd881c51b41c7707541958863c1f77d99aaefb48a',
+                                                        'sha256': '05b4dfc5a105d2a3b8772c0eb4e118795cdf97fd05394221c3004046e404f3be',
+                                                        'size': 6195},
+ 'CONTRIBUTING.md': {'gitBlob': 'c09b7610381eb942c91ca99dd9a9be0bfaa68e4d',
+                     'sha256': '2350491bcf5508d0726805e1f5a6573bb3a2d20f5544e0f2c23e3a643dcc6b09',
+                     'size': 10196},
+ 'ListeningPractice/vip special/js/bundles/browse.bundle.js': {'gitBlob': 'f809e4a9b62788636fe6aed475981412f109550d',
+                                                               'sha256': 'a6e109ff50556ac41e27b94f77c1d09dbc57f56fbe5a559ea02382cc81c0d3b7',
+                                                               'size': 802625},
+ 'ListeningPractice/vip special/js/bundles/listening-record-bridge.bundle.js': {'gitBlob': '295bcf26ecb72665b89d7c1c537bad6acf584332',
+                                                                                'sha256': 'da74c79d6b637f665cc2c593fdeb91384f9f4a40e0b0bf5149112debc1e486b9',
+                                                                                'size': 112856},
+ 'ListeningPractice/vip special/js/bundles/practice-page-enhancer.bundle.js': {'gitBlob': 'dabd6f3deda74fea65486ef8a9f6d694fa10c820',
+                                                                               'sha256': '5dfcf4c5c4e5352424bcf8909a86977c9625b6b487b64dbfac29d5ba3c20a86d',
+                                                                               'size': 268333},
+ 'ListeningPractice/vip special/js/bundles/reading-page.bundle.js': {'gitBlob': '2797b4e2a1f82c44aaf8ff25b96e67ac47fd84fa',
+                                                                     'sha256': '6e254dcdaa01995cb465c5e298d269b94502bb7bb9c420a1953dd245119672d8',
+                                                                     'size': 282904},
+ 'ListeningPractice/vip special/js/bundles/session.bundle.js': {'gitBlob': '834062cdea85d7a1bb5307cb0db9150b96f1e7c8',
+                                                                'sha256': 'f02f3e59ca4f8bd8d7173920ce5f255ed072aefc0b6b6330475048e6e786a3e0',
+                                                                'size': 128082},
+ 'README.md': {'gitBlob': 'ed517e9bed458bb6d0c1aca0e40e20621ee36763',
+               'sha256': '1040ab430d40832096cdcbef4f81a44d5bb8f68b2d48efe9443f5cb8234b73fb',
+               'size': 20938},
+ 'README.zh-CN.md': {'gitBlob': '9571484e4b633a5a55a442e3dbb09ffe03496f0b',
+                     'sha256': 'fdc043f5aecc40c767c2d6f652c222ef354ba66526a34ac6239139b57e073311',
+                     'size': 18946},
+ 'backend/DEPLOYMENT-RUNBOOK.md': {'gitBlob': 'c32eeea64db9539bee3320c16f07a9aceddc416c',
+                                   'sha256': '44b19fe5ff19499f409f73d6cc5e22b42bb32cd71bc4d47081974b88b119b73d',
+                                   'size': 11538},
+ 'backend/Dockerfile': {'gitBlob': 'dda70a01f25e74a29817a84058de11902171d41f',
+                        'sha256': 'cafe138ab6d039b64a795f219d39b107fa02ac4f2db6c7a3e84ff9a86743d839',
+                        'size': 650},
+ 'backend/src/app.js': {'gitBlob': 'ef6e3fa4e3e173103becdcbe3752c19548f24510',
+                        'sha256': 'bcd46ce8d4fe5f85257b981c7d1d5714786e9550a3a24faf865a3ba3272fd07a',
+                        'size': 73536},
+ 'backend/test/backend.test.js': {'gitBlob': 'a6e8a7c32bb04faaa78ac297491098c4cadcc21d',
+                                  'sha256': '15a720a948ca8b9be241e2e5e9b28f25f188f3bb301a712f8cc1c62b565078b2',
+                                  'size': 394035},
+ 'developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md': {'gitBlob': 'b6394258b2af39102522a041301ee9b27d46741f',
+                                                           'sha256': 'fdb0c1b2ec390aa5f35f004a282b019bc12c0f8b07c3d86efb83d22cf58d61e1',
+                                                           'size': 37783},
+ 'developer/tests/ci/backend_canonical_portable_result.py': {'gitBlob': 'd26c74af6b6fbcbee37143e9b396db0dca356e50',
+                                                             'sha256': '8942977160bf96f88be4695d7f303fd3396558d9b1dece06f9885f01755e3ef7',
+                                                             'size': 54306},
+ 'developer/tests/ci/public-listening-runtime/authority.json': {'gitBlob': 'b975474f194a59acdd75cbdf797b33a0aff860b5',
+                                                                'sha256': '64fd0950dbaf27843031c67661a706767a5d371c16830048dbfe5e5dcdcd02a1',
+                                                                'size': 8654},
+ 'developer/tests/ci/public-listening-runtime/runtime.py': {'gitBlob': 'b18676c9ba2d3e8e9f78592679c8bf0cc489601c',
+                                                            'sha256': '7c5ca048556dfd963341db7d45649557ecf58b74a449df475aa0b4acb9d1a47e',
+                                                            'size': 92212},
+ 'developer/tests/ci/run_ci_foundation.py': {'gitBlob': '77a61ac763d3750f41cc4bb0d7b8d91e3362acf8',
+                                             'sha256': 'b2bcf6fafe57c02042206e029d1cd0cfa7b7b5490c3142d06083708fbeca6cd3',
+                                             'size': 1133644},
+ 'developer/tests/ci/test_backend_canonical_portable_result.py': {'gitBlob': '6619cbbca4a0a872f395e69424a4369023b2345a',
+                                                                  'sha256': '5e0805b025115af32b36c8b730eb664d219fd24eb002f2fa1282ccaa941c2176',
+                                                                  'size': 171889},
+ 'developer/tests/ci/test_governance_state.py': {'gitBlob': '51bda451251db3e1907163b4b404ae86d3b75af9',
+                                                 'sha256': '6b343cd1c50c006882a30630c3eb562e8369163b1835c8470bea8773d41d589d',
+                                                 'size': 38265},
+ 'developer/tests/js/answerComparisonUtilsGuard.test.js': {'gitBlob': 'ddbed469307d1676b65ebd383c84e4c897041a01',
+                                                           'sha256': '6e3cf1108ac8a4e9358a556b3749886c5694f5dfd6528508b8b8d62c4e2e5d4b',
+                                                           'size': 3278},
+ 'developer/tests/js/reviewHighlightDictionaryGuard.test.js': {'gitBlob': '6e4d0e36b2ea762545c3ffd6e30737326d7584ab',
+                                                               'sha256': '80d5a07359a71b2e0029c63de2e694964103a77a3bcfff071dd115ee1a3772f9',
+                                                               'size': 6514},
+ 'developer/tests/js/suitePracticeStorageFallback.test.js': {'gitBlob': '95af5ea9fe17371657149de0a29efb700249ef35',
+                                                             'sha256': '28335a90d36658204680bf58c757ae8e50aac849d227d26bd40bd01f7889890b',
+                                                             'size': 4409},
+ 'developer/tests/js/unifiedReadingDraftGuard.test.js': {'gitBlob': 'ecc5a587969bd98b633acd57273f9fa13192ebb8',
+                                                         'sha256': 'f2bb312890db8e2c3de0f7bf0d1dffee05aae2ce082bd04f75496fe7918424f0',
+                                                         'size': 6142},
+ 'docs/STATUS.md': {'gitBlob': '0e2b666d767e91487b77f58fc508e7433c8de411',
+                    'sha256': 'b2509bf88082c6afda0a1c17e12983083607287afe9fa88e941c798645846cb4',
+                    'size': 12783},
+ 'js/app/suitePracticeMixin.js': {'gitBlob': '3c588ec64e44f055a2d5e566354b6aeca0cbe6ba',
+                                  'sha256': 'de09598bb5df27628440772143175dbe4aa9790a6041448d3e02fd58b117a71c',
+                                  'size': 129903},
+ 'js/bundles/browse.bundle.js': {'gitBlob': 'd566b1b554f6c61cb1147f458830e6d0d1599258',
+                                 'sha256': '10d2cbaaf44f5a2a8efdf9c307f59fc26c3fc0913a694641a6c5fb561c23b264',
+                                 'size': 802611},
+ 'js/bundles/listening-record-bridge.bundle.js': {'gitBlob': '570fa5beda54a6fd9da41c49098f05b0126af264',
+                                                  'sha256': 'dce5e71ed95961d2484e9400fd14622e010516fa5d8380fad11f799ee3c6acf7',
+                                                  'size': 112842},
+ 'js/bundles/practice-page-enhancer.bundle.js': {'gitBlob': '5566cfefb5e877a2626c724e53c5de078f0e0f01',
+                                                 'sha256': 'c1ee1c59e40c7631ef13d36ffcb2eed0f75451144935388cc5178afb1a9f69d4',
+                                                 'size': 268319},
+ 'js/bundles/reading-page.bundle.js': {'gitBlob': '3467de2ba31ae914c690c162a4d2bd22f6514bbd',
+                                       'sha256': '7c47623a39ab0a82109e5e2950ba3a664f715bc4cf9bb322b1e3e223b0fe4de3',
+                                       'size': 6171471},
+ 'js/bundles/session.bundle.js': {'gitBlob': '29501002245459b6349281b0ff2196a2a72d93f1',
+                                  'sha256': '97381dbddfa0d3618282805d2be388a13f28549b2c8462c102b1de4a90234e61',
+                                  'size': 128068},
+ 'js/runtime/reviewHighlightDictionary.js': {'gitBlob': 'f721f58fb20c060861c1ecfc8080d9370c6f92a3',
+                                             'sha256': '2c9bb3842920e0d565b068e460a87f34e55b125abef4346910b71728f08b5c41',
+                                             'size': 31711},
+ 'js/runtime/unifiedReadingPage.js': {'gitBlob': '744c79902e10cc259106c430c85757ce25fcf600',
+                                      'sha256': 'e56f6bdafcc20710f0821801f7a3cbe7fb4b229deb0ade3c450879c30553b53a',
+                                      'size': 197467},
+ 'js/utils/answerMatchCore.js': {'gitBlob': 'b034c8eca32ef11db5242bcd13945768ce94c2f0',
+                                 'sha256': 'd996e137fbd80e69b536501a4940778c7f326512be0f55831d64e667065bffcf',
+                                 'size': 6450}}
+_I79_HISTORICAL_WORKFLOWS = {'ci': 'name: Baseline-aware CI\n'
+       '\n'
+       'on:\n'
+       '  pull_request:\n'
+       '    branches-ignore:\n'
+       '      - codex/**\n'
+       '  push:\n'
+       '    branches:\n'
+       '      - main\n'
+       '      - dev/current-mainline\n'
+       '      - ci/master\n'
+       '      - docs/master\n'
+       '      - ui/master\n'
+       '      - security/server-security\n'
+       '  workflow_dispatch:\n'
+       '\n'
+       'permissions:\n'
+       '  contents: read\n'
+       '\n'
+       'concurrency:\n'
+       '  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n'
+       '  cancel-in-progress: true\n'
+       '\n'
+       'jobs:\n'
+       '  repository-policy-producer:\n'
+       '    name: Repository policy producer (untrusted evidence)\n'
+       '    runs-on: ubuntu-24.04\n'
+       '    timeout-minutes: 35\n'
+       '    steps:\n'
+       '      - name: Check out repository\n'
+       '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+       '        with:\n'
+       '          persist-credentials: false\n'
+       '          fetch-depth: 1\n'
+       '          ref: ${{ github.sha }}\n'
+       '\n'
+       '      - name: Set up Python\n'
+       '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+       '        with:\n'
+       '          python-version: "3.12.10"\n'
+       '\n'
+       '      - name: Set up Node.js\n'
+       '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+       '        with:\n'
+       '          node-version: "24.20.0"\n'
+       '\n'
+       '      - name: Run CI foundation self-tests\n'
+       '        run: python -B developer/tests/ci/test_ci_foundation.py\n'
+       '\n'
+       '      - name: Generate untrusted policy evidence\n'
+       '        run: python -B developer/tests/ci/run_ci_foundation.py --profile policy\n'
+       '\n'
+       '      - name: Upload untrusted policy evidence\n'
+       '        if: ${{ always() }}\n'
+       '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+       '        with:\n'
+       '          name: untrusted-repository-policy-${{ runner.os }}-${{ github.run_attempt }}\n'
+       '          path: |\n'
+       '            .ci-results/summary.json\n'
+       '            .ci-results/summary.md\n'
+       '            .ci-results/observed-debt.json\n'
+       '            .ci-results/resolved-candidates.json\n'
+       '            .ci-results/command-results.json\n'
+       '          if-no-files-found: error\n'
+       '          retention-days: 7\n'
+       '\n'
+       '  ubuntu-canonical-producer:\n'
+       '    name: Ubuntu canonical producer (untrusted evidence)\n'
+       '    runs-on: ubuntu-24.04\n'
+       '    timeout-minutes: 45\n'
+       '    steps:\n'
+       '      - name: Check out repository\n'
+       '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+       '        with:\n'
+       '          persist-credentials: false\n'
+       '          fetch-depth: 1\n'
+       '          ref: ${{ github.sha }}\n'
+       '\n'
+       '      - name: Set up Python\n'
+       '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+       '        with:\n'
+       '          python-version: "3.12.10"\n'
+       '\n'
+       '      - name: Set up Node.js\n'
+       '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+       '        with:\n'
+       '          node-version: "24.20.0"\n'
+       '\n'
+       '      - name: Install locked developer dependencies for untrusted production\n'
+       '        run: npm --prefix developer ci --ignore-scripts --no-audit --no-fund\n'
+       '\n'
+       '      - name: Install locked backend dependencies for untrusted production\n'
+       '        run: npm --prefix backend ci --ignore-scripts --no-audit --no-fund\n'
+       '\n'
+       '      - name: Generate untrusted Ubuntu evidence\n'
+       '        run: python -B developer/tests/ci/run_ci_foundation.py --profile all\n'
+       '\n'
+       '      - name: Upload untrusted Ubuntu evidence\n'
+       '        if: ${{ always() }}\n'
+       '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+       '        with:\n'
+       '          name: untrusted-ubuntu-canonical-${{ runner.os }}-${{ github.run_attempt }}\n'
+       '          path: |\n'
+       '            .ci-results/summary.json\n'
+       '            .ci-results/summary.md\n'
+       '            .ci-results/observed-debt.json\n'
+       '            .ci-results/resolved-candidates.json\n'
+       '            .ci-results/command-results.json\n'
+       '          if-no-files-found: error\n'
+       '          retention-days: 7\n'
+       '\n'
+       '  windows-compatibility-producer:\n'
+       '    name: Windows compatibility producer (untrusted evidence)\n'
+       '    runs-on: windows-latest\n'
+       '    timeout-minutes: 45\n'
+       '    steps:\n'
+       '      - name: Check out repository\n'
+       '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+       '        with:\n'
+       '          persist-credentials: false\n'
+       '          fetch-depth: 1\n'
+       '          ref: ${{ github.sha }}\n'
+       '\n'
+       '      - name: Set up Python\n'
+       '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+       '        with:\n'
+       '          python-version: "3.12.10"\n'
+       '\n'
+       '      - name: Set up Node.js\n'
+       '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+       '        with:\n'
+       '          node-version: "24.20.0"\n'
+       '\n'
+       '      - name: Install locked developer dependencies for untrusted production\n'
+       '        run: npm --prefix developer ci --ignore-scripts --no-audit --no-fund\n'
+       '\n'
+       '      - name: Install locked backend dependencies for untrusted production\n'
+       '        run: npm --prefix backend ci --ignore-scripts --no-audit --no-fund\n'
+       '\n'
+       '      - name: Generate untrusted Windows evidence\n'
+       '        run: python -B developer/tests/ci/run_ci_foundation.py --profile all\n'
+       '\n'
+       '      - name: Upload untrusted Windows evidence\n'
+       '        if: ${{ always() }}\n'
+       '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+       '        with:\n'
+       '          name: untrusted-windows-compatibility-${{ runner.os }}-${{ github.run_attempt }}\n'
+       '          path: |\n'
+       '            .ci-results/summary.json\n'
+       '            .ci-results/summary.md\n'
+       '            .ci-results/observed-debt.json\n'
+       '            .ci-results/resolved-candidates.json\n'
+       '            .ci-results/command-results.json\n'
+       '          if-no-files-found: error\n'
+       '          retention-days: 7\n'
+       '\n'
+       '  repository-policy:\n'
+       '    name: Repository policy\n'
+       '    needs:\n'
+       '      - repository-policy-producer\n'
+       '    runs-on: ubuntu-24.04\n'
+       '    timeout-minutes: 25\n'
+       '    steps:\n'
+       '      - name: Check out repository\n'
+       '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+       '        with:\n'
+       '          persist-credentials: false\n'
+       '          fetch-depth: 1\n'
+       '          ref: ${{ github.sha }}\n'
+       '\n'
+       '      - name: Set up Python\n'
+       '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+       '        with:\n'
+       '          python-version: "3.12.10"\n'
+       '\n'
+       '      - name: Set up Node.js\n'
+       '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+       '        with:\n'
+       '          node-version: "24.20.0"\n'
+       '\n'
+       '      - name: Capture trusted runtime paths\n'
+       '        shell: bash\n'
+       '        run: |\n'
+       '          python_path="$pythonLocation/bin/python"\n'
+       '          node_path="$(command -v node)"\n'
+       '          npm_path="$(command -v npm)"\n'
+       '          test -x "$python_path"\n'
+       '          test -x "$node_path"\n'
+       '          test -e "$npm_path"\n'
+       '          printf \'CI_TRUSTED_PYTHON=%s\\n\' "$(realpath "$python_path")" >> "$GITHUB_ENV"\n'
+       '          printf \'CI_TRUSTED_NODE=%s\\n\' "$(realpath "$node_path")" >> "$GITHUB_ENV"\n'
+       '          printf \'CI_TRUSTED_NPM_ENTRY=%s\\n\' "$(realpath "$npm_path")" >> "$GITHUB_ENV"\n'
+       '\n'
+       '      - name: Download untrusted policy evidence\n'
+       '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+       '        with:\n'
+       '          name: untrusted-repository-policy-${{ runner.os }}-${{ github.run_attempt }}\n'
+       '          path: ${{ runner.temp }}/ci-untrusted/repository-policy\n'
+       '\n'
+       '      - name: Verify untrusted policy evidence by fresh replay\n'
+       '        shell: bash\n'
+       '        run: \'"$CI_TRUSTED_PYTHON" -B developer/tests/ci/run_ci_foundation.py --verify-evidence '
+       '--require-replay-pass --expected-profile policy --expected-producer-job repository-policy-producer '
+       '--expected-verifier-job repository-policy --expected-runner-os Linux --untrusted-evidence-root '
+       '"$RUNNER_TEMP/ci-untrusted/repository-policy" --require-linux-containment-self-test\'\n'
+       '\n'
+       '  ubuntu-canonical:\n'
+       '    name: Ubuntu canonical validation\n'
+       '    needs:\n'
+       '      - ubuntu-canonical-producer\n'
+       '    runs-on: ubuntu-24.04\n'
+       '    timeout-minutes: 55\n'
+       '    steps:\n'
+       '      - name: Check out repository\n'
+       '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+       '        with:\n'
+       '          persist-credentials: false\n'
+       '          fetch-depth: 1\n'
+       '          ref: ${{ github.sha }}\n'
+       '\n'
+       '      - name: Set up Python\n'
+       '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+       '        with:\n'
+       '          python-version: "3.12.10"\n'
+       '\n'
+       '      - name: Set up Node.js\n'
+       '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+       '        with:\n'
+       '          node-version: "24.20.0"\n'
+       '\n'
+       '      - name: Capture trusted runtime paths\n'
+       '        shell: bash\n'
+       '        run: |\n'
+       '          python_path="$pythonLocation/bin/python"\n'
+       '          node_path="$(command -v node)"\n'
+       '          npm_path="$(command -v npm)"\n'
+       '          test -x "$python_path"\n'
+       '          test -x "$node_path"\n'
+       '          test -e "$npm_path"\n'
+       '          printf \'CI_TRUSTED_PYTHON=%s\\n\' "$(realpath "$python_path")" >> "$GITHUB_ENV"\n'
+       '          printf \'CI_TRUSTED_NODE=%s\\n\' "$(realpath "$node_path")" >> "$GITHUB_ENV"\n'
+       '          printf \'CI_TRUSTED_NPM_ENTRY=%s\\n\' "$(realpath "$npm_path")" >> "$GITHUB_ENV"\n'
+       '          printf \'CI_FRESH_DEPENDENCY_INSTALL=1\\n\' >> "$GITHUB_ENV"\n'
+       '\n'
+       '      - name: Require initially absent dependency roots\n'
+       '        shell: bash\n'
+       '        run: |\n'
+       '          test ! -e developer/node_modules\n'
+       '          test ! -e backend/node_modules\n'
+       '\n'
+       '      - name: Install fresh locked developer dependencies\n'
+       '        shell: bash\n'
+       '        run: \'"$CI_TRUSTED_NODE" "$CI_TRUSTED_NPM_ENTRY" --prefix developer ci --ignore-scripts '
+       "--no-audit --no-fund'\n"
+       '\n'
+       '      - name: Install fresh locked backend dependencies\n'
+       '        shell: bash\n'
+       '        run: \'"$CI_TRUSTED_NODE" "$CI_TRUSTED_NPM_ENTRY" --prefix backend ci --ignore-scripts '
+       "--no-audit --no-fund'\n"
+       '\n'
+       '      - name: Download untrusted Ubuntu evidence\n'
+       '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+       '        with:\n'
+       '          name: untrusted-ubuntu-canonical-${{ runner.os }}-${{ github.run_attempt }}\n'
+       '          path: ${{ runner.temp }}/ci-untrusted/ubuntu-canonical\n'
+       '\n'
+       '      - name: Verify untrusted Ubuntu evidence by fresh replay\n'
+       '        shell: bash\n'
+       '        run: \'"$CI_TRUSTED_PYTHON" -B developer/tests/ci/run_ci_foundation.py --verify-evidence '
+       '--require-replay-pass --expected-profile all --expected-producer-job ubuntu-canonical-producer '
+       '--expected-verifier-job ubuntu-canonical --expected-runner-os Linux --untrusted-evidence-root '
+       '"$RUNNER_TEMP/ci-untrusted/ubuntu-canonical" --require-linux-containment-self-test '
+       "--require-fresh-runtime-closure'\n"
+       '\n'
+       '  windows-compatibility:\n'
+       '    name: Windows compatibility validation\n'
+       '    needs:\n'
+       '      - windows-compatibility-producer\n'
+       '    runs-on: windows-latest\n'
+       '    timeout-minutes: 55\n'
+       '    steps:\n'
+       '      - name: Check out repository\n'
+       '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+       '        with:\n'
+       '          persist-credentials: false\n'
+       '          fetch-depth: 1\n'
+       '          ref: ${{ github.sha }}\n'
+       '\n'
+       '      - name: Set up Python\n'
+       '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+       '        with:\n'
+       '          python-version: "3.12.10"\n'
+       '\n'
+       '      - name: Set up Node.js\n'
+       '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+       '        with:\n'
+       '          node-version: "24.20.0"\n'
+       '\n'
+       '      - name: Capture trusted runtime paths\n'
+       '        shell: pwsh\n'
+       '        run: |\n'
+       '          $pythonPath = (Resolve-Path -LiteralPath (Join-Path $env:pythonLocation '
+       "'python.exe')).Path\n"
+       "          if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) { throw 'trusted Python is "
+       "unavailable' }\n"
+       "          $runtimeCapture = @'\n"
+       '          import json, os, sys\n'
+       '          from pathlib import Path\n'
+       "          sys.path.insert(0, 'developer/tests/ci')\n"
+       '          import run_ci_foundation as ci\n'
+       '          source = dict(os.environ)\n'
+       "          tools, errors = ci.resolve_trusted_tools({'node'}, source_environment=source)\n"
+       '          if errors:\n'
+       "              raise SystemExit('trusted Node capture rejected by tool authority')\n"
+       "          source['CI_TRUSTED_NODE'] = tools['node']\n"
+       "          source['CI_TRUSTED_NPM_ENTRY'] = str(Path(tools['node']).parent / 'node_modules' / 'npm' / "
+       "'bin' / 'npm-cli.js')\n"
+       "          tools, errors = ci.resolve_trusted_tools({'node', 'npm'}, source_environment=source)\n"
+       '          if errors:\n'
+       "              raise SystemExit('trusted Node/npm capture rejected by tool authority')\n"
+       "          print(json.dumps({'node': tools['node'], 'npmEntry': tools['npm']}))\n"
+       "          '@\n"
+       '          $runtimeJson = & $pythonPath -B -c $runtimeCapture\n'
+       "          if ($LASTEXITCODE -ne 0) { throw 'trusted Node/npm capture failed' }\n"
+       '          $runtimePaths = $runtimeJson | ConvertFrom-Json\n'
+       '          $nodePath = [string]$runtimePaths.node\n'
+       '          $npmEntry = [string]$runtimePaths.npmEntry\n'
+       "          if (-not (Test-Path -LiteralPath $nodePath -PathType Leaf)) { throw 'trusted Node is "
+       "unavailable' }\n"
+       "          if (-not (Test-Path -LiteralPath $npmEntry -PathType Leaf)) { throw 'trusted npm entry is "
+       "unavailable' }\n"
+       '          "CI_TRUSTED_PYTHON=$pythonPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding '
+       'utf8\n'
+       '          "CI_TRUSTED_NODE=$nodePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8\n'
+       '          "CI_TRUSTED_NPM_ENTRY=$npmEntry" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding '
+       'utf8\n'
+       '          "CI_FRESH_DEPENDENCY_INSTALL=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding '
+       'utf8\n'
+       '\n'
+       '      - name: Require initially absent dependency roots\n'
+       '        shell: pwsh\n'
+       '        run: |\n'
+       "          if (Test-Path -LiteralPath 'developer/node_modules') { throw 'developer/node_modules was "
+       "not fresh' }\n"
+       "          if (Test-Path -LiteralPath 'backend/node_modules') { throw 'backend/node_modules was not "
+       "fresh' }\n"
+       '\n'
+       '      - name: Install fresh locked developer dependencies\n'
+       '        shell: pwsh\n'
+       "        run: '& $env:CI_TRUSTED_NODE $env:CI_TRUSTED_NPM_ENTRY --prefix developer ci "
+       "--ignore-scripts --no-audit --no-fund'\n"
+       '\n'
+       '      - name: Install fresh locked backend dependencies\n'
+       '        shell: pwsh\n'
+       "        run: '& $env:CI_TRUSTED_NODE $env:CI_TRUSTED_NPM_ENTRY --prefix backend ci --ignore-scripts "
+       "--no-audit --no-fund'\n"
+       '\n'
+       '      - name: Download untrusted Windows evidence\n'
+       '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+       '        with:\n'
+       '          name: untrusted-windows-compatibility-${{ runner.os }}-${{ github.run_attempt }}\n'
+       '          path: ${{ runner.temp }}/ci-untrusted/windows-compatibility\n'
+       '\n'
+       '      - name: Verify untrusted Windows evidence by fresh replay\n'
+       '        shell: pwsh\n'
+       "        run: '& $env:CI_TRUSTED_PYTHON -B developer/tests/ci/run_ci_foundation.py --verify-evidence "
+       '--require-replay-pass --expected-profile all --expected-producer-job windows-compatibility-producer '
+       '--expected-verifier-job windows-compatibility --expected-runner-os Windows --untrusted-evidence-root '
+       '"$env:RUNNER_TEMP/ci-untrusted/windows-compatibility" --require-fresh-runtime-closure\'\n'
+       '\n'
+       '  final-result:\n'
+       '    name: Final result\n'
+       '    if: ${{ always() }}\n'
+       '    needs:\n'
+       '      - repository-policy\n'
+       '      - ubuntu-canonical\n'
+       '      - windows-compatibility\n'
+       '    runs-on: ubuntu-24.04\n'
+       '    timeout-minutes: 10\n'
+       '    steps:\n'
+       '      - name: Require every fresh verifier to succeed\n'
+       '        shell: bash\n'
+       '        run: |\n'
+       '          echo "SELF-VALIDATOR TRUST: candidate-controlled" | tee -a "$GITHUB_STEP_SUMMARY"\n'
+       '          echo "MERGE AUTHORIZATION: not provided by this workflow" | tee -a "$GITHUB_STEP_SUMMARY"\n'
+       '          echo "INDEPENDENT REVIEW: required for CI trust-file changes" | tee -a '
+       '"$GITHUB_STEP_SUMMARY"\n'
+       '          if [[ "${{ needs.repository-policy.result }}" != "success" ]]; then\n'
+       '            echo "Repository policy verifier did not succeed."\n'
+       '            exit 1\n'
+       '          fi\n'
+       '          if [[ "${{ needs.ubuntu-canonical.result }}" != "success" ]]; then\n'
+       '            echo "Ubuntu canonical verifier did not succeed."\n'
+       '            exit 1\n'
+       '          fi\n'
+       '          if [[ "${{ needs.windows-compatibility.result }}" != "success" ]]; then\n'
+       '            echo "Windows compatibility verifier did not succeed."\n'
+       '            exit 1\n'
+       '          fi\n'
+       '          echo "Fresh candidate-local verifier jobs succeeded; merge authorization is not provided." '
+       '>> "$GITHUB_STEP_SUMMARY"\n',
+ 'docs': 'name: Baseline-aware CI\n'
+         '\n'
+         'on:\n'
+         '  pull_request:\n'
+         '    branches-ignore:\n'
+         '      - codex/**\n'
+         '  push:\n'
+         '    branches:\n'
+         '      - main\n'
+         '      - dev/current-mainline\n'
+         '      - ci/master\n'
+         '      - docs/master\n'
+         '      - ui/master\n'
+         '      - security/server-security\n'
+         '  workflow_dispatch:\n'
+         '\n'
+         'permissions:\n'
+         '  contents: read\n'
+         '\n'
+         'concurrency:\n'
+         '  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n'
+         '  cancel-in-progress: true\n'
+         '\n'
+         'jobs:\n'
+         '  repository-policy-producer:\n'
+         '    name: Repository policy producer (untrusted evidence)\n'
+         '    runs-on: ubuntu-24.04\n'
+         '    timeout-minutes: 20\n'
+         '    steps:\n'
+         '      - name: Check out repository\n'
+         '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+         '        with:\n'
+         '          persist-credentials: false\n'
+         '          fetch-depth: 1\n'
+         '          ref: ${{ github.sha }}\n'
+         '\n'
+         '      - name: Set up Python\n'
+         '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+         '        with:\n'
+         '          python-version: "3.12.10"\n'
+         '\n'
+         '      - name: Set up Node.js\n'
+         '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+         '        with:\n'
+         '          node-version: "24.20.0"\n'
+         '\n'
+         '      - name: Run CI foundation self-tests\n'
+         '        run: python -B developer/tests/ci/test_ci_foundation.py\n'
+         '\n'
+         '      - name: Generate untrusted policy evidence\n'
+         '        run: python -B developer/tests/ci/run_ci_foundation.py --profile policy\n'
+         '\n'
+         '      - name: Upload untrusted policy evidence\n'
+         '        if: ${{ always() }}\n'
+         '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+         '        with:\n'
+         '          name: untrusted-repository-policy-${{ runner.os }}-${{ github.run_attempt }}\n'
+         '          path: |\n'
+         '            .ci-results/summary.json\n'
+         '            .ci-results/summary.md\n'
+         '            .ci-results/observed-debt.json\n'
+         '            .ci-results/resolved-candidates.json\n'
+         '            .ci-results/command-results.json\n'
+         '          if-no-files-found: error\n'
+         '          retention-days: 7\n'
+         '\n'
+         '  ubuntu-canonical-producer:\n'
+         '    name: Ubuntu canonical producer (untrusted evidence)\n'
+         '    runs-on: ubuntu-24.04\n'
+         '    timeout-minutes: 45\n'
+         '    steps:\n'
+         '      - name: Check out repository\n'
+         '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+         '        with:\n'
+         '          persist-credentials: false\n'
+         '          fetch-depth: 1\n'
+         '          ref: ${{ github.sha }}\n'
+         '\n'
+         '      - name: Set up Python\n'
+         '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+         '        with:\n'
+         '          python-version: "3.12.10"\n'
+         '\n'
+         '      - name: Set up Node.js\n'
+         '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+         '        with:\n'
+         '          node-version: "24.20.0"\n'
+         '\n'
+         '      - name: Install locked developer dependencies for untrusted production\n'
+         '        run: npm --prefix developer ci --ignore-scripts --no-audit --no-fund\n'
+         '\n'
+         '      - name: Install locked backend dependencies for untrusted production\n'
+         '        run: npm --prefix backend ci --ignore-scripts --no-audit --no-fund\n'
+         '\n'
+         '      - name: Generate untrusted Ubuntu evidence\n'
+         '        run: python -B developer/tests/ci/run_ci_foundation.py --profile all\n'
+         '\n'
+         '      - name: Upload untrusted Ubuntu evidence\n'
+         '        if: ${{ always() }}\n'
+         '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+         '        with:\n'
+         '          name: untrusted-ubuntu-canonical-${{ runner.os }}-${{ github.run_attempt }}\n'
+         '          path: |\n'
+         '            .ci-results/summary.json\n'
+         '            .ci-results/summary.md\n'
+         '            .ci-results/observed-debt.json\n'
+         '            .ci-results/resolved-candidates.json\n'
+         '            .ci-results/command-results.json\n'
+         '          if-no-files-found: error\n'
+         '          retention-days: 7\n'
+         '\n'
+         '  windows-compatibility-producer:\n'
+         '    name: Windows compatibility producer (untrusted evidence)\n'
+         '    runs-on: windows-latest\n'
+         '    timeout-minutes: 45\n'
+         '    steps:\n'
+         '      - name: Check out repository\n'
+         '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+         '        with:\n'
+         '          persist-credentials: false\n'
+         '          fetch-depth: 1\n'
+         '          ref: ${{ github.sha }}\n'
+         '\n'
+         '      - name: Set up Python\n'
+         '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+         '        with:\n'
+         '          python-version: "3.12.10"\n'
+         '\n'
+         '      - name: Set up Node.js\n'
+         '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+         '        with:\n'
+         '          node-version: "24.20.0"\n'
+         '\n'
+         '      - name: Install locked developer dependencies for untrusted production\n'
+         '        run: npm --prefix developer ci --ignore-scripts --no-audit --no-fund\n'
+         '\n'
+         '      - name: Install locked backend dependencies for untrusted production\n'
+         '        run: npm --prefix backend ci --ignore-scripts --no-audit --no-fund\n'
+         '\n'
+         '      - name: Generate untrusted Windows evidence\n'
+         '        run: python -B developer/tests/ci/run_ci_foundation.py --profile all\n'
+         '\n'
+         '      - name: Upload untrusted Windows evidence\n'
+         '        if: ${{ always() }}\n'
+         '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+         '        with:\n'
+         '          name: untrusted-windows-compatibility-${{ runner.os }}-${{ github.run_attempt }}\n'
+         '          path: |\n'
+         '            .ci-results/summary.json\n'
+         '            .ci-results/summary.md\n'
+         '            .ci-results/observed-debt.json\n'
+         '            .ci-results/resolved-candidates.json\n'
+         '            .ci-results/command-results.json\n'
+         '          if-no-files-found: error\n'
+         '          retention-days: 7\n'
+         '\n'
+         '  repository-policy:\n'
+         '    name: Repository policy\n'
+         '    needs:\n'
+         '      - repository-policy-producer\n'
+         '    runs-on: ubuntu-24.04\n'
+         '    timeout-minutes: 25\n'
+         '    steps:\n'
+         '      - name: Check out repository\n'
+         '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+         '        with:\n'
+         '          persist-credentials: false\n'
+         '          fetch-depth: 1\n'
+         '          ref: ${{ github.sha }}\n'
+         '\n'
+         '      - name: Set up Python\n'
+         '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+         '        with:\n'
+         '          python-version: "3.12.10"\n'
+         '\n'
+         '      - name: Set up Node.js\n'
+         '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+         '        with:\n'
+         '          node-version: "24.20.0"\n'
+         '\n'
+         '      - name: Capture trusted runtime paths\n'
+         '        shell: bash\n'
+         '        run: |\n'
+         '          python_path="$pythonLocation/bin/python"\n'
+         '          node_path="$(command -v node)"\n'
+         '          npm_path="$(command -v npm)"\n'
+         '          test -x "$python_path"\n'
+         '          test -x "$node_path"\n'
+         '          test -e "$npm_path"\n'
+         '          printf \'CI_TRUSTED_PYTHON=%s\\n\' "$(realpath "$python_path")" >> "$GITHUB_ENV"\n'
+         '          printf \'CI_TRUSTED_NODE=%s\\n\' "$(realpath "$node_path")" >> "$GITHUB_ENV"\n'
+         '          printf \'CI_TRUSTED_NPM_ENTRY=%s\\n\' "$(realpath "$npm_path")" >> "$GITHUB_ENV"\n'
+         '\n'
+         '      - name: Download untrusted policy evidence\n'
+         '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+         '        with:\n'
+         '          name: untrusted-repository-policy-${{ runner.os }}-${{ github.run_attempt }}\n'
+         '          path: ${{ runner.temp }}/ci-untrusted/repository-policy\n'
+         '\n'
+         '      - name: Verify untrusted policy evidence by fresh replay\n'
+         '        shell: bash\n'
+         '        run: \'"$CI_TRUSTED_PYTHON" -B developer/tests/ci/run_ci_foundation.py --verify-evidence '
+         '--require-replay-pass --expected-profile policy --expected-producer-job repository-policy-producer '
+         '--expected-verifier-job repository-policy --expected-runner-os Linux --untrusted-evidence-root '
+         '"$RUNNER_TEMP/ci-untrusted/repository-policy" --require-linux-containment-self-test\'\n'
+         '\n'
+         '  ubuntu-canonical:\n'
+         '    name: Ubuntu canonical validation\n'
+         '    needs:\n'
+         '      - ubuntu-canonical-producer\n'
+         '    runs-on: ubuntu-24.04\n'
+         '    timeout-minutes: 55\n'
+         '    steps:\n'
+         '      - name: Check out repository\n'
+         '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+         '        with:\n'
+         '          persist-credentials: false\n'
+         '          fetch-depth: 1\n'
+         '          ref: ${{ github.sha }}\n'
+         '\n'
+         '      - name: Set up Python\n'
+         '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+         '        with:\n'
+         '          python-version: "3.12.10"\n'
+         '\n'
+         '      - name: Set up Node.js\n'
+         '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+         '        with:\n'
+         '          node-version: "24.20.0"\n'
+         '\n'
+         '      - name: Capture trusted runtime paths\n'
+         '        shell: bash\n'
+         '        run: |\n'
+         '          python_path="$pythonLocation/bin/python"\n'
+         '          node_path="$(command -v node)"\n'
+         '          npm_path="$(command -v npm)"\n'
+         '          test -x "$python_path"\n'
+         '          test -x "$node_path"\n'
+         '          test -e "$npm_path"\n'
+         '          printf \'CI_TRUSTED_PYTHON=%s\\n\' "$(realpath "$python_path")" >> "$GITHUB_ENV"\n'
+         '          printf \'CI_TRUSTED_NODE=%s\\n\' "$(realpath "$node_path")" >> "$GITHUB_ENV"\n'
+         '          printf \'CI_TRUSTED_NPM_ENTRY=%s\\n\' "$(realpath "$npm_path")" >> "$GITHUB_ENV"\n'
+         '          printf \'CI_FRESH_DEPENDENCY_INSTALL=1\\n\' >> "$GITHUB_ENV"\n'
+         '\n'
+         '      - name: Require initially absent dependency roots\n'
+         '        shell: bash\n'
+         '        run: |\n'
+         '          test ! -e developer/node_modules\n'
+         '          test ! -e backend/node_modules\n'
+         '\n'
+         '      - name: Install fresh locked developer dependencies\n'
+         '        shell: bash\n'
+         '        run: \'"$CI_TRUSTED_NODE" "$CI_TRUSTED_NPM_ENTRY" --prefix developer ci --ignore-scripts '
+         "--no-audit --no-fund'\n"
+         '\n'
+         '      - name: Install fresh locked backend dependencies\n'
+         '        shell: bash\n'
+         '        run: \'"$CI_TRUSTED_NODE" "$CI_TRUSTED_NPM_ENTRY" --prefix backend ci --ignore-scripts '
+         "--no-audit --no-fund'\n"
+         '\n'
+         '      - name: Download untrusted Ubuntu evidence\n'
+         '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+         '        with:\n'
+         '          name: untrusted-ubuntu-canonical-${{ runner.os }}-${{ github.run_attempt }}\n'
+         '          path: ${{ runner.temp }}/ci-untrusted/ubuntu-canonical\n'
+         '\n'
+         '      - name: Verify untrusted Ubuntu evidence by fresh replay\n'
+         '        shell: bash\n'
+         '        run: \'"$CI_TRUSTED_PYTHON" -B developer/tests/ci/run_ci_foundation.py --verify-evidence '
+         '--require-replay-pass --expected-profile all --expected-producer-job ubuntu-canonical-producer '
+         '--expected-verifier-job ubuntu-canonical --expected-runner-os Linux --untrusted-evidence-root '
+         '"$RUNNER_TEMP/ci-untrusted/ubuntu-canonical" --require-linux-containment-self-test '
+         "--require-fresh-runtime-closure'\n"
+         '\n'
+         '  windows-compatibility:\n'
+         '    name: Windows compatibility validation\n'
+         '    needs:\n'
+         '      - windows-compatibility-producer\n'
+         '    runs-on: windows-latest\n'
+         '    timeout-minutes: 55\n'
+         '    steps:\n'
+         '      - name: Check out repository\n'
+         '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+         '        with:\n'
+         '          persist-credentials: false\n'
+         '          fetch-depth: 1\n'
+         '          ref: ${{ github.sha }}\n'
+         '\n'
+         '      - name: Set up Python\n'
+         '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+         '        with:\n'
+         '          python-version: "3.12.10"\n'
+         '\n'
+         '      - name: Set up Node.js\n'
+         '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+         '        with:\n'
+         '          node-version: "24.20.0"\n'
+         '\n'
+         '      - name: Capture trusted runtime paths\n'
+         '        shell: pwsh\n'
+         '        run: |\n'
+         '          $pythonPath = (Resolve-Path -LiteralPath (Join-Path $env:pythonLocation '
+         "'python.exe')).Path\n"
+         "          if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) { throw 'trusted Python is "
+         "unavailable' }\n"
+         "          $runtimeCapture = @'\n"
+         '          import json, os, sys\n'
+         '          from pathlib import Path\n'
+         "          sys.path.insert(0, 'developer/tests/ci')\n"
+         '          import run_ci_foundation as ci\n'
+         '          source = dict(os.environ)\n'
+         "          tools, errors = ci.resolve_trusted_tools({'node'}, source_environment=source)\n"
+         '          if errors:\n'
+         "              raise SystemExit('trusted Node capture rejected by tool authority')\n"
+         "          source['CI_TRUSTED_NODE'] = tools['node']\n"
+         "          source['CI_TRUSTED_NPM_ENTRY'] = str(Path(tools['node']).parent / 'node_modules' / 'npm' "
+         "/ 'bin' / 'npm-cli.js')\n"
+         "          tools, errors = ci.resolve_trusted_tools({'node', 'npm'}, source_environment=source)\n"
+         '          if errors:\n'
+         "              raise SystemExit('trusted Node/npm capture rejected by tool authority')\n"
+         "          print(json.dumps({'node': tools['node'], 'npmEntry': tools['npm']}))\n"
+         "          '@\n"
+         '          $runtimeJson = & $pythonPath -B -c $runtimeCapture\n'
+         "          if ($LASTEXITCODE -ne 0) { throw 'trusted Node/npm capture failed' }\n"
+         '          $runtimePaths = $runtimeJson | ConvertFrom-Json\n'
+         '          $nodePath = [string]$runtimePaths.node\n'
+         '          $npmEntry = [string]$runtimePaths.npmEntry\n'
+         "          if (-not (Test-Path -LiteralPath $nodePath -PathType Leaf)) { throw 'trusted Node is "
+         "unavailable' }\n"
+         "          if (-not (Test-Path -LiteralPath $npmEntry -PathType Leaf)) { throw 'trusted npm entry "
+         "is unavailable' }\n"
+         '          "CI_TRUSTED_PYTHON=$pythonPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding '
+         'utf8\n'
+         '          "CI_TRUSTED_NODE=$nodePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8\n'
+         '          "CI_TRUSTED_NPM_ENTRY=$npmEntry" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding '
+         'utf8\n'
+         '          "CI_FRESH_DEPENDENCY_INSTALL=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding '
+         'utf8\n'
+         '\n'
+         '      - name: Require initially absent dependency roots\n'
+         '        shell: pwsh\n'
+         '        run: |\n'
+         "          if (Test-Path -LiteralPath 'developer/node_modules') { throw 'developer/node_modules was "
+         "not fresh' }\n"
+         "          if (Test-Path -LiteralPath 'backend/node_modules') { throw 'backend/node_modules was not "
+         "fresh' }\n"
+         '\n'
+         '      - name: Install fresh locked developer dependencies\n'
+         '        shell: pwsh\n'
+         "        run: '& $env:CI_TRUSTED_NODE $env:CI_TRUSTED_NPM_ENTRY --prefix developer ci "
+         "--ignore-scripts --no-audit --no-fund'\n"
+         '\n'
+         '      - name: Install fresh locked backend dependencies\n'
+         '        shell: pwsh\n'
+         "        run: '& $env:CI_TRUSTED_NODE $env:CI_TRUSTED_NPM_ENTRY --prefix backend ci "
+         "--ignore-scripts --no-audit --no-fund'\n"
+         '\n'
+         '      - name: Download untrusted Windows evidence\n'
+         '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+         '        with:\n'
+         '          name: untrusted-windows-compatibility-${{ runner.os }}-${{ github.run_attempt }}\n'
+         '          path: ${{ runner.temp }}/ci-untrusted/windows-compatibility\n'
+         '\n'
+         '      - name: Verify untrusted Windows evidence by fresh replay\n'
+         '        shell: pwsh\n'
+         "        run: '& $env:CI_TRUSTED_PYTHON -B developer/tests/ci/run_ci_foundation.py "
+         '--verify-evidence --require-replay-pass --expected-profile all --expected-producer-job '
+         'windows-compatibility-producer --expected-verifier-job windows-compatibility --expected-runner-os '
+         'Windows --untrusted-evidence-root "$env:RUNNER_TEMP/ci-untrusted/windows-compatibility" '
+         "--require-fresh-runtime-closure'\n"
+         '\n'
+         '  final-result:\n'
+         '    name: Final result\n'
+         '    if: ${{ always() }}\n'
+         '    needs:\n'
+         '      - repository-policy\n'
+         '      - ubuntu-canonical\n'
+         '      - windows-compatibility\n'
+         '    runs-on: ubuntu-24.04\n'
+         '    timeout-minutes: 10\n'
+         '    steps:\n'
+         '      - name: Require every fresh verifier to succeed\n'
+         '        shell: bash\n'
+         '        run: |\n'
+         '          echo "SELF-VALIDATOR TRUST: candidate-controlled" | tee -a "$GITHUB_STEP_SUMMARY"\n'
+         '          echo "MERGE AUTHORIZATION: not provided by this workflow" | tee -a '
+         '"$GITHUB_STEP_SUMMARY"\n'
+         '          echo "INDEPENDENT REVIEW: required for CI trust-file changes" | tee -a '
+         '"$GITHUB_STEP_SUMMARY"\n'
+         '          if [[ "${{ needs.repository-policy.result }}" != "success" ]]; then\n'
+         '            echo "Repository policy verifier did not succeed."\n'
+         '            exit 1\n'
+         '          fi\n'
+         '          if [[ "${{ needs.ubuntu-canonical.result }}" != "success" ]]; then\n'
+         '            echo "Ubuntu canonical verifier did not succeed."\n'
+         '            exit 1\n'
+         '          fi\n'
+         '          if [[ "${{ needs.windows-compatibility.result }}" != "success" ]]; then\n'
+         '            echo "Windows compatibility verifier did not succeed."\n'
+         '            exit 1\n'
+         '          fi\n'
+         '          echo "Fresh candidate-local verifier jobs succeeded; merge authorization is not '
+         'provided." >> "$GITHUB_STEP_SUMMARY"\n',
+ 'security': 'name: Baseline-aware CI\n'
+             '\n'
+             'on:\n'
+             '  pull_request:\n'
+             '    branches-ignore:\n'
+             '      - codex/**\n'
+             '  push:\n'
+             '    branches:\n'
+             '      - main\n'
+             '      - dev/current-mainline\n'
+             '      - ci/master\n'
+             '      - docs/master\n'
+             '      - ui/master\n'
+             '      - security/server-security\n'
+             '  workflow_dispatch:\n'
+             '\n'
+             'permissions:\n'
+             '  contents: read\n'
+             '\n'
+             'concurrency:\n'
+             '  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n'
+             '  cancel-in-progress: true\n'
+             '\n'
+             'jobs:\n'
+             '  repository-policy-producer:\n'
+             '    name: Repository policy producer (untrusted evidence)\n'
+             '    runs-on: ubuntu-24.04\n'
+             '    timeout-minutes: 35\n'
+             '    steps:\n'
+             '      - name: Check out repository\n'
+             '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+             '        with:\n'
+             '          persist-credentials: false\n'
+             '          fetch-depth: 1\n'
+             '          ref: ${{ github.sha }}\n'
+             '\n'
+             '      - name: Set up Python\n'
+             '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+             '        with:\n'
+             '          python-version: "3.12.10"\n'
+             '\n'
+             '      - name: Set up Node.js\n'
+             '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+             '        with:\n'
+             '          node-version: "24.20.0"\n'
+             '\n'
+             '      - name: Provision authenticated Ubuntu Git\n'
+             '        shell: bash\n'
+             "        run: 'sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,RUNNER_ARCH -- "
+             '"$pythonLocation/bin/python" -I -B developer/tests/ci/run_ci_foundation.py '
+             "--provision-authenticated-git'\n"
+             '\n'
+             '      - name: Run CI foundation self-tests\n'
+             '        run: python -B developer/tests/ci/test_ci_foundation.py\n'
+             '\n'
+             '      - name: Generate untrusted policy evidence\n'
+             '        run: python -B developer/tests/ci/run_ci_foundation.py --profile policy\n'
+             '\n'
+             '      - name: Upload untrusted policy evidence\n'
+             '        if: ${{ always() }}\n'
+             '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+             '        with:\n'
+             '          name: untrusted-repository-policy-${{ runner.os }}-${{ github.run_attempt }}\n'
+             '          path: |\n'
+             '            .ci-results/summary.json\n'
+             '            .ci-results/summary.md\n'
+             '            .ci-results/observed-debt.json\n'
+             '            .ci-results/resolved-candidates.json\n'
+             '            .ci-results/command-results.json\n'
+             '          if-no-files-found: error\n'
+             '          retention-days: 7\n'
+             '\n'
+             '  ubuntu-canonical-producer:\n'
+             '    name: Ubuntu canonical producer (untrusted evidence)\n'
+             '    runs-on: ubuntu-24.04\n'
+             '    timeout-minutes: 45\n'
+             '    steps:\n'
+             '      - name: Check out repository\n'
+             '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+             '        with:\n'
+             '          persist-credentials: false\n'
+             '          fetch-depth: 1\n'
+             '          ref: ${{ github.sha }}\n'
+             '\n'
+             '      - name: Set up Python\n'
+             '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+             '        with:\n'
+             '          python-version: "3.12.10"\n'
+             '\n'
+             '      - name: Set up Node.js\n'
+             '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+             '        with:\n'
+             '          node-version: "24.20.0"\n'
+             '\n'
+             '      - name: Provision authenticated Ubuntu Git\n'
+             '        shell: bash\n'
+             "        run: 'sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,RUNNER_ARCH -- "
+             '"$pythonLocation/bin/python" -I -B developer/tests/ci/run_ci_foundation.py '
+             "--provision-authenticated-git'\n"
+             '\n'
+             '      - name: Install locked developer dependencies for untrusted production\n'
+             '        run: npm --prefix developer ci --ignore-scripts --no-audit --no-fund\n'
+             '\n'
+             '      - name: Install locked backend dependencies for untrusted production\n'
+             '        run: npm --prefix backend ci --ignore-scripts --no-audit --no-fund\n'
+             '\n'
+             '      - name: Generate untrusted Ubuntu evidence\n'
+             '        run: python -B developer/tests/ci/run_ci_foundation.py --profile all\n'
+             '\n'
+             '      - name: Upload untrusted Ubuntu evidence\n'
+             '        if: ${{ always() }}\n'
+             '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+             '        with:\n'
+             '          name: untrusted-ubuntu-canonical-${{ runner.os }}-${{ github.run_attempt }}\n'
+             '          path: |\n'
+             '            .ci-results/summary.json\n'
+             '            .ci-results/summary.md\n'
+             '            .ci-results/observed-debt.json\n'
+             '            .ci-results/resolved-candidates.json\n'
+             '            .ci-results/command-results.json\n'
+             '          if-no-files-found: error\n'
+             '          retention-days: 7\n'
+             '\n'
+             '  windows-compatibility-producer:\n'
+             '    name: Windows compatibility producer (untrusted evidence)\n'
+             '    runs-on: windows-latest\n'
+             '    timeout-minutes: 45\n'
+             '    steps:\n'
+             '      - name: Check out repository\n'
+             '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+             '        with:\n'
+             '          persist-credentials: false\n'
+             '          fetch-depth: 1\n'
+             '          ref: ${{ github.sha }}\n'
+             '\n'
+             '      - name: Set up Python\n'
+             '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+             '        with:\n'
+             '          python-version: "3.12.10"\n'
+             '\n'
+             '      - name: Set up Node.js\n'
+             '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+             '        with:\n'
+             '          node-version: "24.20.0"\n'
+             '\n'
+             '      - name: Install locked developer dependencies for untrusted production\n'
+             '        run: npm --prefix developer ci --ignore-scripts --no-audit --no-fund\n'
+             '\n'
+             '      - name: Install locked backend dependencies for untrusted production\n'
+             '        run: npm --prefix backend ci --ignore-scripts --no-audit --no-fund\n'
+             '\n'
+             '      - name: Generate untrusted Windows evidence\n'
+             '        run: python -B developer/tests/ci/run_ci_foundation.py --profile all\n'
+             '\n'
+             '      - name: Upload untrusted Windows evidence\n'
+             '        if: ${{ always() }}\n'
+             '        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n'
+             '        with:\n'
+             '          name: untrusted-windows-compatibility-${{ runner.os }}-${{ github.run_attempt }}\n'
+             '          path: |\n'
+             '            .ci-results/summary.json\n'
+             '            .ci-results/summary.md\n'
+             '            .ci-results/observed-debt.json\n'
+             '            .ci-results/resolved-candidates.json\n'
+             '            .ci-results/command-results.json\n'
+             '          if-no-files-found: error\n'
+             '          retention-days: 7\n'
+             '\n'
+             '  repository-policy:\n'
+             '    name: Repository policy\n'
+             '    needs:\n'
+             '      - repository-policy-producer\n'
+             '    runs-on: ubuntu-24.04\n'
+             '    timeout-minutes: 25\n'
+             '    steps:\n'
+             '      - name: Check out repository\n'
+             '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+             '        with:\n'
+             '          persist-credentials: false\n'
+             '          fetch-depth: 1\n'
+             '          ref: ${{ github.sha }}\n'
+             '\n'
+             '      - name: Set up Python\n'
+             '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+             '        with:\n'
+             '          python-version: "3.12.10"\n'
+             '\n'
+             '      - name: Set up Node.js\n'
+             '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+             '        with:\n'
+             '          node-version: "24.20.0"\n'
+             '\n'
+             '      - name: Provision authenticated Ubuntu Git\n'
+             '        shell: bash\n'
+             "        run: 'sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,RUNNER_ARCH -- "
+             '"$pythonLocation/bin/python" -I -B developer/tests/ci/run_ci_foundation.py '
+             "--provision-authenticated-git'\n"
+             '\n'
+             '      - name: Capture trusted runtime paths\n'
+             '        shell: bash\n'
+             '        run: |\n'
+             '          python_path="$pythonLocation/bin/python"\n'
+             '          node_path="$(command -v node)"\n'
+             '          npm_path="$(command -v npm)"\n'
+             '          test -x "$python_path"\n'
+             '          test -x "$node_path"\n'
+             '          test -e "$npm_path"\n'
+             '          printf \'CI_TRUSTED_PYTHON=%s\\n\' "$(realpath "$python_path")" >> "$GITHUB_ENV"\n'
+             '          printf \'CI_TRUSTED_NODE=%s\\n\' "$(realpath "$node_path")" >> "$GITHUB_ENV"\n'
+             '          printf \'CI_TRUSTED_NPM_ENTRY=%s\\n\' "$(realpath "$npm_path")" >> "$GITHUB_ENV"\n'
+             '\n'
+             '      - name: Download untrusted policy evidence\n'
+             '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+             '        with:\n'
+             '          name: untrusted-repository-policy-${{ runner.os }}-${{ github.run_attempt }}\n'
+             '          path: ${{ runner.temp }}/ci-untrusted/repository-policy\n'
+             '\n'
+             '      - name: Verify untrusted policy evidence by fresh replay\n'
+             '        shell: bash\n'
+             '        run: \'"$CI_TRUSTED_PYTHON" -B developer/tests/ci/run_ci_foundation.py '
+             '--verify-evidence --require-replay-pass --expected-profile policy --expected-producer-job '
+             'repository-policy-producer --expected-verifier-job repository-policy --expected-runner-os '
+             'Linux --untrusted-evidence-root "$RUNNER_TEMP/ci-untrusted/repository-policy" '
+             "--require-linux-containment-self-test'\n"
+             '\n'
+             '  ubuntu-canonical:\n'
+             '    name: Ubuntu canonical validation\n'
+             '    needs:\n'
+             '      - ubuntu-canonical-producer\n'
+             '    runs-on: ubuntu-24.04\n'
+             '    timeout-minutes: 55\n'
+             '    steps:\n'
+             '      - name: Check out repository\n'
+             '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+             '        with:\n'
+             '          persist-credentials: false\n'
+             '          fetch-depth: 1\n'
+             '          ref: ${{ github.sha }}\n'
+             '\n'
+             '      - name: Set up Python\n'
+             '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+             '        with:\n'
+             '          python-version: "3.12.10"\n'
+             '\n'
+             '      - name: Set up Node.js\n'
+             '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+             '        with:\n'
+             '          node-version: "24.20.0"\n'
+             '\n'
+             '      - name: Provision authenticated Ubuntu Git\n'
+             '        shell: bash\n'
+             "        run: 'sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,RUNNER_ARCH -- "
+             '"$pythonLocation/bin/python" -I -B developer/tests/ci/run_ci_foundation.py '
+             "--provision-authenticated-git'\n"
+             '\n'
+             '      - name: Capture trusted runtime paths\n'
+             '        shell: bash\n'
+             '        run: |\n'
+             '          python_path="$pythonLocation/bin/python"\n'
+             '          node_path="$(command -v node)"\n'
+             '          npm_path="$(command -v npm)"\n'
+             '          test -x "$python_path"\n'
+             '          test -x "$node_path"\n'
+             '          test -e "$npm_path"\n'
+             '          printf \'CI_TRUSTED_PYTHON=%s\\n\' "$(realpath "$python_path")" >> "$GITHUB_ENV"\n'
+             '          printf \'CI_TRUSTED_NODE=%s\\n\' "$(realpath "$node_path")" >> "$GITHUB_ENV"\n'
+             '          printf \'CI_TRUSTED_NPM_ENTRY=%s\\n\' "$(realpath "$npm_path")" >> "$GITHUB_ENV"\n'
+             '          printf \'CI_FRESH_DEPENDENCY_INSTALL=1\\n\' >> "$GITHUB_ENV"\n'
+             '\n'
+             '      - name: Require initially absent dependency roots\n'
+             '        shell: bash\n'
+             '        run: |\n'
+             '          test ! -e developer/node_modules\n'
+             '          test ! -e backend/node_modules\n'
+             '\n'
+             '      - name: Install fresh locked developer dependencies\n'
+             '        shell: bash\n'
+             '        run: \'"$CI_TRUSTED_NODE" "$CI_TRUSTED_NPM_ENTRY" --prefix developer ci '
+             "--ignore-scripts --no-audit --no-fund'\n"
+             '\n'
+             '      - name: Install fresh locked backend dependencies\n'
+             '        shell: bash\n'
+             '        run: \'"$CI_TRUSTED_NODE" "$CI_TRUSTED_NPM_ENTRY" --prefix backend ci --ignore-scripts '
+             "--no-audit --no-fund'\n"
+             '\n'
+             '      - name: Download untrusted Ubuntu evidence\n'
+             '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+             '        with:\n'
+             '          name: untrusted-ubuntu-canonical-${{ runner.os }}-${{ github.run_attempt }}\n'
+             '          path: ${{ runner.temp }}/ci-untrusted/ubuntu-canonical\n'
+             '\n'
+             '      - name: Verify untrusted Ubuntu evidence by fresh replay\n'
+             '        shell: bash\n'
+             '        run: \'"$CI_TRUSTED_PYTHON" -B developer/tests/ci/run_ci_foundation.py '
+             '--verify-evidence --require-replay-pass --expected-profile all --expected-producer-job '
+             'ubuntu-canonical-producer --expected-verifier-job ubuntu-canonical --expected-runner-os Linux '
+             '--untrusted-evidence-root "$RUNNER_TEMP/ci-untrusted/ubuntu-canonical" '
+             "--require-linux-containment-self-test --require-fresh-runtime-closure'\n"
+             '\n'
+             '  windows-compatibility:\n'
+             '    name: Windows compatibility validation\n'
+             '    needs:\n'
+             '      - windows-compatibility-producer\n'
+             '    runs-on: windows-latest\n'
+             '    timeout-minutes: 55\n'
+             '    steps:\n'
+             '      - name: Check out repository\n'
+             '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n'
+             '        with:\n'
+             '          persist-credentials: false\n'
+             '          fetch-depth: 1\n'
+             '          ref: ${{ github.sha }}\n'
+             '\n'
+             '      - name: Set up Python\n'
+             '        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n'
+             '        with:\n'
+             '          python-version: "3.12.10"\n'
+             '\n'
+             '      - name: Set up Node.js\n'
+             '        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n'
+             '        with:\n'
+             '          node-version: "24.20.0"\n'
+             '\n'
+             '      - name: Capture trusted runtime paths\n'
+             '        shell: pwsh\n'
+             '        run: |\n'
+             '          $pythonPath = (Resolve-Path -LiteralPath (Join-Path $env:pythonLocation '
+             "'python.exe')).Path\n"
+             "          if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) { throw 'trusted "
+             "Python is unavailable' }\n"
+             "          $runtimeCapture = @'\n"
+             '          import json, os, sys\n'
+             '          from pathlib import Path\n'
+             "          sys.path.insert(0, 'developer/tests/ci')\n"
+             '          import run_ci_foundation as ci\n'
+             '          source = dict(os.environ)\n'
+             "          tools, errors = ci.resolve_trusted_tools({'node'}, source_environment=source)\n"
+             '          if errors:\n'
+             "              raise SystemExit('trusted Node capture rejected by tool authority')\n"
+             "          source['CI_TRUSTED_NODE'] = tools['node']\n"
+             "          source['CI_TRUSTED_NPM_ENTRY'] = str(Path(tools['node']).parent / 'node_modules' / "
+             "'npm' / 'bin' / 'npm-cli.js')\n"
+             "          tools, errors = ci.resolve_trusted_tools({'node', 'npm'}, "
+             'source_environment=source)\n'
+             '          if errors:\n'
+             "              raise SystemExit('trusted Node/npm capture rejected by tool authority')\n"
+             "          print(json.dumps({'node': tools['node'], 'npmEntry': tools['npm']}))\n"
+             "          '@\n"
+             '          $runtimeJson = & $pythonPath -B -c $runtimeCapture\n'
+             "          if ($LASTEXITCODE -ne 0) { throw 'trusted Node/npm capture failed' }\n"
+             '          $runtimePaths = $runtimeJson | ConvertFrom-Json\n'
+             '          $nodePath = [string]$runtimePaths.node\n'
+             '          $npmEntry = [string]$runtimePaths.npmEntry\n'
+             "          if (-not (Test-Path -LiteralPath $nodePath -PathType Leaf)) { throw 'trusted Node is "
+             "unavailable' }\n"
+             "          if (-not (Test-Path -LiteralPath $npmEntry -PathType Leaf)) { throw 'trusted npm "
+             "entry is unavailable' }\n"
+             '          "CI_TRUSTED_PYTHON=$pythonPath" | Out-File -FilePath $env:GITHUB_ENV -Append '
+             '-Encoding utf8\n'
+             '          "CI_TRUSTED_NODE=$nodePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding '
+             'utf8\n'
+             '          "CI_TRUSTED_NPM_ENTRY=$npmEntry" | Out-File -FilePath $env:GITHUB_ENV -Append '
+             '-Encoding utf8\n'
+             '          "CI_FRESH_DEPENDENCY_INSTALL=1" | Out-File -FilePath $env:GITHUB_ENV -Append '
+             '-Encoding utf8\n'
+             '\n'
+             '      - name: Require initially absent dependency roots\n'
+             '        shell: pwsh\n'
+             '        run: |\n'
+             "          if (Test-Path -LiteralPath 'developer/node_modules') { throw 'developer/node_modules "
+             "was not fresh' }\n"
+             "          if (Test-Path -LiteralPath 'backend/node_modules') { throw 'backend/node_modules was "
+             "not fresh' }\n"
+             '\n'
+             '      - name: Install fresh locked developer dependencies\n'
+             '        shell: pwsh\n'
+             "        run: '& $env:CI_TRUSTED_NODE $env:CI_TRUSTED_NPM_ENTRY --prefix developer ci "
+             "--ignore-scripts --no-audit --no-fund'\n"
+             '\n'
+             '      - name: Install fresh locked backend dependencies\n'
+             '        shell: pwsh\n'
+             "        run: '& $env:CI_TRUSTED_NODE $env:CI_TRUSTED_NPM_ENTRY --prefix backend ci "
+             "--ignore-scripts --no-audit --no-fund'\n"
+             '\n'
+             '      - name: Download untrusted Windows evidence\n'
+             '        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n'
+             '        with:\n'
+             '          name: untrusted-windows-compatibility-${{ runner.os }}-${{ github.run_attempt }}\n'
+             '          path: ${{ runner.temp }}/ci-untrusted/windows-compatibility\n'
+             '\n'
+             '      - name: Verify untrusted Windows evidence by fresh replay\n'
+             '        shell: pwsh\n'
+             "        run: '& $env:CI_TRUSTED_PYTHON -B developer/tests/ci/run_ci_foundation.py "
+             '--verify-evidence --require-replay-pass --expected-profile all --expected-producer-job '
+             'windows-compatibility-producer --expected-verifier-job windows-compatibility '
+             '--expected-runner-os Windows --untrusted-evidence-root '
+             '"$env:RUNNER_TEMP/ci-untrusted/windows-compatibility" --require-fresh-runtime-closure\'\n'
+             '\n'
+             '  final-result:\n'
+             '    name: Final result\n'
+             '    if: ${{ always() }}\n'
+             '    needs:\n'
+             '      - repository-policy\n'
+             '      - ubuntu-canonical\n'
+             '      - windows-compatibility\n'
+             '    runs-on: ubuntu-latest\n'
+             '    timeout-minutes: 10\n'
+             '    steps:\n'
+             '      - name: Require every fresh verifier to succeed\n'
+             '        shell: bash\n'
+             '        run: |\n'
+             '          echo "SELF-VALIDATOR TRUST: candidate-controlled" | tee -a "$GITHUB_STEP_SUMMARY"\n'
+             '          echo "MERGE AUTHORIZATION: not provided by this workflow" | tee -a '
+             '"$GITHUB_STEP_SUMMARY"\n'
+             '          echo "INDEPENDENT REVIEW: required for CI trust-file changes" | tee -a '
+             '"$GITHUB_STEP_SUMMARY"\n'
+             '          if [[ "${{ needs.repository-policy.result }}" != "success" ]]; then\n'
+             '            echo "Repository policy verifier did not succeed."\n'
+             '            exit 1\n'
+             '          fi\n'
+             '          if [[ "${{ needs.ubuntu-canonical.result }}" != "success" ]]; then\n'
+             '            echo "Ubuntu canonical verifier did not succeed."\n'
+             '            exit 1\n'
+             '          fi\n'
+             '          if [[ "${{ needs.windows-compatibility.result }}" != "success" ]]; then\n'
+             '            echo "Windows compatibility verifier did not succeed."\n'
+             '            exit 1\n'
+             '          fi\n'
+             '          echo "Fresh candidate-local verifier jobs succeeded; merge authorization is not '
+             'provided." >> "$GITHUB_STEP_SUMMARY"\n'}
+
+_R2_PROFILES_BY_IDENTITY = {
+    (profile.path_count, profile.sorted_path_sha256): profile
+    for profile in (_R2_ORDINARY_PROFILE, _R2_SECURITY_PROFILE, _R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_DEV_PROFILE)
+}
+_R2_ORDINARY_CONTENT_AUTHORITY = {
+    ".github/workflows/ci.yml": {
+        "gitBlob": "e98fdf32109f2cabb9fc9933e74ea7cfb8d9cd4c",
+        "size": 15_653,
+        "sha256": "c406e7277affaa37a9debf7782572e39078e81156295bdb19c8c7037d41e9fbf",
+    },
+    ".dockerignore": {
+        "gitBlob": "e2e156be6cf46a4dd20185d08391452f142f13a9",
+        "size": 802,
+        "sha256": "42e9a1e038e984a375941b3c136084da54214839436c24e92b2fdc0db0a483c1",
+    },
+    "backend/Dockerfile": {
+        "gitBlob": "dda70a01f25e74a29817a84058de11902171d41f",
+        "size": 650,
+        "sha256": "cafe138ab6d039b64a795f219d39b107fa02ac4f2db6c7a3e84ff9a86743d839",
+    },
+    "backend/src/app.js": {
+        "gitBlob": "ef6e3fa4e3e173103becdcbe3752c19548f24510",
+        "size": 73_536,
+        "sha256": "bcd46ce8d4fe5f85257b981c7d1d5714786e9550a3a24faf865a3ba3272fd07a",
+    },
+    "backend/test/backend.test.js": {
+        "gitBlob": "a6e8a7c32bb04faaa78ac297491098c4cadcc21d",
+        "size": 394_035,
+        "sha256": "15a720a948ca8b9be241e2e5e9b28f25f188f3bb301a712f8cc1c62b565078b2",
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "d2426776b792187bb9eb472a913d2a667768fbd1",
+        "size": 1_129_796,
+        "sha256": "b90f01ff03a3dd624e74ed9ff04d07dfe5e469cdbf2f2340fe4859820bc82c88",
+    },
+    "docs/CI_POLICY.md": {
+        "gitBlob": "96ed26437ad47c1cb6a136ae9c68b738c51906a5",
+        "size": 97_576,
+        "sha256": "ed2552da3e9f06089e217d8388b12a8de7d0d1d846f851e1c6ef79dd0185eddb",
+    },
+}
+_R2_SECURITY_CONTENT_DELTA = {
+    ".github/workflows/ci.yml": {
+        "gitBlob": "5c33bcaddd6426522d210231659ed4e034deebfb",
+        "size": 15_635,
+        "sha256": "5f75af5ed06ff08e1804cfb04079eeefd3bdddb7e3561dc60856ca5df349efe9",
+    },
+    ".dockerignore": {
+        "gitBlob": "fa4ee4513d0e30df9316c81fcf0a71086a4a4c31",
+        "size": 878,
+        "sha256": "48ccfae71420aed53ac179a546dbd42c458697c496423a2714b760be5f08d39a",
+    },
+    "backend/Dockerfile": {
+        "gitBlob": "3cda28fa6fe82476f6b4750b282075b36f1d771c",
+        "size": 1_222,
+        "sha256": "be87830d91db221b19de4a67c67b953ba6ee111c29372e87c7e6397415d1c825",
+    },
+    "backend/src/app.js": {
+        "gitBlob": "922d050fce4a68b1af51168ff9c6b69773bb7b12",
+        "size": 81_856,
+        "sha256": "69a8947b2785ca73b2d31852da35e0e247af6197764426a408a805581b0e036f",
+    },
+    "backend/src/publicListeningFrontend.js": {
+        "gitBlob": "cea74d6be9f75884e15815d64e9061ec369a745f",
+        "size": 35_922,
+        "sha256": "7f9e8b30341108af540d0694908411e12bdeaea0135af468856a2b3ee0f459e4",
+    },
+    "backend/test/backend.test.js": {
+        "gitBlob": "1692e8f51d2d537d8776931003cd3e46b1bfcdc3",
+        "size": 410_758,
+        "sha256": "787d7c6763736960f7013b17161f2fc4445b2005a1d6c8b3ca04eb4cf13558ca",
+    },
+    "backend/test/publicListeningFrontend.test.js": {
+        "gitBlob": "5de1f890058c4016a55857eb932ad5096bbfac5f",
+        "size": 34_349,
+        "sha256": "6aab71707f520837fbfce399414fe3f08be0e130988aa2bf52bd6033e6676bab",
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "1749f23e1e2b84f8561634ce7656c9c62c37a394",
+        "size": 1_129_794,
+        "sha256": "88f082a95496b4ce0cd86d9cf72082b7935b08cce58e3731deb7ed55fb1de707",
+    },
+    "docs/CI_POLICY.md": {
+        "gitBlob": "e59f01e8d08066a4c94f307fa28245ba77475430",
+        "size": 96_847,
+        "sha256": "9de82f8ba4b2ab6a7718eff9d7514d86f2a4c77998021d3e295343be904558dc",
+    },
+}
+# A4.1 alternatives retain the independent Ordinary/Security source identities.
+_R2_A4_1_ORDINARY_CONTENT_DELTA = {
+    ".github/workflows/ci.yml": {
+        "gitBlob": "31ab34309f6b06595faa7bac5b1d3bfff90f4d37",
+        "size": 15653,
+        "sha256": "b1836c822e1d9742bf82bffca67f1a421ca74a82e00b68860448c251bc6b3f0f",
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "21ea8baef787d13a7074faf6dd3a21710f3bcc5b",
+        "size": 1130232,
+        "sha256": "dd561a9743d729b91a4e96d7516ee3fd8910a6737459d974516c89e0aa1c2253",
+    },
+}
+_R2_A4_1_SECURITY_CONTENT_DELTA = {
+    ".github/workflows/ci.yml": {
+        "gitBlob": "4fb4f29b27506a99b64090a9798c9ebf517a40c8",
+        "size": 15635,
+        "sha256": "67824377f673ff821a8a769a1884c9908b46b7ae365a7d78077a63939547b6c7",
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "bc70144cb5d2dad1cad68acefbb9aa78325982a2",
+        "size": 1130230,
+        "sha256": "3369edc76f440a5cf93960ecf4dbb8df447b51d483eaf82b20d8256ddc99f1d0",
+    },
+}
+# Issue #104 A5 / Issue #111 E1: frozen Security plus exactly five accepted
+# CI blobs. The sentinel replaces only the authorized test-file object ID.
+_R2_A5_SECURITY_COMBINED_MANIFEST_SHA256 = (
+    "1894c73ee1f40306c5d7763d301fd65664d62335c02b4d55364fd437ad040fe2"
+)
+_R2_A5_SECURITY_COMBINED_CONTENT_DELTA = {
+    ".github/workflows/ci.yml": {
+        "gitBlob": "31ab34309f6b06595faa7bac5b1d3bfff90f4d37",
+        "size": 15_653,
+        "sha256": "b1836c822e1d9742bf82bffca67f1a421ca74a82e00b68860448c251bc6b3f0f",
+    },
+    "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md": {
+        "gitBlob": "b6394258b2af39102522a041301ee9b27d46741f",
+        "size": 37_783,
+        "sha256": "fdb0c1b2ec390aa5f35f004a282b019bc12c0f8b07c3d86efb83d22cf58d61e1",
+    },
+    "developer/tests/ci/backend_canonical_portable_result.py": {
+        "gitBlob": "00694ffbe4780e13a8c57dee1ae39e40dfc7a9cd",
+        "size": 53_492,
+        "sha256": "eb6760be9000161103e259d7e75fecc68a489848ce3db83a9afc421369dcf25d",
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "21ea8baef787d13a7074faf6dd3a21710f3bcc5b",
+        "size": 1_130_232,
+        "sha256": "dd561a9743d729b91a4e96d7516ee3fd8910a6737459d974516c89e0aa1c2253",
+    },
+    "developer/tests/ci/test_backend_canonical_portable_result.py": {
+        "gitBlob": "b41be609abec19c96577ce2446dcabc8eb649ea1",
+        "size": 161_484,
+        "sha256": "8a3804068d52749a843b8d8ae070e80d17f824577c394cdc0c01145b3ad06d5d",
+    },
+}
+# Accepted Issue #104 A6 CI identities; Issue #79 A2 binds the exact Security composition.
+_R2_A6_ORDINARY_MANIFEST_SHA256 = '6cd6c2df69cd2900f57050203128b62a46044f58ce151bd523feb35dc22a07a4'
+_R2_A6_CONTENT_DELTA = {
+    ".github/workflows/ci.yml": {
+        "gitBlob": "de665cbbd178bb7e25a312e6e5bac987e8132c32",
+        "size": 16725,
+        "sha256": "233461e15af069c501074aa091fafb4fdb22dd8d8a80e431e1fd2a29ab798666"
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "8c8a3247ebdf3f4ee40843c924abe2c052635d68",
+        "size": 1147901,
+        "sha256": "d9450c326176fb76e18b8c39dd055b15235e0705d2abdb43cc8666a54c96034e"
+    }
+}
+# Keep the existing test-object sentinel; CI trust separately binds the test bytes.
+_R2_A6_SECURITY_COMBINED_MANIFEST_SHA256 = (
+    "e6e997ca0d2e457bc4c89e48d217bfaf0ac375650af5fb1be09f9c5116c2f338"
+)
+# Issue #79 A7: the exact accepted A4 runtime on the preserved A6 CI sources.
+_R2_A7_SECURITY_A4_MANIFEST_SHA256 = (
+    "531d32b3d3f12ce998c28ad45c34dcb7880d543e4d435525d9e6ebcfb79591a2"
+)
+_R2_A7_SECURITY_A4_CONTENT_DELTA = {
+    "backend/src/app.js": {
+        "gitBlob": "c18e0b98772b80a218dc34d79b8bfc2508cffcbc",
+        "size": 82_196,
+        "sha256": "7e2a3c01fef143e952d2e5eada139ed79461a959721004d2bb6ac9cfca417513",
+    },
+    "backend/src/publicListeningFrontend.js": {
+        "gitBlob": "e4b5d6a67eff5e8de5718fa4ef744405c7829eb9",
+        "size": 36_102,
+        "sha256": "92ded411a1cc6de6d4bbfabe6294652ba5ed8d361c2b9c52edd8a71a22e4ce60",
+    },
+    "backend/test/publicListeningFrontend.test.js": {
+        "gitBlob": "475f2785d853213b1e7eeb5c8f1f0955267dae98",
+        "size": 43_973,
+        "sha256": "9b8917b372ee78fdab1f59659762d06d0fd5d6af9cd9f2bfc9021f8b83b0e695",
+    },
+}
+
+# Issue #79 A8 / Issue #104 A8: independently measured prospective portable
+# sources. The manifest still substitutes only the existing test-file sentinel.
+_R2_A8_SECURITY_MANIFEST_SHA256 = (
+    "4997be9f15a29304335e049403856092b557c29fa454b2b3fbdc2a24b23fa861"
+)
+_R2_A8_SECURITY_CONTENT_DELTA = {
+    "developer/tests/ci/backend_canonical_portable_result.py": {
+        "gitBlob": "4311c71b1e0fd7061abd5a616c01118ce535f966",
+        "size": 75189,
+        "sha256": "03823e57363e7874989a8f194ec98a5131d58fe017aa752c1ab98ef9a76eac9c",
+    },
+    "developer/tests/ci/test_backend_canonical_portable_result.py": {
+        "gitBlob": "c191b3edf3aa74e285d3052f4813eff3d41b4993",
+        "size": 201985,
+        "sha256": "ec09c36854c2dc2ada6ba1ed2305d16b958787dd719453563df263ed2d59a23e",
+    },
+    "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md": {
+        "gitBlob": "0e96d07cb016d8109417fa967e45295b58621259",
+        "size": 68122,
+        "sha256": "85875f5b5eba6b1fd1ca48d44493df2430e653e9f3089b45acf6724e0ef85d63",
+    },
+}
+# Issue #79 A9 / Issue #104 A9: exact measured runner alternative.
+# Historical manifests and the existing test-file-only sentinel remain intact.
+_R2_A9_SECURITY_MANIFEST_SHA256 = (
+    "1f1a17bd0ddddbf52b421310af2d6def0808f0a22012a79c8e9633f4a3ff5375"
+)
+_R2_A9_SECURITY_CONTENT_DELTA = {
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "cc013237ad95a489ef5f71e933fdec2e84fb06a5",
+        "size": 1166031,
+        "sha256": "8e1b3e33ff93cf6a0e904e3aacfdf21a8c8f4cf01740c88c044b25bf8b7f7f8f",
+    },
+}
+
+
+_R2_HISTORICAL_PORTABLE_CONTENT = {
+    path: _R2_A5_SECURITY_COMBINED_CONTENT_DELTA[path]
+    for path in (
+        "developer/tests/ci/backend_canonical_portable_result.py",
+        "developer/tests/ci/test_backend_canonical_portable_result.py",
+        "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md",
+    )
+}
+
+_R2_STAGING_LINUX24_CONTENT_DELTA = {
+    ".github/workflows/ci.yml": {
+        "gitBlob": "986592e06b067bdeeaf6997d39e7e7f333f8826d",
+        "size": 15648,
+        "sha256": "35c55bd4500ffc064ccda249c4a10aa8df9d0764a5775d54cf892a9f5dc8a40e"
+    },
+    "developer/tests/ci/run_ci_foundation.py": {
+        "gitBlob": "afd09289bfb4a8547a05d6f3d3d28d06b79a4972",
+        "size": 1130583,
+        "sha256": "1f8d9652b3f21881b434481e1ecd117d66593f8ea30a464e4a1a4ef6db94a1ec"
+    }
+}
+
+
+_R2_STATIC_COMMAND_PREFIX = (
+    "baseline-schema",
+    "node-version",
+    "npm-version",
+    "git-bash-version",
+    "static-suite",
+    "git-candidate-paths",
+)
+_R2_STATIC_COMMAND_SUFFIX = (
+    "python-source-syntax",
+    "lockfile-integrity",
+)
+_R2_ALL_COMMAND_PREFIX = (
+    "baseline-schema",
+    "node-version",
+    "npm-version",
+    "git-bash-version",
+    "git-candidate-paths",
+    "git-tracked-paths",
+    "git-diff-check",
+    "git-cached-diff-check",
+    "git-stage-modes",
+    "git-dir",
+    "tracked-private-resource-scan",
+    "tracked-secret-scan",
+    "license-governance-consistency",
+    "workflow-self-policy",
+    "static-suite",
+)
+_R2_ALL_COMMAND_SUFFIX = (
+    "python-source-syntax",
+    "bundle-normalization",
+    "learner-focused",
+    "frontend-security:adminFrontendGuard.test.js",
+    "frontend-security:appActionsExportGuard.test.js",
+    "frontend-security:dataManagementPanel.test.js",
+    "frontend-security:examActionsExportGuard.test.js",
+    "frontend-security:examSessionReplayCloneGuard.test.js",
+    "frontend-security:localDataRenderingGuard.test.js",
+    "frontend-security:practiceRecordExportServerGuard.test.js",
+    "frontend-security:privacyLoggingGuard.test.js",
+    "frontend-security:remotePracticeDataSource.test.js",
+    "frontend-security:resourceCoreProbeBypassGuard.test.js",
+    "frontend-security:secureIdentifierGuard.test.js",
+    "frontend-security:suiteBackGuardSecurity.test.js",
+    "frontend-security:vocabSessionExportGuard.test.js",
+    "frontend-security:messageOriginGuard.test.js",
+    "backend-canonical",
+    "standalone-packaging",
+    "standalone-membership-audit",
+    "lockfile-integrity",
+)
+_R2_CANDIDATE_WIDE_COMMAND_IDS = frozenset({
+    "tracked-private-resource-scan",
+    "tracked-secret-scan",
+    "static-suite",
+    "bundle-normalization",
+    "learner-focused",
+    "frontend-security:adminFrontendGuard.test.js",
+    "frontend-security:appActionsExportGuard.test.js",
+    "frontend-security:dataManagementPanel.test.js",
+    "frontend-security:examActionsExportGuard.test.js",
+    "frontend-security:examSessionReplayCloneGuard.test.js",
+    "frontend-security:localDataRenderingGuard.test.js",
+    "frontend-security:practiceRecordExportServerGuard.test.js",
+    "frontend-security:privacyLoggingGuard.test.js",
+    "frontend-security:remotePracticeDataSource.test.js",
+    "frontend-security:resourceCoreProbeBypassGuard.test.js",
+    "frontend-security:secureIdentifierGuard.test.js",
+    "frontend-security:suiteBackGuardSecurity.test.js",
+    "frontend-security:vocabSessionExportGuard.test.js",
+    "frontend-security:messageOriginGuard.test.js",
+    "backend-canonical",
+    "standalone-packaging",
+})
+
+
+def _r2_inventory_identity(
+    candidate_paths: object,
+) -> tuple[tuple[str, ...], int, str, int]:
+    if not isinstance(candidate_paths, (list, tuple)):
+        raise AssertionError("R2 source inventory must be an ordered path sequence")
+    paths = tuple(candidate_paths)
+    if any(type(relative) is not str for relative in paths):
+        raise AssertionError("R2 source inventory paths must be strings")
+    if len(paths) != len(set(paths)):
+        raise AssertionError("R2 source inventory contains duplicate paths")
+    if paths != tuple(sorted(paths)):
+        raise AssertionError("R2 source inventory is not Python-code-point sorted")
+    for relative in paths:
+        if (
+            not relative
+            or relative.startswith(("/", "\\"))
+            or "\\" in relative
+            or any(ord(character) < 32 or ord(character) == 127 for character in relative)
+            or any(part in {"", ".", ".."} for part in relative.split("/"))
+            or Path(relative).is_absolute()
+        ):
+            raise AssertionError("R2 source inventory contains an unsafe path")
+    serialized = ("\n".join(paths) + "\n").encode("utf-8")
+    javascript_count = sum(
+        Path(relative).suffix.casefold() in {".js", ".mjs"}
+        for relative in paths
+    )
+    return paths, len(serialized), hashlib.sha256(serialized).hexdigest(), javascript_count
+
+
+def _r2_profile_for_paths(candidate_paths: object) -> _R2SourceInventoryProfile:
+    paths, serialized_bytes, digest, javascript_count = _r2_inventory_identity(
+        candidate_paths
+    )
+    profile = _R2_PROFILES_BY_IDENTITY.get((len(paths), digest))
+    if profile is None:
+        raise AssertionError("R2 source inventory identity is not authorized")
+    if (
+        serialized_bytes != profile.serialized_bytes
+        or javascript_count != profile.javascript_path_count
+    ):
+        raise AssertionError("R2 source inventory metadata does not match its authority")
+    additions = tuple(relative in paths for relative in _R2_ADDED_JAVASCRIPT_PATHS)
+    expected_additions = (
+        (True, True) if profile in (_R2_SECURITY_PROFILE, _R2_DEV_PROFILE) else (False, False)
+    )
+    if additions != expected_additions:
+        raise AssertionError("R2 source inventory has a partial or mixed protected delta")
+    return profile
+
+
+def _r2_bounded_git(
+    repo_root: Path,
+    *arguments: str,
+) -> ci.CommandCapture:
+    policy, tools = _resolved_local_test_authority("git")
+    source_environment = _explicit_local_test_environment()
+    environment = ci.child_process_environment(
+        tools,
+        source_environment=source_environment,
+        repo_root=repo_root,
+        policy=policy,
+    )
+    resolved_root = repo_root.resolve(strict=True)
+    capture = ci.execute_command(
+        "r2-source-inventory",
+        "test-source-authority",
+        (
+            tools["git"],
+            "-c",
+            f"safe.directory={resolved_root}",
+            "-c",
+            "core.quotePath=false",
+            "-C",
+            str(resolved_root),
+            *arguments,
+        ),
+        timeout=60,
+        cwd=resolved_root,
+        env=environment,
+        include_preview=False,
+        max_stdout_bytes=ci.MAX_STATIC_MACHINE_STDOUT_BYTES,
+        max_stderr_bytes=ci.MAX_STDERR_BYTES,
+    )
+    if not capture.execution_passed() or capture.stderr_raw not in {b"", None}:
+        raise AssertionError("trusted Git could not enumerate the immutable HEAD tree")
+    return capture
+
+
+def _r2_git_head_inventory(
+    repo_root: Path = ci.REPO_ROOT,
+) -> tuple[str, str, tuple[str, ...], dict[str, tuple[str, str, str]]]:
+    identity_capture = _r2_bounded_git(
+        repo_root,
+        "rev-parse",
+        "HEAD^{commit}",
+        "HEAD^{tree}",
+    )
+    identity_output = identity_capture.stdout_raw or b""
+    if not identity_output.endswith(b"\n") or b"\r" in identity_output:
+        raise AssertionError("trusted Git returned malformed R2 identity framing")
+    identity_lines = identity_output.decode("ascii", errors="strict").splitlines()
+    if (
+        len(identity_lines) != 2
+        or any(not re.fullmatch(r"[0-9a-f]{40}", value) for value in identity_lines)
+    ):
+        raise AssertionError("trusted Git returned malformed R2 object identities")
+    prospective_tree = os.environ.get("IELTMPS_I79_CANDIDATE_TREE")
+    if prospective_tree is not None:
+        if (not re.fullmatch(r"[0-9a-f]{40}", prospective_tree)
+                or identity_lines != ["554f375527b95d9081bc2ded08d92478d40f74d5",
+                                      "4e837e2f763005840ed0948fb1470f66f38d78c3"]):
+            raise AssertionError("I1 prospective tree requires the exact unchanged Dev base")
+        branch = (_r2_bounded_git(repo_root, "symbolic-ref", "HEAD").stdout_raw or b"").strip()
+        if branch != b"refs/heads/codex/issue-79-dev-integration-v1":
+            raise AssertionError("I1 prospective tree uses an unauthorized branch")
+        verified = (_r2_bounded_git(repo_root, "rev-parse", "--verify", prospective_tree + "^{tree}").stdout_raw or b"").strip()
+        if verified != prospective_tree.encode("ascii"):
+            raise AssertionError("I1 prospective tree is not an exact tree object")
+        identity_lines[1] = prospective_tree
+    completed = _r2_bounded_git(
+        repo_root,
+        "ls-tree",
+        "-r",
+        "-z",
+        "--format=%(objectmode)%x09%(objecttype)%x09%(objectname)%x09%(path)",
+        identity_lines[1],
+    )
+    tree_output = completed.stdout_raw or b""
+    if (
+        not tree_output
+        or len(tree_output) > ci.MAX_STATIC_MACHINE_STDOUT_BYTES
+        or not tree_output.endswith(b"\0")
+    ):
+        raise AssertionError("trusted Git returned malformed R2 tree framing")
+    raw_paths = tree_output.split(b"\0")
+    if raw_paths[-1] != b"" or any(not record for record in raw_paths[:-1]):
+        raise AssertionError("trusted Git returned malformed R2 path records")
+    object_entries: dict[str, tuple[str, str, str]] = {}
+    try:
+        for record in raw_paths[:-1]:
+            fields = record.split(b"\t", 3)
+            if len(fields) != 4:
+                raise AssertionError("trusted Git returned malformed R2 tree objects")
+            mode_bytes, type_bytes, object_id_bytes, path_bytes = fields
+            mode = mode_bytes.decode("ascii", errors="strict")
+            object_type = type_bytes.decode("ascii", errors="strict")
+            object_id = object_id_bytes.decode("ascii", errors="strict")
+            relative = path_bytes.decode("utf-8", errors="strict")
+            if (
+                mode not in {"100644", "100755", "120000", "160000"}
+                or object_type not in {"blob", "commit"}
+                or (object_type == "commit") != (mode == "160000")
+                or not re.fullmatch(r"[0-9a-f]{40}", object_id)
+            ):
+                raise AssertionError("trusted Git returned malformed R2 tree objects")
+            if relative in object_entries:
+                raise AssertionError("trusted Git returned duplicate R2 tree paths")
+            object_entries[relative] = (mode, object_type, object_id)
+    except UnicodeError as exc:
+        raise AssertionError("trusted Git returned a non-UTF-8 R2 path") from exc
+    paths = tuple(sorted(object_entries))
+    _r2_inventory_identity(paths)
+    if prospective_tree is not None:
+        raw_index = (_r2_bounded_git(repo_root, "ls-files", "--stage", "-z").stdout_raw or b"")
+        if not raw_index.endswith(b"\0"):
+            raise AssertionError("I1 candidate index framing differs")
+        index_objects = {}
+        for record in raw_index[:-1].split(b"\0"):
+            metadata, relative = record.split(b"\t", 1)
+            mode, oid, stage = metadata.decode("ascii").split(" ")
+            relative = relative.decode("utf-8", errors="strict")
+            if stage != "0" or relative in index_objects:
+                raise AssertionError("I1 candidate index contains conflicts or duplicates")
+            index_objects[relative] = (mode, "blob", oid)
+        if index_objects != object_entries:
+            raise AssertionError("I1 external tree differs from the actual candidate index")
+        _r2_validate_git_object_authority(_R2_DEV_PROFILE, object_entries)
+    return identity_lines[0], identity_lines[1], paths, object_entries
+
+
+
+def _r2_validate_commit_authority(
+    profile: _R2SourceInventoryProfile,
+    *,
+    head_commit: str,
+    head_tree: str,
+) -> None:
+    if (
+        not re.fullmatch(r"[0-9a-f]{40}", head_commit)
+        or not re.fullmatch(r"[0-9a-f]{40}", head_tree)
+    ):
+        raise AssertionError("R2 Git source identity is malformed")
+    if profile is _R2_DEV_PROFILE and head_commit == profile.authority_commit:
+        proposed = os.environ.get("IELTMPS_I79_CANDIDATE_TREE")
+        if not proposed or head_tree != proposed or not re.fullmatch(r"[0-9a-f]{40}", proposed):
+            raise AssertionError("uncommitted Dev fixture requires the externally frozen candidate tree")
+        return
+    if head_commit == profile.authority_commit:
+        if head_tree != profile.authority_tree:
+            raise AssertionError("R2 frozen authority commit has the wrong tree")
+
+
+
+def _r2_validate_git_object_authority(
+    profile: _R2SourceInventoryProfile,
+    object_entries: Mapping[str, tuple[str, str, str]],
+) -> Mapping[str, Mapping[str, object]]:
+    paths = tuple(sorted(object_entries))
+    if _r2_profile_for_paths(paths) is not profile:
+        raise AssertionError("R2 Git object inventory does not match its profile")
+    if _R2_AUTHORIZED_MUTABLE_PATH not in object_entries:
+        raise AssertionError("R2 Git object inventory omits the authorized test path")
+    manifest_records: list[str] = []
+    for relative in paths:
+        entry = object_entries[relative]
+        if not isinstance(entry, tuple) or len(entry) != 3:
+            raise AssertionError("R2 Git object inventory contains a malformed identity")
+        mode, object_type, object_id = entry
+        if (
+            mode not in {"100644", "100755", "120000", "160000"}
+            or object_type not in {"blob", "commit"}
+            or (object_type == "commit") != (mode == "160000")
+            or not re.fullmatch(r"[0-9a-f]{40}", object_id)
+        ):
+            raise AssertionError("R2 Git object inventory contains a malformed identity")
+        manifest_object = (
+            _R2_MUTABLE_OBJECT_SENTINEL
+            if relative == _R2_AUTHORIZED_MUTABLE_PATH
+            else object_id
+        )
+        manifest_records.append(
+            f"{relative}\t{mode}\t{object_type}\t{manifest_object}\n"
+        )
+    manifest_digest = hashlib.sha256(
+        "".join(manifest_records).encode("utf-8")
+    ).hexdigest()
+    a5_security_combined = (
+        profile is _R2_SECURITY_PROFILE
+        and manifest_digest == _R2_A5_SECURITY_COMBINED_MANIFEST_SHA256
+    )
+    a6_ordinary = (
+        profile is _R2_ORDINARY_PROFILE
+        and manifest_digest == _R2_A6_ORDINARY_MANIFEST_SHA256
+    )
+    a6_security_combined = (
+        profile is _R2_SECURITY_PROFILE
+        and manifest_digest == _R2_A6_SECURITY_COMBINED_MANIFEST_SHA256
+    )
+    a7_security_a4 = (
+        profile is _R2_SECURITY_PROFILE
+        and manifest_digest == _R2_A7_SECURITY_A4_MANIFEST_SHA256
+    )
+    a8_security = (
+        profile is _R2_SECURITY_PROFILE
+        and manifest_digest == _R2_A8_SECURITY_MANIFEST_SHA256
+    )
+    a9_security = (
+        profile is _R2_SECURITY_PROFILE
+        and manifest_digest == _R2_A9_SECURITY_MANIFEST_SHA256
+    )
+    if not (
+        a5_security_combined or a6_ordinary or a6_security_combined
+        or a7_security_a4 or a8_security or a9_security
+    ) and manifest_digest not in (
+        profile.tree_manifest_sha256,
+        profile.a1_integrated_tree_manifest_sha256,
+        profile.a3_integrated_tree_manifest_sha256,
+        profile.a4_1_integrated_tree_manifest_sha256,
+    ):
+        raise AssertionError("R2 immutable full-tree Git object authority does not match")
+    content_authority = (
+        _R2_ORDINARY_CONTENT_AUTHORITY
+        if profile is not _R2_SECURITY_PROFILE
+        else _R2_SECURITY_CONTENT_DELTA
+    )
+    if manifest_digest == profile.a4_1_integrated_tree_manifest_sha256 or profile is _R2_STAGING_PROFILE:
+        content_authority = {
+            **content_authority,
+            **(_R2_A4_1_ORDINARY_CONTENT_DELTA
+               if profile is not _R2_SECURITY_PROFILE
+               else _R2_A4_1_SECURITY_CONTENT_DELTA),
+        }
+    if a5_security_combined or a6_security_combined or a7_security_a4 or a8_security or a9_security:
+        content_authority = {
+            **content_authority,
+            **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+        }
+    if a6_ordinary or a6_security_combined or a7_security_a4 or a8_security or a9_security:
+        content_authority = {**content_authority, **_R2_A6_CONTENT_DELTA}
+    if a7_security_a4 or a8_security or a9_security:
+        content_authority = {**content_authority, **_R2_A7_SECURITY_A4_CONTENT_DELTA}
+    if a8_security or a9_security:
+        content_authority = {**content_authority, **_R2_A8_SECURITY_CONTENT_DELTA}
+    if a9_security:
+        content_authority = {**content_authority, **_R2_A9_SECURITY_CONTENT_DELTA}
+    if profile is _R2_STAGING_PROFILE and manifest_digest in (
+        _R2_STAGING_LINUX24_MANIFEST, _R2_STAGING_BACKEND_FIXTURE_MANIFEST,
+    ):
+        content_authority = {**content_authority, **_R2_STAGING_LINUX24_CONTENT_DELTA}
+    if profile is _R2_STAGING_PROFILE and manifest_digest == _R2_STAGING_BACKEND_FIXTURE_MANIFEST:
+        content_authority = {**content_authority,
+            "developer/tests/ci/test_backend_canonical_portable_result.py": _R2_STAGING_BACKEND_FIXTURE_CONTENT,
+            "developer/tests/ci/backend_canonical_portable_result.py": _R2_STAGING_BACKEND_VERIFIER_CONTENT}
+    if profile is _R2_RUNTIME_PROFILE:
+        content_authority = {**content_authority, **_R2_STAGING_LINUX24_CONTENT_DELTA, **_R2_RUNTIME_CONTENT}
+    if profile is _R2_DEV_PROFILE:
+        content_authority = _R2_DEV_CONTENT_AUTHORITY
+    for relative, expected in content_authority.items():
+        entry = object_entries.get(relative)
+        if entry is None or entry[2] != expected["gitBlob"]:
+            raise AssertionError("R2 immutable Git blob authority does not match")
+    return content_authority
+
+
+
+def _r2_dev_historical_projection(objects, authority):
+    """Project only a fully authenticated Dev inventory onto one frozen input."""
+    _r2_validate_git_object_authority(_R2_DEV_PROFILE, objects)
+    if authority == "security":
+        removals, replacements, profile = (_R2_DEV_SECURITY_REMOVALS,
+            _R2_DEV_SECURITY_OBJECTS, _R2_SECURITY_PROFILE)
+    elif authority == "ci":
+        removals, replacements, profile = (_R2_DEV_CI_REMOVALS,
+            _R2_DEV_CI_OBJECTS, _R2_RUNTIME_PROFILE)
+    else:
+        raise AssertionError("unregistered historical projection")
+    projected = {p: entry for p, entry in objects.items() if p not in removals}
+    projected.update(replacements)
+    _r2_validate_git_object_authority(profile, projected)
+    return projected
+
+
+def _r2_fixture_content_authorities(
+    source_profile: _R2SourceInventoryProfile,
+    object_entries: Mapping[str, tuple[str, str, str]],
+) -> tuple[Mapping[str, Mapping[str, object]], Mapping[str, Mapping[str, object]]]:
+    live_content_authority = _r2_validate_git_object_authority(
+        source_profile, object_entries,
+    )
+    if source_profile is _R2_DEV_PROFILE:
+        historical = _r2_dev_historical_projection(object_entries, "security")
+        ordinary, security = _r2_fixture_content_authorities(_R2_SECURITY_PROFILE, historical)
+        # Exact input blobs are historical fixtures; actual checkout binding is separate.
+        return ({**_R2_DEV_SECURITY_CONTENT, **ordinary},
+                {**_R2_DEV_SECURITY_CONTENT, **security})
+    ordinary = _R2_ORDINARY_CONTENT_AUTHORITY
+    security = _R2_SECURITY_CONTENT_DELTA
+    if source_profile is _R2_SECURITY_PROFILE and all(
+        object_entries[path][2] == content["gitBlob"]
+        for path, content in _R2_A9_SECURITY_CONTENT_DELTA.items()
+    ):
+        return (
+            {**ordinary, **_R2_A6_CONTENT_DELTA, **_R2_HISTORICAL_PORTABLE_CONTENT},
+            live_content_authority,
+        )
+    if source_profile is _R2_SECURITY_PROFILE and all(
+        object_entries[relative][2] == content["gitBlob"]
+        for relative, content in _R2_A6_CONTENT_DELTA.items()
+    ):
+        # Validation above binds the complete source composition first. A8's
+        # Ordinary counterpart restores the historical portable sources as well.
+        if all(object_entries[path][2] == content["gitBlob"]
+               for path, content in _R2_A8_SECURITY_CONTENT_DELTA.items()):
+            ordinary = {**ordinary, **_R2_HISTORICAL_PORTABLE_CONTENT}
+        return {**ordinary, **_R2_A6_CONTENT_DELTA}, live_content_authority
+    if source_profile is _R2_ORDINARY_PROFILE and all(
+        object_entries[relative][2] == content['gitBlob']
+        for relative, content in _R2_A6_CONTENT_DELTA.items()
+    ):
+        # Retain the accepted CI-only fixture's historical Security A4.1 counterpart.
+        return live_content_authority, {**security, **_R2_A4_1_SECURITY_CONTENT_DELTA}
+    if source_profile is _R2_SECURITY_PROFILE and all(
+        object_entries[relative][2] == content["gitBlob"]
+        for relative, content in _R2_A5_SECURITY_COMBINED_CONTENT_DELTA.items()
+    ):
+        # A5's Ordinary counterpart is the accepted CI tree. Its Security
+        # fixture must retain the actual five CI blobs and frozen runtime.
+        return (
+            {**ordinary, **_R2_A4_1_ORDINARY_CONTENT_DELTA},
+            live_content_authority,
+        )
+    a4_1_live_delta = (
+        _R2_A4_1_ORDINARY_CONTENT_DELTA
+        if source_profile is _R2_ORDINARY_PROFILE
+        else _R2_A4_1_SECURITY_CONTENT_DELTA
+    )
+    if all(
+        object_entries[relative][2] == content["gitBlob"]
+        for relative, content in a4_1_live_delta.items()
+    ):
+        return (
+            {**ordinary, **_R2_A4_1_ORDINARY_CONTENT_DELTA},
+            {**security, **_R2_A4_1_SECURITY_CONTENT_DELTA},
+        )
+    return ordinary, security
+
+
+
+_R2_CHECKOUT_ATTRIBUTES = (
+    "text", "eol", "filter", "ident", "working-tree-encoding", "crlf",
+)
+
+
+def _r2_bind_checkout_content(
+    relative: str,
+    entry: tuple[str, str, str],
+    checkout: bytes,
+    *,
+    attributes: Mapping[str, str],
+    autocrlf: str,
+    source_content: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    """Authenticate source bytes first; retain the exact execution bytes."""
+    if (
+        entry[0] not in {"100644", "100755"}
+        or entry[1] != "blob"
+        or not re.fullmatch(r"[0-9a-f]{40}", entry[2])
+        or set(attributes) != set(_R2_CHECKOUT_ATTRIBUTES)
+        or autocrlf not in {"true", "false", "input"}
+        or any(attributes[key] != "unspecified" for key in (
+            "filter", "ident", "working-tree-encoding", "crlf",
+        ))
+        or (attributes["text"], attributes["eol"]) not in {
+            ("unspecified", "unspecified"), ("set", "lf"),
+        }
+    ):
+        raise AssertionError(f"R2 unsupported checkout transformation: {relative}")
+
+    def git_blob(content: bytes) -> str:
+        return hashlib.sha1(
+            b"blob " + str(len(content)).encode("ascii") + b"\0" + content
+        ).hexdigest()
+
+    source = checkout
+    if git_blob(source) != entry[2]:
+        # Model only Git's built-in CRLF-to-LF working-tree conversion, with
+        # effective attributes read independently. Mixed LF/CRLF is possible
+        # after edits; this does not assert a fresh checkout's canonical EOLs.
+        # Never run or accept arbitrary clean/smudge, ident, or encoding filters.
+        if autocrlf != "true" or attributes["text"] != "unspecified":
+            raise AssertionError(f"R2 checkout bytes are not authorized: {relative}")
+        source = checkout.replace(b"\r\n", b"\n")
+        try:
+            source.decode("utf-8", errors="strict")
+        except UnicodeError as exc:
+            raise AssertionError(f"R2 checkout is not supported UTF-8 text: {relative}") from exc
+        if (
+            b"\r\n" not in checkout
+            or b"\r" in source
+            or any(byte < 32 and byte not in (9, 10, 12) or byte == 127 for byte in source)
+            or git_blob(source) != entry[2]
+        ):
+            raise AssertionError(f"R2 checkout bytes are not authorized: {relative}")
+    # The manifest authenticates path/mode/type/blob. A matching Git blob
+    # authenticates these reconstructed source bytes, not a producer's hash.
+    # Registered source lengths/SHA-256 remain separate, immutable bindings.
+    if source_content is not None and (
+        source_content["gitBlob"] != entry[2]
+        or source_content["size"] != len(source)
+        or source_content["sha256"] != hashlib.sha256(source).hexdigest()
+    ):
+        raise AssertionError(f"R2 Git source content binding differs: {relative}")
+    return {
+        "gitBlob": entry[2],
+        "size": len(checkout),
+        "sha256": hashlib.sha256(checkout).hexdigest(),
+    }
+
+
+def _r2_checkout_execution_authority(
+    profile: _R2SourceInventoryProfile,
+    object_entries: Mapping[str, tuple[str, str, str]],
+    repo_root: Path = ci.REPO_ROOT,
+) -> dict[str, dict[str, object]]:
+    source_authority = _r2_validate_git_object_authority(profile, object_entries)
+    paths = tuple(sorted(object_entries))
+    autocrlf = (_r2_bounded_git(
+        repo_root, "config", "--default", "false", "--get", "core.autocrlf",
+    ).stdout_raw or b"").decode("ascii").strip()
+    attributes: dict[str, dict[str, str]] = {}
+    # Bound argv and NUL-framed output independently of the command producer.
+    for start in range(0, len(paths), 32):
+        selected = paths[start:start + 32]
+        output = _r2_bounded_git(
+            repo_root, "check-attr", "-z", *_R2_CHECKOUT_ATTRIBUTES, "--", *selected,
+        ).stdout_raw or b""
+        fields = output.decode("utf-8", errors="strict").split("\0")
+        if fields[-1] != "" or len(fields) != len(selected) * len(_R2_CHECKOUT_ATTRIBUTES) * 3 + 1:
+            raise AssertionError("R2 checkout attribute framing differs")
+        for index in range(0, len(fields) - 1, 3):
+            relative, name, value = fields[index:index + 3]
+            if relative not in selected or name not in _R2_CHECKOUT_ATTRIBUTES:
+                raise AssertionError("R2 checkout attribute identity differs")
+            record = attributes.setdefault(relative, {})
+            if name in record:
+                raise AssertionError("R2 duplicate checkout attribute")
+            record[name] = value
+    result: dict[str, dict[str, object]] = {}
+    root = repo_root.resolve(strict=True)
+    for relative, entry in object_entries.items():
+        path = root / relative
+        # Do not let a worktree symlink/reparse point supply execution bytes.
+        for candidate in (path, *path.parents):
+            if candidate == root:
+                break
+            info = candidate.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise AssertionError(f"R2 checkout path redirects: {relative}")
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise AssertionError(f"R2 checkout target is not a regular file: {relative}")
+        checkout = path.read_bytes()
+        if relative == _R2_AUTHORIZED_MUTABLE_PATH:
+            # Preserve the sole existing source-object sentinel. CI trust and
+            # the command plan separately bind the exact executing test bytes.
+            result[relative] = {
+                "gitBlob": entry[2], "size": len(checkout),
+                "sha256": hashlib.sha256(checkout).hexdigest(),
+            }
+        else:
+            result[relative] = _r2_bind_checkout_content(
+                relative, entry, checkout, attributes=attributes[relative],
+                autocrlf=autocrlf, source_content=source_authority.get(relative),
+            )
+    return result
+
+
+
+
+def _r2_a8_validation_object_inventory(
+    profile: _R2SourceInventoryProfile,
+    head_entries: Mapping[str, tuple[str, str, str]],
+    repo_root: Path = ci.REPO_ROOT,
+) -> dict[str, tuple[str, str, str]]:
+    """Separate the frozen local A8 candidate from authenticated Git HEAD.
+
+    This test-only prospective fixture never changes Git admission or claims a
+    new commit. All other entries come from the independently validated HEAD;
+    only the three fixed A8 objects may replace their exact A7 predecessors.
+    The caller subsequently binds every checkout byte through A7.1.
+    """
+    head_authority = _r2_validate_git_object_authority(profile, head_entries)
+    if profile is not _R2_SECURITY_PROFILE or all(
+        head_entries[path][2] == content["gitBlob"]
+        for path, content in _R2_A8_SECURITY_CONTENT_DELTA.items()
+    ):
+        return dict(head_entries)
+    matches = []
+    root = repo_root.resolve(strict=True)
+    for relative, expected in _R2_A8_SECURITY_CONTENT_DELTA.items():
+        path = root / relative
+        for component in (path, *path.parents):
+            if component == root:
+                break
+            metadata = component.lstat()
+            if stat.S_ISLNK(metadata.st_mode) or getattr(metadata, "st_file_attributes", 0) & 0x400:
+                raise AssertionError("A8 prospective source redirects")
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise AssertionError("A8 prospective source is not a regular file")
+        content = path.read_bytes()
+        matches.append(
+            len(content) == expected["size"]
+            and hashlib.sha256(content).hexdigest() == expected["sha256"]
+            and hashlib.sha1(b"blob " + str(len(content)).encode("ascii")
+                             + b"\0" + content).hexdigest() == expected["gitBlob"]
+        )
+    if not any(matches):
+        # Historical checkouts retain their original authority. This is not a
+        # content bypass: the complete checkout binding still follows.
+        return dict(head_entries)
+    if not all(matches) or head_authority != {
+        **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+        **_R2_A6_CONTENT_DELTA, **_R2_A7_SECURITY_A4_CONTENT_DELTA,
+    }:
+        raise AssertionError("A8 prospective source is partial or has the wrong predecessor")
+    prospective = dict(head_entries)
+    for relative, content in _R2_A8_SECURITY_CONTENT_DELTA.items():
+        prospective[relative] = ("100644", "blob", str(content["gitBlob"]))
+    _r2_validate_git_object_authority(profile, prospective)
+    return prospective
+
+
+def _r2_a9_validation_object_inventory(
+    profile: _R2SourceInventoryProfile,
+    head_entries: Mapping[str, tuple[str, str, str]],
+    repo_root: Path = ci.REPO_ROOT,
+) -> dict[str, tuple[str, str, str]]:
+    """Admit only the frozen A9 runner over the exact authenticated A8 tree.
+
+    This is a prospective test fixture, never a staged or committed identity.
+    The unchanged test-file sentinel is still bound by checkout authority.
+    """
+    head_authority = _r2_validate_git_object_authority(profile, head_entries)
+    runner_path = "developer/tests/ci/run_ci_foundation.py"
+    if profile is not _R2_SECURITY_PROFILE or head_entries[runner_path][2] == (
+        _R2_A9_SECURITY_CONTENT_DELTA[runner_path]["gitBlob"]
+    ):
+        return dict(head_entries)
+    root = repo_root.resolve(strict=True)
+    path = root / runner_path
+    for component in (path, *path.parents):
+        if component == root:
+            break
+        metadata = component.lstat()
+        if stat.S_ISLNK(metadata.st_mode) or getattr(metadata, "st_file_attributes", 0) & 0x400:
+            raise AssertionError("A9 prospective source redirects")
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise AssertionError("A9 prospective source is not a regular file")
+    data = path.read_bytes()
+    identity = {
+        "gitBlob": hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest(),
+        "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+    }
+    if identity != _R2_A9_SECURITY_CONTENT_DELTA[runner_path]:
+        # Historical trees keep their historical admission and byte checks.
+        return _r2_a8_validation_object_inventory(profile, head_entries, repo_root)
+    if head_authority != {
+        **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+        **_R2_A6_CONTENT_DELTA, **_R2_A7_SECURITY_A4_CONTENT_DELTA,
+        **_R2_A8_SECURITY_CONTENT_DELTA,
+    }:
+        raise AssertionError("A9 prospective source is partial or has the wrong predecessor")
+    prospective = dict(head_entries)
+    prospective[runner_path] = ("100644", "blob", str(identity["gitBlob"]))
+    _r2_validate_git_object_authority(profile, prospective)
+    return prospective
+
+
+
+def _r2_bind_source_paths(
+    *,
+    immutable_tree_paths: object,
+    runner_candidate_paths: object,
+) -> _R2SourceInventoryProfile:
+    profile = _r2_profile_for_paths(immutable_tree_paths)
+    tree_paths = tuple(immutable_tree_paths)  # type: ignore[arg-type]
+    if not isinstance(runner_candidate_paths, (list, tuple)):
+        raise AssertionError("runner R2 source inventory must be a path sequence")
+    if tuple(runner_candidate_paths) != tree_paths:
+        raise AssertionError("runner R2 source inventory differs from immutable Git authority")
+    return profile
+
+
+def _r2_current_source_inventory(
+    repo_root: Path = ci.REPO_ROOT,
+) -> tuple[_R2SourceInventoryProfile, tuple[str, ...]]:
+    head_commit, head_tree, tree_paths, object_entries = _r2_git_head_inventory(repo_root)
+    candidate_paths, path_errors = ci.deterministic_candidate_paths(repo_root)
+    if path_errors:
+        raise AssertionError(f"runner R2 source inventory failed: {path_errors}")
+    profile = _r2_bind_source_paths(
+        immutable_tree_paths=tree_paths,
+        runner_candidate_paths=candidate_paths,
+    )
+    _r2_validate_commit_authority(
+        profile,
+        head_commit=head_commit,
+        head_tree=head_tree,
+    )
+    _r2_validate_git_object_authority(profile, object_entries)
+    return profile, tree_paths
+
+
+def _r2_counterpart_inventories(
+    live_paths: tuple[str, ...],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    live_profile = _r2_profile_for_paths(live_paths)
+    if live_profile is _R2_DEV_PROFILE:
+        live_paths = tuple(p for p in live_paths if p not in _R2_DEV_SECURITY_REMOVALS)
+        live_profile = _r2_profile_for_paths(live_paths)
+        if live_profile is not _R2_SECURITY_PROFILE:
+            raise AssertionError("Dev historical Security paths are not exact")
+    if live_profile is _R2_RUNTIME_PROFILE:
+        live_paths = tuple(path for path in live_paths if path not in _R2_RUNTIME_PATHS)
+        live_profile = _r2_profile_for_paths(live_paths)
+    if live_profile is _R2_STAGING_PROFILE:
+        # Historical comparison fixtures retain their exact pre-staging paths.
+        live_paths = tuple(path for path in live_paths if path not in _R2_STAGING_PATHS)
+        live_profile = _r2_profile_for_paths(live_paths)
+    if live_profile is _R2_ORDINARY_PROFILE:
+        ordinary_paths = live_paths
+        security_paths = tuple(sorted((*ordinary_paths, *_R2_ADDED_JAVASCRIPT_PATHS)))
+    else:
+        security_paths = live_paths
+        ordinary_paths = tuple(
+            relative
+            for relative in security_paths
+            if relative not in _R2_ADDED_JAVASCRIPT_PATHS
+        )
+    if _r2_profile_for_paths(ordinary_paths) is not _R2_ORDINARY_PROFILE:
+        raise AssertionError("R2 ordinary counterpart inventory is not exact")
+    if _r2_profile_for_paths(security_paths) is not _R2_SECURITY_PROFILE:
+        raise AssertionError("R2 security counterpart inventory is not exact")
+    return ordinary_paths, security_paths
+
+
+
+def _r2_expected_command_ids(
+    candidate_paths: object,
+) -> dict[str, tuple[str, ...]]:
+    profile = _r2_profile_for_paths(candidate_paths)
+    paths = tuple(candidate_paths)  # type: ignore[arg-type]
+    javascript_ids = tuple(
+        f"node-check:{relative}"
+        for relative in paths
+        if Path(relative).suffix.casefold() in {".js", ".mjs"}
+    )
+    result = {
+        "static": (
+            *_R2_STATIC_COMMAND_PREFIX,
+            *javascript_ids,
+            *_R2_STATIC_COMMAND_SUFFIX,
+        ),
+        "all": (
+            *_R2_ALL_COMMAND_PREFIX,
+            *javascript_ids,
+            *_R2_ALL_COMMAND_SUFFIX,
+        ),
+    }
+    if len(result["static"]) != profile.static_command_count:
+        raise AssertionError("R2 static command identity sequence has the wrong size")
+    if len(result["all"]) != profile.all_command_count:
+        raise AssertionError("R2 all command identity sequence has the wrong size")
+    for plan_name, insertions in (
+        ("static", profile.static_insertions),
+        ("all", profile.all_insertions),
+    ):
+        ids = result[plan_name]
+        if tuple((ordinal, ids[ordinal]) for ordinal, _ in insertions) != insertions:
+            raise AssertionError("R2 protected syntax command ordinal is not exact")
+    return result
 
 
 def _explicit_live_local_external_authority() -> ci.ExecutionExternalAuthority:
@@ -4318,14 +7393,1682 @@ def _assert_windows_runtime_capture(test: unittest.TestCase, fixture_factory) ->
 
 
 
+def _a6_historical_workflow(text: str) -> str:
+    """Recover the exact A4.1 fixture; do not broaden historical source authority."""
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() in ci.DEV_INTEGRATED_WORKFLOW_SHA256:
+        text = _I79_HISTORICAL_WORKFLOWS["security"]
+    step = (
+        "      - name: Provision authenticated Ubuntu Git\n"
+        "        shell: bash\n"
+        "        run: '" + ci.A6_GIT_PROVISION_COMMAND + "'\n\n"
+    )
+    if text.count(step) != 4 or text.count("    runs-on: ubuntu-24.04\n") != 4:
+        raise AssertionError("A6 workflow cannot project to the historical fixture")
+    historical = text.replace(step, "").replace(
+        "    runs-on: ubuntu-24.04\n", "    runs-on: ubuntu-latest\n",
+    )
+    if hashlib.sha256(historical.encode()).hexdigest() != (
+        "b1836c822e1d9742bf82bffca67f1a421ca74a82e00b68860448c251bc6b3f0f"
+    ):
+        raise AssertionError("A6 historical workflow projection is not exact")
+    return historical
+
+
+
+class AuthenticatedGitA6Test(unittest.TestCase):
+    def test_exact_four_job_workflow_and_historical_timeout_profiles(self) -> None:
+        text = _I79_HISTORICAL_WORKFLOWS["security"]
+        self.assertEqual(ci.check_workflow_text(text, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"]), [])
+        self.assertEqual(ci.check_workflow_text(text.replace("\n", "\r\n"), expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"]), [])
+        jobs = ci.parse_canonical_workflow_yaml(text)["jobs"]
+        historical = _a6_historical_workflow(text)
+        old_jobs = ci.parse_canonical_workflow_yaml(historical)["jobs"]
+        for job, content in jobs.items():
+            expected = copy.deepcopy(old_jobs[job])
+            if job in ci.A6_GIT_JOBS:
+                expected["runs-on"] = "ubuntu-24.04"
+                expected["steps"].insert(3, dict(ci.A6_GIT_PROVISION_STEP))
+            self.assertEqual(content, expected, job)
+        self.assertEqual(ci.check_workflow_text(historical, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]), [])
+        ordinary = historical.replace("    timeout-minutes: 35\n", "    timeout-minutes: 20\n", 1)
+        self.assertEqual(ci.check_workflow_text(ordinary, expected_context=ci.WORKFLOW_CONTEXTS["historical-20"]), [])
+
+    def test_missing_one_sided_reordered_or_modified_provisioning_fails(self) -> None:
+        text = ci.WORKFLOW_PATH.read_text(encoding="utf-8")
+        block = ("      - name: Provision authenticated Ubuntu Git\n"
+                 "        shell: bash\n"
+                 "        run: '" + ci.A6_GIT_PROVISION_COMMAND + "'\n\n")
+        for count in (1, 2, 3, 4):
+            with self.subTest(missing_jobs=count):
+                self.assertTrue(ci.check_workflow_text(text.replace(block, "", count), expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]))
+        for job in sorted(ci.A6_GIT_JOBS):
+            start = text.index("  " + job + ":\n")
+            # Isolate by the next top-level job, not an indented step.
+            match = re.search(r"(?m)^  [a-z][a-z-]+:\n", text[start + 4:])
+            end = start + 4 + match.start() if match else len(text)
+            section = text[start:end]
+            mutations = [
+                section.replace(block, "", 1).replace("    steps:\n", "    steps:\n" + block, 1),
+                section.replace("--provision-authenticated-git", "--list-profiles", 1),
+                section.replace("        shell: bash\n", "        shell: sh\n", 1),
+                section.replace(block, block.replace("        run:", "        if: false\n        run:"), 1),
+                section.replace("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest", 1),
+            ]
+            for index, changed in enumerate(mutations):
+                with self.subTest(job=job, mutation=index):
+                    self.assertNotEqual(changed, section)
+                    self.assertTrue(ci.check_workflow_text(text[:start] + changed + text[end:], expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]))
+        for timeout in ("20", "34", "36", "999"):
+            self.assertTrue(ci.check_workflow_text(text.replace("timeout-minutes: 35", "timeout-minutes: " + timeout, 1), expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]))
+        self.assertTrue(ci.check_workflow_text(text + "# unregistered A6 source\n", expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]))
+
+    def test_profile_selection_is_source_bound_and_windows_is_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / ".github" / "workflows" / "ci.yml"
+            workflow.parent.mkdir(parents=True)
+            with self.assertRaises(OSError):
+                ci._a6_git_required(root, "Linux")
+            self.assertFalse(ci._a6_git_required(root, "Windows"))
+            current = ci.WORKFLOW_PATH.read_text(encoding="utf-8")
+            workflow.write_bytes(current.encode())
+            self.assertTrue(ci._a6_git_required(root, "Linux"))
+            workflow.write_bytes(_a6_historical_workflow(current).encode())
+            self.assertFalse(ci._a6_git_required(
+                root, "Linux", expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]))
+            workflow.write_bytes(current.replace("--provision-authenticated-git", "--list-profiles", 1).encode())
+            with self.assertRaises(OSError):
+                ci._a6_git_required(root, "Linux")
+
+    def test_provisioning_cli_is_exclusive_and_denies_persistent_hosts(self) -> None:
+        self.assertTrue(ci.parse_args(["--provision-authenticated-git"]).provision_authenticated_git)
+        for arguments in (["--provision-authenticated-git"] * 2,
+                          ["--provision-authenticated-git", "--require-replay-pass"],
+                          ["--provision-authenticated-git", "--profile", "policy"]):
+            with self.subTest(arguments=arguments), self.assertRaises((ValueError, SystemExit)):
+                ci.parse_args(arguments)
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(ci, "_a6_install_git") as install:
+            with self.assertRaises(ValueError):
+                ci.provision_authenticated_git()
+            install.assert_not_called()
+
+    def test_all_qualified_metadata_and_archive_hashes_and_sizes_are_checked(self) -> None:
+        for label in ci.A6_GIT_SUPPLY:
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                ci._a6_verify_bytes(b"altered", ci.A6_GIT_SUPPLY[label], label)
+        content = b"bounded authenticated fixture"
+        identity = (hashlib.sha256(content).hexdigest(), len(content))
+        ci._a6_verify_bytes(content, identity, "fixture")
+        for changed in ((identity[0], len(content) + 1), ("0" * 64, len(content))):
+            with self.assertRaises(ValueError):
+                ci._a6_verify_bytes(content, changed, "fixture")
+        with self.assertRaises(ValueError):
+            ci._a6_verify_executable_bytes(b"git version 2.43.0\n")
+
+    @staticmethod
+    def _release_fixture() -> bytes:
+        lines = ["Origin: Ubuntu", "Label: Ubuntu", "Suite: noble-security",
+                 "Codename: noble", "Architectures: amd64", "SHA256:"]
+        for name in ("Packages.xz", "Packages"):
+            digest, size = ci.A6_GIT_SUPPLY[name]
+            lines.append(f" {digest} {size} main/binary-amd64/{name}")
+        return ("\n".join(lines) + "\n").encode()
+
+    def test_release_and_package_chain_rejects_substitution_and_duplicates(self) -> None:
+        release = self._release_fixture()
+        ci._a6_verify_release_metadata(release)
+        for changed in (release.replace(b"noble-security", b"noble-updates"),
+                        release.replace(b"amd64", b"arm64"),
+                        release.replace(ci.A6_GIT_SUPPLY["Packages.xz"][0].encode(), b"0" * 64),
+                        release + b"Origin: Ubuntu\n"):
+            with self.subTest(release=changed), self.assertRaises(ValueError):
+                ci._a6_verify_release_metadata(changed)
+        digest, size = ci.A6_GIT_SUPPLY["git.deb"]
+        package = (f"Package: git\nVersion: {ci.A6_GIT_PACKAGE_VERSION}\nArchitecture: amd64\n"
+                   f"Filename: {ci.A6_GIT_ARCHIVE_PATH}\nSHA256: {digest}\nSize: {size}\n").encode()
+        ci._a6_verify_package_metadata(package)
+        for old, new in ((b"Package: git", b"Package: git-other"),
+                         (b"1:2.43.0-1ubuntu7.4", b"1:2.43.0-1ubuntu7.3"),
+                         (b"amd64", b"arm64"), (digest.encode(), b"0" * 64),
+                         (str(size).encode(), str(size + 1).encode()),
+                         (b"pool/main", b"pool/other")):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                ci._a6_verify_package_metadata(package.replace(old, new))
+        with self.assertRaises(ValueError):
+            ci._a6_verify_package_metadata(package + b"\n" + package)
+
+    def test_signature_success_requires_the_approved_signer_and_successful_gpgv(self) -> None:
+        key = ci.A6_GIT_SIGNING_KEY
+        valid = f"[GNUPG:] VALIDSIG {key} 2026-10-28 1793145600 0 4 0 1 10 01 {key}\n".encode()
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary)
+            (stage / "Release").write_bytes(self._release_fixture())
+            result = subprocess.CompletedProcess([], 0, valid, b"")
+            with mock.patch.object(ci.subprocess, "run", return_value=result) as run:
+                self.assertEqual(ci._a6_verify_release_signature(stage), self._release_fixture())
+                arguments = run.call_args.args[0]
+                self.assertEqual(arguments[0], "/usr/bin/gpgv")
+                self.assertIn("/usr/share/keyrings/ubuntu-archive-keyring.gpg", arguments)
+            for status, code in ((valid, 1), (b"", 0), (valid.replace(key.encode(), b"F" * 40), 0),
+                                 (valid + b"[GNUPG:] BADSIG rejected\n", 0), (valid + valid, 0)):
+                with self.subTest(status=status, code=code), mock.patch.object(
+                    ci.subprocess, "run", return_value=subprocess.CompletedProcess([], code, status, b""),
+                ), self.assertRaises(ValueError):
+                    ci._a6_verify_release_signature(stage)
+
+    def test_archive_path_links_types_permissions_and_same_version_bytes_fail(self) -> None:
+        import lzma
+        import tarfile
+
+        payload = b"git version 2.43.0\n".ljust(ci.A6_GIT_SIZE, b"\0")
+        compressed = lzma.compress(b"fixture package index")
+        cases = (
+            ("missing", "usr/bin/other", tarfile.REGTYPE, 0o755, 0, ci.A6_GIT_SIZE),
+            ("symlink", "usr/bin/git", tarfile.SYMTYPE, 0o755, 0, 0),
+            ("hardlink", "usr/bin/git", tarfile.LNKTYPE, 0o755, 0, 0),
+            ("fifo", "usr/bin/git", tarfile.FIFOTYPE, 0o755, 0, 0),
+            ("permissions", "usr/bin/git", tarfile.REGTYPE, 0o777, 0, ci.A6_GIT_SIZE),
+            ("owner", "usr/bin/git", tarfile.REGTYPE, 0o755, 1000, ci.A6_GIT_SIZE),
+            ("size", "usr/bin/git", tarfile.REGTYPE, 0o755, 0, 1),
+            ("same-version-wrong-bytes", "usr/bin/git", tarfile.REGTYPE, 0o755, 0, ci.A6_GIT_SIZE),
+        )
+        verify_bytes = ci._a6_verify_bytes
+        def metadata_already_verified(content, identity, label):
+            if label != "Packages":
+                verify_bytes(content, identity, label)
+        for label, name, kind, mode, uid, size in cases:
+            with self.subTest(member=label), tempfile.TemporaryDirectory() as temporary:
+                buffer = io.BytesIO()
+                with tarfile.open(fileobj=buffer, mode="w") as archive:
+                    member = tarfile.TarInfo(name)
+                    member.type, member.mode, member.uid, member.gid = kind, mode, uid, 0
+                    member.size = size
+                    if kind in {tarfile.SYMTYPE, tarfile.LNKTYPE}:
+                        member.linkname = "/unapproved/git"
+                    archive.addfile(member, io.BytesIO(payload[:size]) if kind == tarfile.REGTYPE else None)
+                with contextlib.ExitStack() as patches:
+                    patches.enter_context(mock.patch.object(ci, "_a6_download", return_value=compressed))
+                    patches.enter_context(mock.patch.object(ci, "_a6_verify_release_signature", return_value=b"verified"))
+                    patches.enter_context(mock.patch.object(ci, "_a6_verify_release_metadata"))
+                    patches.enter_context(mock.patch.object(ci, "_a6_verify_package_metadata"))
+                    patches.enter_context(mock.patch.object(ci, "_a6_verify_bytes", side_effect=metadata_already_verified))
+                    patches.enter_context(mock.patch.object(ci.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, buffer.getvalue(), b"")))
+                    with self.assertRaises(ValueError):
+                        ci._a6_stage_git(Path(temporary))
+                self.assertFalse((Path(temporary) / "git").exists())
+
+    def test_download_refuses_oversize_or_altered_input_before_writing(self) -> None:
+        from urllib import request
+        for content, url in ((b"wrong", ci.A6_GIT_SNAPSHOT), (b"wrong", "http://example.invalid/")):
+            response = mock.MagicMock()
+            response.__enter__.return_value = response
+            response.url = url
+            response.read.return_value = content
+            with tempfile.TemporaryDirectory() as temporary, mock.patch.object(request, "urlopen", return_value=response):
+                target = Path(temporary) / "InRelease"
+                with self.assertRaises(ValueError):
+                    ci._a6_download("dists/noble-security/InRelease", target, "InRelease")
+                self.assertFalse(target.exists())
+                if url.startswith("https:"):
+                    response.read.assert_called_once_with(ci.A6_GIT_SUPPLY["InRelease"][1] + 1)
+
+    def test_invalid_signature_stops_before_package_download_or_extraction(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(
+            ci, "_a6_download", return_value=b"verified InRelease",
+        ) as download, mock.patch.object(
+            ci, "_a6_verify_release_signature", side_effect=ValueError("invalid signature"),
+        ), mock.patch.object(ci.subprocess, "run") as process:
+            with self.assertRaises(ValueError):
+                ci._a6_stage_git(Path(temporary))
+            self.assertEqual(download.call_count, 1)
+            process.assert_not_called()
+
+    @staticmethod
+    def _identity_path(**changes):
+        path = mock.MagicMock(spec=Path)
+        path.__str__.return_value = "/usr/bin/git"
+        path.resolve.return_value = path
+        metadata = dict(st_mode=stat.S_IFREG | 0o755, st_uid=0, st_gid=0,
+                        st_size=ci.A6_GIT_SIZE, st_nlink=1, st_file_attributes=0)
+        metadata.update(changes)
+        path.lstat.return_value = SimpleNamespace(**metadata)
+        parent = mock.MagicMock(spec=Path)
+        parent.resolve.return_value = parent
+        parent.parents = ()
+        parent.lstat.return_value = SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+        path.parent = parent
+        return path
+
+    def test_exact_immutable_identity_and_filesystem_rejections(self) -> None:
+        path = self._identity_path()
+        self.assertIsNone(ci._a6_git_identity_error(path, digest=ci.A6_GIT_SHA256, size=ci.A6_GIT_SIZE))
+        for change in ({"st_mode": stat.S_IFLNK | 0o755}, {"st_mode": stat.S_IFDIR | 0o755},
+                       {"st_mode": stat.S_IFREG | 0o775}, {"st_mode": stat.S_IFREG | 0o4755},
+                       {"st_mode": stat.S_IFREG | 0o644}, {"st_uid": 1000}, {"st_gid": 1000},
+                       {"st_nlink": 2}, {"st_size": ci.A6_GIT_SIZE + 1}, {"st_file_attributes": 0x400}):
+            with self.subTest(change=change):
+                self.assertIsNotNone(ci._a6_git_identity_error(
+                    self._identity_path(**change), digest=ci.A6_GIT_SHA256, size=ci.A6_GIT_SIZE,
+                ))
+        for digest, size in (("0" * 64, ci.A6_GIT_SIZE), (ci.A6_GIT_SHA256, ci.A6_GIT_SIZE + 1)):
+            self.assertIsNotNone(ci._a6_git_identity_error(path, digest=digest, size=size))
+        path.resolve.return_value = Path("/unexpected/git")
+        self.assertIsNotNone(ci._a6_git_identity_error(path, digest=ci.A6_GIT_SHA256, size=ci.A6_GIT_SIZE))
+        path = self._identity_path()
+        path.parent.lstat.return_value.st_mode = stat.S_IFDIR | 0o777
+        self.assertIsNotNone(ci._a6_git_identity_error(path, digest=ci.A6_GIT_SHA256, size=ci.A6_GIT_SIZE))
+
+    def test_production_resolver_checks_measured_identity_without_version_or_fallback(self) -> None:
+        fixture = _HostedToolFixture("Ubuntu")
+        try:
+            policy = ci.ToolAuthorityPolicy(**{**vars(fixture.policy), "synthetic": False})
+            with mock.patch.object(ci, "_a6_git_required", return_value=True), mock.patch.object(
+                ci, "_unsafe_tool_path_reason", return_value=None,
+            ), mock.patch.object(ci, "_a6_git_identity_error", return_value=None) as identity:
+                tools, errors = ci.resolve_trusted_tools({"git"}, source_environment=fixture.source, policy=policy)
+                self.assertEqual(errors, [])
+                self.assertEqual(tools["git"], str(fixture.paths["git"]))
+                self.assertEqual(identity.call_args.kwargs["digest"], hashlib.sha256(b"synthetic-git").hexdigest())
+                identity.return_value = "same version, different bytes"
+                tools, errors = ci.resolve_trusted_tools({"git"}, source_environment=fixture.source, policy=policy)
+                self.assertNotIn("git", tools)
+                self.assertTrue(errors)
+            with mock.patch.object(ci, "_a6_git_required", side_effect=OSError("unknown workflow")):
+                tools, errors = ci.resolve_trusted_tools({"git"}, source_environment=fixture.source, policy=policy)
+                self.assertEqual(tools, {})
+                self.assertTrue(errors)
+        finally:
+            fixture.cleanup()
+
+    def test_pinned_lease_rejects_replacement_before_and_during_lease(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "git"
+            original = b"git version 2.43.0\nfirst"
+            replacement = b"git version 2.43.0\nother"
+            self.assertEqual(len(original), len(replacement))
+            expected = hashlib.sha256(original).hexdigest()
+            def identity(_path, *, digest, size):
+                return None if digest == expected and size == len(original) else "A6 identity mismatch"
+            path.write_bytes(original)
+            with mock.patch.object(ci, "_a6_git_identity_error", side_effect=identity):
+                lease = ci.ExecutableIdentityLease(path, "trusted-git", require_authenticated_git=True)
+                try:
+                    self.assertEqual(lease.verify(), (True, None))
+                    try:
+                        path.write_bytes(replacement)
+                    except OSError:
+                        # Windows denies replacement while the executable handle is leased.
+                        self.assertEqual(path.read_bytes(), original)
+                    else:
+                        self.assertFalse(lease.verify()[0])
+                finally:
+                    lease.close()
+                path.write_bytes(replacement)
+                with self.assertRaises(OSError):
+                    ci.ExecutableIdentityLease(path, "trusted-git", require_authenticated_git=True)
+
+    def test_cross_job_authority_normalizes_only_host_identity(self) -> None:
+        producer = {
+            "commandId": "git-candidate-paths", "toolRole": "git", "required": False,
+            "executionArgv": ["/usr/bin/git", "ls-files"], "resolvedExecutablePath": "/usr/bin/git",
+            "resolvedExecutableFileIdentity": {"inode": 1},
+            "resolvedExecutableSha256": ci.A6_GIT_SHA256, "resolvedExecutableSize": ci.A6_GIT_SIZE,
+            "executionLease": {"sha256": ci.A6_GIT_SHA256, "size": ci.A6_GIT_SIZE, "stableIdentity": {"inode": 1}},
+            "targets": [],
+        }
+        verifier = copy.deepcopy(producer)
+        verifier["executionArgv"][0] = "/bin/git"
+        verifier["resolvedExecutablePath"] = "/bin/git"
+        verifier["resolvedExecutableFileIdentity"] = {"inode": 99}
+        verifier["executionLease"]["stableIdentity"] = {"inode": 99}
+        self.assertEqual(ci.command_plan_digest([producer]), ci.command_plan_digest([verifier]))
+        actual = {**producer, "actualExecutionArgv": producer["executionArgv"]}
+        self.assertEqual(ci._command_authority_violations("policy", [actual], [], expected_plan=[verifier], cross_job=True), [])
+        for field, value in (("resolvedExecutableSha256", "0" * 64),
+                             ("resolvedExecutableSize", ci.A6_GIT_SIZE + 1)):
+            changed = {**producer, field: value}
+            self.assertNotEqual(ci.command_plan_digest([changed]), ci.command_plan_digest([verifier]))
+            failures = ci._command_authority_violations(
+                "policy", [{**changed, "actualExecutionArgv": producer["executionArgv"]}], [],
+                expected_plan=[verifier], cross_job=True,
+            )
+            self.assertIn("COMMAND-AUTHORITY-MISMATCH", {item["id"] for item in failures})
+
+
+
+# Issue #104 D4 / #111 D5 / #79 D6: this fixed worker is trusted test source.
+# The response is data only; it is never imported, executed, cached or installed.
+_A6_HISTORICAL_BLOB_WORKER = r"""
+import hashlib
+import re
+import socket
+import ssl
+import sys
+
+N = 1147901
+OID_SHA256 = "d9450c326176fb76e18b8c39dd055b15235e0705d2abdb43cc8666a54c96034e"
+HOST = "api.github.com"
+PATH = "/repos/k-undurkhaan-2/IELTS-Project/git/blobs/8c8a3247ebdf3f4ee40843c924abe2c052635d68"
+REQUEST = (
+    "GET " + PATH + " HTTP/1.1\r\nHost: api.github.com\r\n"
+    "Accept: application/vnd.github.raw+json\r\nAccept-Encoding: identity\r\n"
+    "User-Agent: IELTS-Project-A6-source-admission\r\nConnection: close\r\n\r\n"
+).encode("ascii")
+
+class Rejected(Exception):
+    pass
+
+def reject(kind="SOURCE_BOUNDS_FAILED"):
+    raise Rejected(kind)
+
+class Reader:
+    def __init__(self, stream):
+        self.stream = stream
+        self.pending = bytearray()
+        self.total = 0
+        self.header_bytes = 0
+        self.header_lines = 0
+
+    def read(self, count):
+        if not self.pending:
+            remaining = 1310720 - self.total
+            if remaining <= 0:
+                reject()
+            chunk = self.stream.recv(min(4096, remaining, count))
+            self.total += len(chunk)
+            self.pending.extend(chunk)
+        taken = bytes(self.pending[:count])
+        del self.pending[:count]
+        return taken
+
+    def exact(self, count):
+        result = bytearray()
+        while len(result) < count:
+            piece = self.read(min(4096, count - len(result)))
+            if not piece:
+                reject()
+            result.extend(piece)
+        return result
+
+    def line(self, header=False):
+        result = bytearray()
+        while True:
+            if len(result) >= 8192:
+                reject()
+            if header and (self.header_bytes >= 32768 or self.header_lines >= 64):
+                reject()
+            piece = self.read(1)
+            if not piece:
+                reject()
+            result.extend(piece)
+            if header:
+                self.header_bytes += 1
+            if piece == b"\n":
+                if not result.endswith(b"\r\n") or b"\r" in result[:-2]:
+                    reject()
+                if header:
+                    self.header_lines += 1
+                return bytes(result)
+
+    def headers(self):
+        result = {}
+        while True:
+            line = self.line(header=True)
+            if line == b"\r\n":
+                return result
+            match = re.fullmatch(rb"([!#$%&'*+.^_\x60|~0-9A-Za-z-]+):[ \t]*([\x20-\x7e\t]*)\r\n", line)
+            if not match:
+                reject()
+            key, value = match[1].lower(), match[2].strip(b" \t")
+            if key in result:
+                reject()
+            result[key] = value
+
+def acquire():
+    # No caller URL, proxy, credential lookup, alternate host, redirect or retry.
+    if (HOST != "api.github.com" or PATH !=
+        "/repos/k-undurkhaan-2/IELTS-Project/git/blobs/8c8a3247ebdf3f4ee40843c924abe2c052635d68"):
+        reject("SOURCE_AUTHENTICATION_FAILED")
+    expected = (
+        "GET " + PATH + " HTTP/1.1\r\nHost: api.github.com\r\n"
+        "Accept: application/vnd.github.raw+json\r\nAccept-Encoding: identity\r\n"
+        "User-Agent: IELTS-Project-A6-source-admission\r\nConnection: close\r\n\r\n"
+    ).encode("ascii")
+    if REQUEST != expected:
+        reject("SOURCE_AUTHENTICATION_FAILED")
+    context = ssl.create_default_context()
+    if context.verify_mode != ssl.CERT_REQUIRED or not context.check_hostname:
+        reject("SOURCE_AUTHENTICATION_FAILED")
+    with socket.create_connection((HOST, 443), timeout=5) as connection:
+        with context.wrap_socket(connection, server_hostname=HOST) as stream:
+            stream.settimeout(5)
+            stream.sendall(REQUEST)
+            reader = Reader(stream)
+            while True:
+                status = reader.line(header=True)
+                match = re.fullmatch(rb"HTTP/1\.[01] ([0-9]{3}) [\x20-\x7e]*\r\n", status)
+                if not match:
+                    reject()
+                code = int(match[1])
+                headers = reader.headers()
+                if code in (100, 102, 103):
+                    if b"content-length" in headers or b"transfer-encoding" in headers:
+                        reject()
+                    continue
+                break
+            if 300 <= code <= 399:
+                reject("SOURCE_AUTHENTICATION_FAILED")
+            if code != 200:
+                reject("SOURCE_UNAVAILABLE: HTTP_STATUS_" + str(code))
+            if headers.get(b"content-encoding", b"identity").lower() != b"identity":
+                reject()
+            length = headers.get(b"content-length")
+            transfer = headers.get(b"transfer-encoding")
+            if transfer is not None and (transfer.lower() != b"chunked" or length is not None):
+                reject()
+            payload = bytearray()
+            if transfer is not None:
+                while True:
+                    line = reader.line()
+                    if not re.fullmatch(rb"[0-9a-fA-F]{1,8}\r\n", line):
+                        reject()
+                    count = int(line[:-2], 16)
+                    if count == 0:
+                        trailers = reader.headers()
+                        if trailers:
+                            reject()
+                        break
+                    if count > N + 1 - len(payload):
+                        reject()
+                    payload.extend(reader.exact(count))
+                    if len(payload) > N or reader.exact(2) != b"\r\n":
+                        reject()
+            elif length is not None:
+                if not re.fullmatch(rb"[0-9]{1,8}", length) or int(length) != N:
+                    reject()
+                payload = reader.exact(N)
+            else:
+                while len(payload) <= N:
+                    piece = reader.read(min(4096, N + 1 - len(payload)))
+                    if not piece:
+                        break
+                    payload.extend(piece)
+                if len(payload) > N:
+                    reject()
+            if reader.read(1) or len(payload) != N:
+                reject()
+            if (hashlib.sha256(payload).hexdigest() != OID_SHA256
+                or payload.count(b"\r\n") != 25150):
+                reject("HISTORICAL_IDENTITY_MISMATCH")
+            return payload
+
+def run():
+    try:
+        payload = acquire()
+        sys.stdout.buffer.write(payload)
+        sys.stdout.buffer.flush()
+        return 0
+    except Rejected as exc:
+        message = str(exc)
+    except ssl.SSLError:
+        message = "SOURCE_AUTHENTICATION_FAILED"
+    except (OSError, TimeoutError):
+        message = "SOURCE_UNAVAILABLE"
+    except Exception:
+        message = "SOURCE_BOUNDS_FAILED"
+    sys.stderr.buffer.write((message + "\n").encode("ascii"))
+    return 1
+
+if __name__ == "__main__":
+    sys.exit(run())
+"""
+
+
+def _a6_check_historical_payload(payload: bytes) -> None:
+    if (
+        type(payload) is not bytes
+        or len(payload) != 1_147_901
+        or hashlib.sha256(payload).hexdigest()
+        != "d9450c326176fb76e18b8c39dd055b15235e0705d2abdb43cc8666a54c96034e"
+        or payload.count(b"\r\n") != 25_150
+    ):
+        raise AssertionError("HISTORICAL_IDENTITY_MISMATCH: raw historical payload")
+
+
+def _a6_acquisition_capture(capture: ci.CommandCapture, stage: str) -> bytes:
+    """Reject incomplete execution without disclosing response or stderr bytes."""
+    if not capture.executed:
+        reason = (
+            "CONTAINMENT_UNAVAILABLE"
+            if capture.process_tree_status == "setup-failed"
+            else "TOOL_AUTHORITY_UNAVAILABLE"
+        )
+        raise AssertionError(f"{reason}: {stage}")
+    if (
+        capture.process_tree_error is not None
+        or capture.process_tree_status != "contained-clean"
+        or capture.descendants_surviving != 0
+        or capture.descendants_observed != capture.descendants_reaped
+        or capture.descendants_terminated != 0
+    ):
+        raise AssertionError(f"CONTAINMENT_FAILED: {stage}")
+    if capture.output_limited:
+        raise AssertionError(f"SOURCE_BOUNDS_FAILED: {stage} output")
+    stdout_limit = 1_147_901 if stage == "network" else 41
+    if (
+        capture.stdout_bytes > stdout_limit or capture.stderr_bytes > 4_096
+        or (type(capture.stdout_raw) is bytes and len(capture.stdout_raw) > stdout_limit)
+        or (type(capture.stderr_raw) is bytes and len(capture.stderr_raw) > 4_096)
+    ):
+        raise AssertionError(f"SOURCE_BOUNDS_FAILED: {stage} output")
+    if capture.timed_out:
+        raise AssertionError(f"SOURCE_UNAVAILABLE: {stage} deadline")
+    if not capture.execution_passed() or capture.stderr_raw != b"" or capture.stderr_bytes != 0:
+        diagnostic = capture.stderr_raw
+        if (
+            stage == "network"
+            and capture.exit_code == 1
+            and type(diagnostic) is bytes
+            and len(diagnostic) <= 64
+            and re.fullmatch(
+                rb"(SOURCE_AUTHENTICATION_FAILED|SOURCE_UNAVAILABLE|"
+                rb"SOURCE_BOUNDS_FAILED|HISTORICAL_IDENTITY_MISMATCH)"
+                rb"(?:: HTTP_STATUS_[0-9]{3})?\n", diagnostic,
+            )
+        ):
+            raise AssertionError(diagnostic.decode("ascii").rstrip("\n"))
+        raise AssertionError(f"HISTORICAL_IDENTITY_MISMATCH: {stage} capture")
+    if type(capture.stdout_raw) is not bytes:
+        raise AssertionError(f"SOURCE_BOUNDS_FAILED: {stage} capture")
+    return capture.stdout_raw
+
+
+def _a6_acquire_historical_runner() -> bytes:
+    """Acquire only the D4/D5/D6 object, once per affected A6 invocation."""
+    if os.name != "nt" and not sys.platform.startswith("linux"):
+        raise AssertionError("CONTAINMENT_UNAVAILABLE: unsupported platform")
+    try:
+        policy, tools = _resolved_local_test_authority("python", "git")
+        root = ci.REPO_ROOT.resolve(strict=True)
+        environment = ci.child_process_environment(
+            tools, source_environment=_explicit_local_test_environment(),
+            repo_root=root, policy=policy,
+        )
+    except (AssertionError, OSError, ValueError, ci.ToolAuthorityUnavailable):
+        raise AssertionError("TOOL_AUTHORITY_UNAVAILABLE: A6 runtime admission") from None
+    python_argv = (tools["python"], "-I", "-B", "-c", _A6_HISTORICAL_BLOB_WORKER)
+    git_argv = (
+        tools["git"], "-c", f"safe.directory={root}", "-C", str(root),
+        "hash-object", "-t", "blob", "--stdin", "--no-filters",
+    )
+    if (
+        any(len(value) > 2_048 for value in (tools["python"], tools["git"], str(root)))
+        or len(_A6_HISTORICAL_BLOB_WORKER.encode("utf-8")) > 8_192
+        or (os.name == "nt" and any(
+            len(subprocess.list2cmdline(argv).encode("utf-16-le")) // 2 > 16_384
+            for argv in (python_argv, git_argv)
+        ))
+    ):
+        raise AssertionError("SOURCE_BOUNDS_FAILED: A6 arguments")
+    network = ci.execute_command(
+        "a6-historical-blob-acquisition", "a6-source-authority", python_argv,
+        timeout=20, cwd=root, env=environment, include_preview=False,
+        max_stdout_bytes=1_147_901, max_stderr_bytes=4_096,
+        max_line_bytes=16_384,
+    )
+    payload = _a6_acquisition_capture(network, "network")
+    _a6_check_historical_payload(payload)
+    verified = ci.execute_command(
+        "a6-historical-blob-verification", "a6-source-authority", git_argv,
+        timeout=20, cwd=root, env=environment, include_preview=False,
+        max_stdout_bytes=41, max_stderr_bytes=4_096, max_line_bytes=16_384,
+        stdin_data=payload,
+    )
+    if _a6_acquisition_capture(verified, "git") != b"8c8a3247ebdf3f4ee40843c924abe2c052635d68\n":
+        raise AssertionError("HISTORICAL_IDENTITY_MISMATCH: typed Git Blob")
+    return payload
+
+
+class A6BoundedHistoricalBlobAcquisitionTest(unittest.TestCase):
+    """Synthetic transport/capture controls; real HTTPS stays in two consumers."""
+
+    @staticmethod
+    def _capture(data=b"", **changes):
+        values = dict(
+            command_id="a6-fixture", command_class="a6-source-authority", argv=[],
+            executed=True, exit_code=0, duration_seconds=0, stdout="", stderr="",
+            stdout_raw=data, stderr_raw=b"", stdout_bytes=len(data),
+            containment="windows-job-object" if os.name == "nt" else "linux-subreaper",
+            process_tree_status="contained-clean",
+        )
+        values.update(changes)
+        return ci.CommandCapture(**values)
+
+    def _worker(self, response=b"", *, changes=None, tls_error=None, read_error=None, short=4096):
+        namespace = {"__name__": "a6_trusted_worker_fixture"}
+        exec(compile(_A6_HISTORICAL_BLOB_WORKER, "<a6-trusted-worker>", "exec"), namespace)
+
+        class Stream:
+            def __init__(self):
+                self.offset = 0
+                self.sent = []
+                self.requested = []
+                self.timeout = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def settimeout(self, value):
+                self.timeout = value
+
+            def sendall(self, request):
+                self.sent.append(request)
+
+            def recv(self, count):
+                self.requested.append(count)
+                if read_error is not None:
+                    raise read_error
+                part = response[self.offset:self.offset + min(count, short)]
+                self.offset += len(part)
+                return part
+
+        stream = Stream()
+        connection = mock.Mock(return_value=stream)
+        wrap = mock.Mock(return_value=stream, side_effect=tls_error)
+        context = SimpleNamespace(verify_mode=namespace["ssl"].CERT_REQUIRED,
+                                  check_hostname=True, wrap_socket=wrap)
+        factory = mock.Mock(return_value=context)
+        namespace["socket"] = SimpleNamespace(create_connection=connection)
+        real_ssl = namespace["ssl"]
+        namespace["ssl"] = SimpleNamespace(create_default_context=factory,
+                                           CERT_REQUIRED=real_ssl.CERT_REQUIRED,
+                                           SSLError=real_ssl.SSLError)
+        stdout, stderr = io.BytesIO(), io.BytesIO()
+        namespace["sys"] = SimpleNamespace(
+            stdout=SimpleNamespace(buffer=stdout), stderr=SimpleNamespace(buffer=stderr),
+        )
+        namespace.update(changes or {})
+        code = namespace["run"]()
+        self.assertLessEqual(len(stream.sent), 1)
+        self.assertLessEqual(connection.call_count, 1)
+        self.assertLessEqual(stream.offset, 1_310_720)
+        self.assertLessEqual(len(stdout.getvalue()), 1_147_901)
+        self.assertLessEqual(len(stderr.getvalue()), 4_096)
+        if connection.called:
+            connection.assert_called_once_with(("api.github.com", 443), timeout=5)
+            wrap.assert_called_once_with(stream, server_hostname="api.github.com")
+        if stream.sent:
+            self.assertEqual(stream.sent, [namespace["REQUEST"]])
+            self.assertEqual(stream.timeout, 5)
+        return code, stdout.getvalue(), stderr.getvalue(), namespace, stream
+
+    def test_fixed_origin_credentials_redirect_and_tls_rejections(self):
+        import ssl
+        for changes in (
+            {"HOST": "github.com"},
+            {"PATH": "/repos/other/IELTS-Project/git/blobs/" + "8c8a3247ebdf3f4ee40843c924abe2c052635d68"},
+            {"REQUEST": b"GET / HTTP/1.1\r\nAuthorization: Bearer fixture\r\n\r\n"},
+            {"REQUEST": b"GET https://proxy.invalid/ HTTP/1.1\r\n\r\n"},
+        ):
+            with self.subTest(changes=tuple(changes)):
+                code, out, err, _, stream = self._worker(changes=changes)
+                self.assertEqual((code, out, err), (1, b"", b"SOURCE_AUTHENTICATION_FAILED\n"))
+                self.assertEqual(stream.sent, [])
+        for status in (301, 302, 307, 308):
+            with self.subTest(redirect=status):
+                result = self._worker(
+                    f"HTTP/1.1 {status} Redirect\r\nLocation: https://elsewhere.invalid/\r\n\r\n".encode()
+                )
+                self.assertEqual(result[:3], (1, b"", b"SOURCE_AUTHENTICATION_FAILED\n"))
+        result = self._worker(tls_error=ssl.SSLCertVerificationError("synthetic certificate rejection"))
+        self.assertEqual(result[:3], (1, b"", b"SOURCE_AUTHENTICATION_FAILED\n"))
+        self.assertEqual(result[-1].sent, [])
+
+    def test_status_transport_and_socket_timeout_rejections(self):
+        for status in (101, 401, 403, 404, 429, 500):
+            with self.subTest(status=status):
+                result = self._worker(f"HTTP/1.1 {status} Rejected\r\n\r\n".encode())
+                self.assertEqual(result[:3], (1, b"", f"SOURCE_UNAVAILABLE: HTTP_STATUS_{status}\n".encode()))
+        for error in (TimeoutError("fixture"), OSError("fixture")):
+            with self.subTest(error=type(error).__name__):
+                self.assertEqual(self._worker(read_error=error)[:3],
+                                 (1, b"", b"SOURCE_UNAVAILABLE\n"))
+
+    def test_malformed_headers_framing_and_encoding_rejections(self):
+        responses = (
+            b"HTTP/1.1 200 OK\n\n",
+            b"HTTP/2 200 OK\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\n folded: value\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nBad Header: value\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nX: \x00\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Length: 1147901\r\ncontent-length: 1147901\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Encoding: br\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 1147901\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Length: +1147901\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Length: 999999999999999999999999999999\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nx\r\n",
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1;extension=x\r\nx\r\n",
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nxXX",
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX: trailer\r\n\r\n",
+            b"HTTP/1.1 100 Continue\r\nContent-Length: 1\r\n\r\n",
+        )
+        for index, response in enumerate(responses):
+            with self.subTest(case=index):
+                self.assertEqual(self._worker(response)[:3], (1, b"", b"SOURCE_BOUNDS_FAILED\n"))
+
+    def test_header_line_count_total_and_interim_bounds(self):
+        for label, response in (
+            ("line", b"HTTP/1.1 200 OK\r\nX: " + b"x" * 8192 + b"\r\n\r\n"),
+            ("count", b"HTTP/1.1 200 OK\r\n" + b"".join(f"X-{n}: x\r\n".encode() for n in range(64)) + b"\r\n"),
+            ("total", b"HTTP/1.1 200 OK\r\n" + b"".join(f"X-{n}: ".encode() + b"x" * 5000 + b"\r\n" for n in range(7)) + b"\r\n"),
+            ("interim", b"HTTP/1.1 103 Early Hints\r\n\r\n" * 33),
+        ):
+            with self.subTest(bound=label):
+                self.assertEqual(self._worker(response)[:3], (1, b"", b"SOURCE_BOUNDS_FAILED\n"))
+
+    def test_truncation_overflow_and_chunk_payload_sentinel(self):
+        n = 1_147_901
+        prefix = b"HTTP/1.1 200 OK\r\nContent-Length: 1147901\r\n\r\n"
+        for label, response in (
+            ("short", prefix + b"x" * (n - 1)),
+            ("long", prefix + b"x" * (n + 1)),
+            ("eof-overflow", b"HTTP/1.1 200 OK\r\n\r\n" + b"x" * (n + 1)),
+            ("chunk-overflow", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + f"{n+1:x}\r\n".encode() + b"x" * (n + 1) + b"\r\n0\r\n\r\n"),
+            ("huge-chunk", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffff\r\n"),
+        ):
+            with self.subTest(case=label):
+                self.assertEqual(self._worker(response)[:3], (1, b"", b"SOURCE_BOUNDS_FAILED\n"))
+
+    def test_supported_framing_short_reads_reach_independent_content_rejection(self):
+        # Deliberately wrong hash: reaching identity rejection proves parsing,
+        # without treating synthetic transport as a real-source acceptance.
+        payload = b"\r\n" * 25_150 + b"x" * (1_147_901 - 50_300)
+        for label, response in (
+            ("length", b"HTTP/1.1 200 OK\r\nContent-Length: 1147901\r\n\r\n" + payload),
+            ("close", b"HTTP/1.0 200 OK\r\n\r\n" + payload),
+            ("chunked", b"HTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + f"{len(payload):x}\r\n".encode() + payload + b"\r\n0\r\n\r\n"),
+        ):
+            with self.subTest(framing=label):
+                self.assertEqual(self._worker(response, short=257)[:3],
+                                 (1, b"", b"HISTORICAL_IDENTITY_MISMATCH\n"))
+
+    def test_cumulative_decrypted_limit_precedes_extra_read(self):
+        # Exercise the actual Reader bound, independently of payload framing.
+        _, _, _, namespace, _ = self._worker()
+        stream = SimpleNamespace(recv=mock.Mock(side_effect=lambda count: b"x" * count))
+        reader = namespace["Reader"](stream)
+        with self.assertRaises(namespace["Rejected"]):
+            while True:
+                reader.read(4096)
+        self.assertEqual(reader.total, 1_310_720)
+        self.assertEqual(sum(call.args[0] for call in stream.recv.call_args_list), 1_310_720)
+
+    def test_parent_independently_rechecks_length_hash_and_crlf(self):
+        payload = b"\r\n" * 25_150 + b"x" * (1_147_901 - 50_300)
+        for value in (b"", payload[:-1], payload + b"x", payload, bytearray(payload)):
+            with self.subTest(kind=type(value).__name__, size=len(value)):
+                with self.assertRaisesRegex(AssertionError, "HISTORICAL_IDENTITY_MISMATCH"):
+                    _a6_check_historical_payload(value)
+        digest = SimpleNamespace(hexdigest=lambda: "d9450c326176fb76e18b8c39dd055b15235e0705d2abdb43cc8666a54c96034e")
+        with mock.patch.object(hashlib, "sha256", return_value=digest):
+            with self.assertRaisesRegex(AssertionError, "HISTORICAL_IDENTITY_MISMATCH"):
+                _a6_check_historical_payload(b"x" * 1_147_901)
+
+    def test_failed_capture_timeout_stderr_bounds_and_containment_reject(self):
+        cases = (
+            (dict(executed=False, process_tree_status="setup-failed"), "CONTAINMENT_UNAVAILABLE"),
+            (dict(executed=False), "TOOL_AUTHORITY_UNAVAILABLE"),
+            (dict(process_tree_status="cleanup-failed"), "CONTAINMENT_FAILED"),
+            (dict(process_tree_error="fixture"), "CONTAINMENT_FAILED"),
+            (dict(descendants_surviving=1), "CONTAINMENT_FAILED"),
+            (dict(descendants_observed=1, descendants_reaped=0), "CONTAINMENT_FAILED"),
+            (dict(descendants_terminated=1), "CONTAINMENT_FAILED"),
+            (dict(timed_out=True, exit_code=124), "SOURCE_UNAVAILABLE"),
+            (dict(output_limited=True, exit_code=125), "SOURCE_BOUNDS_FAILED"),
+            (dict(stderr_raw=b"x" * 4097), "SOURCE_BOUNDS_FAILED"),
+            (dict(stdout_bytes=1_147_902), "SOURCE_BOUNDS_FAILED"),
+            (dict(stderr_bytes=4097), "SOURCE_BOUNDS_FAILED"),
+            (dict(stderr_raw=b"unexpected"), "HISTORICAL_IDENTITY_MISMATCH"),
+            (dict(stderr_bytes=1), "HISTORICAL_IDENTITY_MISMATCH"),
+            (dict(exit_code=7), "HISTORICAL_IDENTITY_MISMATCH"),
+            (dict(stdout_raw=None), "SOURCE_BOUNDS_FAILED"),
+        )
+        for stage in ("network", "git"):
+            for changes, classification in cases:
+                with self.subTest(stage=stage, changes=tuple(changes)):
+                    with self.assertRaisesRegex(AssertionError, classification):
+                        _a6_acquisition_capture(self._capture(**changes), stage)
+        for label in ("SOURCE_AUTHENTICATION_FAILED", "SOURCE_UNAVAILABLE",
+                      "SOURCE_BOUNDS_FAILED", "HISTORICAL_IDENTITY_MISMATCH"):
+            capture = self._capture(exit_code=1, stderr_raw=(label + "\n").encode())
+            with self.assertRaisesRegex(AssertionError, label):
+                _a6_acquisition_capture(capture, "network")
+
+    def test_registered_arguments_no_write_and_no_success_cache(self):
+        payload = b"synthetic command-interface fixture"
+        oid = b"8c8a3247ebdf3f4ee40843c924abe2c052635d68\n"
+        with mock.patch.object(ci, "execute_command", side_effect=[
+            self._capture(payload), self._capture(oid),
+            self._capture(payload), self._capture(oid),
+        ]) as execute, mock.patch(__name__ + "._a6_check_historical_payload") as check:
+            self.assertEqual(_a6_acquire_historical_runner(), payload)
+            self.assertEqual(_a6_acquire_historical_runner(), payload)
+        self.assertEqual(check.call_count, 2)
+        self.assertEqual(execute.call_count, 4)
+        _, tools = _resolved_local_test_authority("python", "git")
+        root = ci.REPO_ROOT.resolve(strict=True)
+        self.assertLessEqual(len(_A6_HISTORICAL_BLOB_WORKER.encode("utf-8")), 8192)
+        for network, git in (execute.call_args_list[:2], execute.call_args_list[2:]):
+            self.assertEqual(network.args[2], (tools["python"], "-I", "-B", "-c", _A6_HISTORICAL_BLOB_WORKER))
+            self.assertEqual(git.args[2], (tools["git"], "-c", f"safe.directory={root}", "-C", str(root),
+                                          "hash-object", "-t", "blob", "--stdin", "--no-filters"))
+            self.assertEqual(git.kwargs["stdin_data"], payload)
+            self.assertNotIn("stdin_data", network.kwargs)
+            for call, limit in ((network, 1_147_901), (git, 41)):
+                self.assertEqual(call.kwargs["timeout"], 20)
+                self.assertEqual(call.kwargs["max_stdout_bytes"], limit)
+                self.assertEqual(call.kwargs["max_stderr_bytes"], 4096)
+                self.assertEqual(call.kwargs["max_line_bytes"], 16384)
+                self.assertFalse(call.kwargs["include_preview"])
+                self.assertEqual(call.kwargs["cwd"], root)
+                self.assertNotIn("HTTP_PROXY", call.kwargs["env"])
+                self.assertNotIn("HTTPS_PROXY", call.kwargs["env"])
+                self.assertNotIn("GH_TOKEN", call.kwargs["env"])
+                self.assertNotIn("SSL_CERT_FILE", call.kwargs["env"])
+
+    def test_unavailable_runtime_and_argument_overflow_prevent_launch(self):
+        with mock.patch.object(ci, "execute_command") as execute:
+            with mock.patch(__name__ + "._resolved_local_test_authority", side_effect=AssertionError("fixture")):
+                with self.assertRaisesRegex(AssertionError, "TOOL_AUTHORITY_UNAVAILABLE"):
+                    _a6_acquire_historical_runner()
+            with mock.patch.object(os, "name", "posix"), mock.patch.object(sys, "platform", "darwin"):
+                with self.assertRaisesRegex(AssertionError, "CONTAINMENT_UNAVAILABLE"):
+                    _a6_acquire_historical_runner()
+            with mock.patch(__name__ + "._A6_HISTORICAL_BLOB_WORKER", "x" * 8193):
+                with self.assertRaisesRegex(AssertionError, "SOURCE_BOUNDS_FAILED"):
+                    _a6_acquire_historical_runner()
+            policy, tools = _resolved_local_test_authority("python", "git")
+            for role in ("python", "git"):
+                with mock.patch(__name__ + "._resolved_local_test_authority",
+                                return_value=(policy, {**tools, role: "x" * 2049})):
+                    with mock.patch.object(ci, "child_process_environment", return_value={}):
+                        with self.assertRaisesRegex(AssertionError, "SOURCE_BOUNDS_FAILED"):
+                            _a6_acquire_historical_runner()
+            if os.name == "nt":
+                with mock.patch.object(subprocess, "list2cmdline", return_value="x" * 16385):
+                    with self.assertRaisesRegex(AssertionError, "SOURCE_BOUNDS_FAILED"):
+                        _a6_acquire_historical_runner()
+            execute.assert_not_called()
+
+    def test_network_or_identity_failure_never_falls_back_or_reaches_git(self):
+        for capture in (
+            self._capture(exit_code=1, stderr_raw=b"SOURCE_UNAVAILABLE\n"),
+            self._capture(b"wrong historical bytes"),
+        ):
+            with mock.patch.object(ci, "execute_command", return_value=capture) as execute:
+                with self.assertRaises(AssertionError):
+                    _a6_acquire_historical_runner()
+                execute.assert_called_once()
+                self.assertEqual(execute.call_args.args[0], "a6-historical-blob-acquisition")
+
+    def test_typed_git_output_requires_exact_oid_and_framing(self):
+        for output in (b"", b"0" * 40 + b"\n", b"8c8a3247ebdf3f4ee40843c924abe2c052635d68",
+                       b"8c8a3247ebdf3f4ee40843c924abe2c052635d68\r\n"):
+            with self.subTest(output_bytes=len(output)):
+                with mock.patch.object(ci, "execute_command", side_effect=[
+                    self._capture(b"synthetic"), self._capture(output),
+                ]), mock.patch(__name__ + "._a6_check_historical_payload"):
+                    with self.assertRaisesRegex(AssertionError, "HISTORICAL_IDENTITY_MISMATCH|SOURCE_BOUNDS_FAILED"):
+                        _a6_acquire_historical_runner()
+
+
+class AuthenticatedGitA6SourceAdmissionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        _, _, paths, cls.head_entries = _r2_git_head_inventory()
+        if _r2_profile_for_paths(paths) is _R2_DEV_PROFILE:
+            cls.head_entries = _r2_dev_historical_projection(cls.head_entries, "security")
+        cls.entries = _r2_a9_validation_object_inventory(
+            _r2_profile_for_paths(tuple(sorted(cls.head_entries))), cls.head_entries,
+        )
+        temporary = tempfile.TemporaryDirectory(prefix="i79-historical-security-")
+        cls.addClassCleanup(temporary.cleanup)
+        cls._historical_root = Path(temporary.name)
+        for relative in (*_R2_A6_CONTENT_DELTA, *_R2_A8_SECURITY_CONTENT_DELTA):
+            cls.fixture_path(relative)
+
+    @classmethod
+    def fixture_path(cls, relative):
+        target = cls._historical_root / relative
+        if not target.exists():
+            mode, kind, oid = cls.entries[relative]
+            if (mode, kind) != ("100644", "blob"):
+                raise AssertionError("historical fixture mode/type differs")
+            content = (_r2_bounded_git(ci.REPO_ROOT, "cat-file", "blob", oid).stdout_raw or b"")
+            if hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest() != oid:
+                raise AssertionError("historical fixture blob differs")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        return target
+
+    @staticmethod
+    def _overlay(entries, authority):
+        result = dict(entries)
+        for path, content in authority.items():
+            result[path] = ("100644", "blob", content["gitBlob"])
+        return result
+
+    def _ordinary_a4(self):
+        entries = self._overlay(self.entries, _R2_HISTORICAL_PORTABLE_CONTENT)
+        for path in _R2_ADDED_JAVASCRIPT_PATHS:
+            entries.pop(path, None)
+        return self._overlay(entries, {**_R2_ORDINARY_CONTENT_AUTHORITY, **_R2_A4_1_ORDINARY_CONTENT_DELTA})
+
+    def test_exact_a6_candidate_and_separate_a5_authorities(self) -> None:
+        base = self._ordinary_a4()
+        a6 = self._overlay(base, _R2_A6_CONTENT_DELTA)
+        selected = _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, a6)
+        live_selected = _r2_validate_git_object_authority(
+            _r2_profile_for_paths(tuple(sorted(self.entries))), self.entries,
+        )
+        for path, identity in _R2_A6_CONTENT_DELTA.items():
+            content = self.fixture_path(path).read_bytes()
+            # Historical A6 tuples stay exact; checkout bytes must match the
+            # separately frozen, full-tree-validated current source variant.
+            live_identity = live_selected[path]
+            self.assertEqual(hashlib.sha256(content).hexdigest(), live_identity["sha256"])
+            self.assertEqual(len(content), live_identity["size"])
+            self.assertEqual(hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest(), live_identity["gitBlob"])
+            self.assertEqual(selected[path], identity)
+        a5 = self._overlay(base, {**_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA})
+        _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, a5)
+        # Issue #79 A2 now authorizes only the exact Security-combined A6 manifest.
+        _r2_validate_git_object_authority(
+            _R2_SECURITY_PROFILE, self._overlay(a5, _R2_A6_CONTENT_DELTA),
+        )
+        ordinary, security = _r2_fixture_content_authorities(_R2_ORDINARY_PROFILE, a6)
+        self.assertEqual(ordinary, selected)
+        _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, self._overlay(a6, security))
+
+    def test_one_sided_unrelated_mode_and_profile_changes_fail_closed(self) -> None:
+        base = self._ordinary_a4()
+        a6 = self._overlay(base, _R2_A6_CONTENT_DELTA)
+        for path, identity in _R2_A6_CONTENT_DELTA.items():
+            with self.subTest(one_sided=path), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, self._overlay(base, {path: identity}))
+        for path in ("README.md", _R2_AUTHORIZED_MUTABLE_PATH, ".github/workflows/ci.yml"):
+            for mode in ("100755", "120000"):
+                changed = dict(a6)
+                changed[path] = (mode, "blob", changed[path][2])
+                with self.subTest(path=path, mode=mode), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, changed)
+        changed = dict(a6)
+        changed["README.md"] = ("100644", "blob", "0" * 40)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, changed)
+        changed = dict(a6)
+        changed[_R2_AUTHORIZED_MUTABLE_PATH] = ("100644", "blob", "f" * 40)
+        _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, changed)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, a6)
+
+    def test_historical_ordinary_a1_a3_a4_and_security_a5_profiles_remain_exact(self) -> None:
+        base = self._ordinary_a4()
+        r3_paths = (
+            "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md",
+            "developer/tests/ci/backend_canonical_portable_result.py",
+            "developer/tests/ci/test_backend_canonical_portable_result.py",
+        )
+        historical_r3 = (
+            ("e162952c50bec5e7af7e4006be5429538ad80362", "bf2b622cb7e4159cfb1d84f5d2d245c9bf2e4cfb", "ad5e752cb82a3c28fe65d698e881865f0460eaf4"),
+            ("b6394258b2af39102522a041301ee9b27d46741f", "00694ffbe4780e13a8c57dee1ae39e40dfc7a9cd", "b99c3afef8e39c3f0f291830b6a1683d5f605e2f"),
+            ("b6394258b2af39102522a041301ee9b27d46741f", "00694ffbe4780e13a8c57dee1ae39e40dfc7a9cd", "b41be609abec19c96577ce2446dcabc8eb649ea1"),
+        )
+        for profile, content in ((_R2_ORDINARY_PROFILE, _R2_ORDINARY_CONTENT_AUTHORITY),
+                                 (_R2_SECURITY_PROFILE, _R2_SECURITY_CONTENT_DELTA)):
+            for index, objects in enumerate(historical_r3):
+                with self.subTest(profile=profile.name, historical=index):
+                    entries = self._overlay(base, content)
+                    for path, oid in zip(r3_paths, objects):
+                        entries[path] = ("100644", "blob", oid)
+                    _r2_validate_git_object_authority(profile, entries)
+            a4 = self._overlay(base, {**content, **(
+                _R2_A4_1_ORDINARY_CONTENT_DELTA if profile is _R2_ORDINARY_PROFILE else _R2_A4_1_SECURITY_CONTENT_DELTA
+            )})
+            _r2_validate_git_object_authority(profile, a4)
+        a5 = self._overlay(base, {**_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA})
+        _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, a5)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, a5)
+
+    def test_security_a6_exact_combination_and_counterpart_authorities(self) -> None:
+        base = self._ordinary_a4()
+        a5 = self._overlay(base, {
+            **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+        })
+        a6 = self._overlay(a5, _R2_A6_CONTENT_DELTA)
+        expected_a5 = {**_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA}
+        expected_a6 = {**expected_a5, **_R2_A6_CONTENT_DELTA}
+        self.assertEqual(_r2_validate_git_object_authority(_R2_SECURITY_PROFILE, a5), expected_a5)
+        self.assertEqual(_r2_validate_git_object_authority(_R2_SECURITY_PROFILE, a6), expected_a6)
+        self.assertEqual(_r2_fixture_content_authorities(_R2_SECURITY_PROFILE, a6), (
+            {**_R2_ORDINARY_CONTENT_AUTHORITY, **_R2_A6_CONTENT_DELTA}, expected_a6,
+        ))
+        # A5 remains a separate exact authority, including its older CI content.
+        self.assertEqual(_r2_fixture_content_authorities(_R2_SECURITY_PROFILE, a5), (
+            {**_R2_ORDINARY_CONTENT_AUTHORITY, **_R2_A4_1_ORDINARY_CONTENT_DELTA}, expected_a5,
+        ))
+        # Unchanged files retain their frozen Git identities; Windows checkout
+        # newline conversion does not define a new immutable source authority.
+        ordinary_authority, security_authority = _r2_fixture_content_authorities(
+            _R2_SECURITY_PROFILE, a6,
+        )
+        ordinary = self._overlay(base, ordinary_authority)
+        self.assertEqual(
+            _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, ordinary),
+            ordinary_authority,
+        )
+        self.assertEqual(self._overlay(ordinary, security_authority), a6)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, ordinary)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, a6)
+
+        a7 = self._overlay(a6, _R2_A7_SECURITY_A4_CONTENT_DELTA)
+        expected_a7 = {**expected_a6, **_R2_A7_SECURITY_A4_CONTENT_DELTA}
+        self.assertEqual(_r2_validate_git_object_authority(_R2_SECURITY_PROFILE, a7), expected_a7)
+        ordinary_a7, security_a7 = _r2_fixture_content_authorities(_R2_SECURITY_PROFILE, a7)
+        self.assertEqual(ordinary_a7, ordinary_authority)
+        self.assertEqual(security_a7, expected_a7)
+        self.assertEqual(self._overlay(ordinary, security_a7), a7)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, a7)
+
+        # Source identity and execution identity are distinct even for mixed
+        # LF/CRLF worktrees. Authenticate against Git, never report fields.
+        relative = ".dockerignore"
+        identity = expected_a7[relative]
+        source = (_r2_bounded_git(
+            ci.REPO_ROOT, "cat-file", "blob", str(identity["gitBlob"]),
+        ).stdout_raw or b"")
+        attributes = dict.fromkeys(_R2_CHECKOUT_ATTRIBUTES, "unspecified")
+        for autocrlf, checkout in (
+            ("false", source), ("input", source), ("true", source),
+            ("true", source.replace(b"\n", b"\r\n")),
+            ("true", source.replace(b"\n", b"\r\n", 1)),
+        ):
+            with self.subTest(checkout_binding=autocrlf, crlf=checkout.count(b"\r\n")):
+                actual = _r2_bind_checkout_content(
+                    relative, a7[relative], checkout, attributes=attributes,
+                    autocrlf=autocrlf, source_content=identity,
+                )
+                self.assertEqual(actual, {
+                    "gitBlob": identity["gitBlob"], "size": len(checkout),
+                    "sha256": hashlib.sha256(checkout).hexdigest(),
+                })
+        # A source blob already containing CRLF stays byte-exact.
+        runner = _R2_A6_CONTENT_DELTA["developer/tests/ci/run_ci_foundation.py"]
+        runner_bytes = _a6_acquire_historical_runner()
+        self.assertIn(b"\r\n", runner_bytes)
+        self.assertEqual(_r2_bind_checkout_content(
+            "developer/tests/ci/run_ci_foundation.py",
+            a7["developer/tests/ci/run_ci_foundation.py"], runner_bytes,
+            attributes=attributes, autocrlf="true", source_content=runner,
+        ), runner)
+
+        # The authenticated full-tree manifest above fixes each exact mode;
+        # regular-file mode support alone does not authorize an entry.
+        regular_paths = (".dockerignore", *(
+            path for path, entry in a7.items() if entry[0] == "100755"
+        ))
+        self.assertEqual(len(regular_paths), 4)
+        for path in regular_paths:
+            entry = a7[path]
+            self.assertEqual(self.entries[path], entry)
+            content = (_r2_bounded_git(
+                ci.REPO_ROOT, "cat-file", "blob", entry[2],
+            ).stdout_raw or b"")
+            source_identity = {
+                "gitBlob": entry[2], "size": len(content),
+                "sha256": hashlib.sha256(content).hexdigest(),
+            }
+            for checkout in (content, content.replace(b"\n", b"\r\n")):
+                with self.subTest(regular_blob_mode=entry[0], path=path):
+                    self.assertEqual(_r2_bind_checkout_content(
+                        path, entry, checkout, attributes=attributes,
+                        autocrlf="true", source_content=source_identity,
+                    ), {
+                        "gitBlob": entry[2], "size": len(checkout),
+                        "sha256": hashlib.sha256(checkout).hexdigest(),
+                    })
+
+    def test_security_a6_mixed_malformed_and_additional_source_rejected(self) -> None:
+        a5 = self._overlay(self._ordinary_a4(), {
+            **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+        })
+        a6 = self._overlay(a5, _R2_A6_CONTENT_DELTA)
+        for path, identity in _R2_A6_CONTENT_DELTA.items():
+            with self.subTest(one_sided=path), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, self._overlay(a5, {path: identity}))
+        a7 = self._overlay(a6, _R2_A7_SECURITY_A4_CONTENT_DELTA)
+        for count in (1, 2):
+            for paths in itertools.combinations(_R2_A7_SECURITY_A4_CONTENT_DELTA, count):
+                partial = {path: _R2_A7_SECURITY_A4_CONTENT_DELTA[path] for path in paths}
+                with self.subTest(partial_a4=paths), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, self._overlay(a6, partial))
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_SECURITY_PROFILE, self._overlay(a7, _R2_A5_SECURITY_COMBINED_CONTENT_DELTA),
+            )
+        for path in (*_R2_A7_SECURITY_A4_CONTENT_DELTA, *_R2_A6_CONTENT_DELTA,
+                     "docs/CI_POLICY.md", "README.md", _R2_AUTHORIZED_MUTABLE_PATH):
+            mode, kind, oid = a7[path]
+            replacements = [
+                ("100755", kind, oid), ("120000", kind, oid),
+                ("160000", "commit", oid), (mode, "tree", oid),
+            ]
+            if path != _R2_AUTHORIZED_MUTABLE_PATH:
+                replacements.append((mode, kind, "f" * 40))
+            for identity in replacements:
+                changed = {**a7, path: identity}
+                with self.subTest(a7_path=path, identity=identity), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, changed)
+        for changed in (
+            {**a7, "unauthorized.py": ("100644", "blob", "f" * 40)},
+            {path: entry for path, entry in a7.items() if path != "README.md"},
+        ):
+            with self.subTest(a7_paths=tuple(sorted(changed))), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, changed)
+        for path in (*_R2_SECURITY_CONTENT_DELTA, *_R2_A5_SECURITY_COMBINED_CONTENT_DELTA, 'README.md'):
+            changed = dict(a6)
+            mode, kind, _ = changed[path]
+            changed[path] = (mode, kind, 'f' * 40)
+            with self.subTest(immutable_blob=path), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, changed)
+        for path in ('README.md', _R2_AUTHORIZED_MUTABLE_PATH, '.github/workflows/ci.yml'):
+            mode, kind, oid = a6[path]
+            for identity in (('100755', kind, oid), ('120000', kind, oid),
+                             (mode, 'tree', oid), (mode, kind, 'F' * 40),
+                             (mode, kind, 'f' * 41), [mode, kind, oid]):
+                changed = dict(a6)
+                changed[path] = identity
+                with self.subTest(path=path, identity=identity), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, changed)
+        for extra in (False, True):
+            changed = dict(a6)
+            if extra:
+                changed['unauthorized.py'] = ('100644', 'blob', 'f' * 40)
+            else:
+                changed.pop('README.md')
+            with self.subTest(extra_path=extra), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, changed)
+        # The sentinel remains confined to the existing test-file object ID.
+        # It is not test-byte authority: execution binding below authenticates that.
+        changed = dict(a6)
+        changed[_R2_AUTHORIZED_MUTABLE_PATH] = ('100644', 'blob', 'f' * 40)
+        _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, changed)
+
+        relative = ".dockerignore"
+        identity = _R2_SECURITY_CONTENT_DELTA[relative]
+        source = (_r2_bounded_git(
+            ci.REPO_ROOT, "cat-file", "blob", str(identity["gitBlob"]),
+        ).stdout_raw or b"")
+        attributes = dict.fromkeys(_R2_CHECKOUT_ATTRIBUTES, "unspecified")
+        checkout = source.replace(b"\n", b"\r\n")
+        for label, altered in (
+            ("appended-content", checkout + b"# unauthorized\n"),
+            ("same-length-content", b"!" + checkout[1:]),
+            ("bare-cr", source.replace(b"\n", b"\r", 1)),
+            ("double-cr", checkout.replace(b"\r\n", b"\r\r\n", 1)),
+            ("nul", checkout + b"\0"),
+            ("encoding", b"\xef\xbb\xbf" + checkout),
+            ("extra-line", checkout + b"\r\n"),
+        ):
+            with self.subTest(checkout_rejection=label), self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(
+                    relative, a7[relative], altered, attributes=attributes,
+                    autocrlf="true", source_content=identity,
+                )
+        for key, value in (
+            ("gitBlob", "0" * 40), ("size", identity["size"] + 1),
+            ("sha256", "0" * 64),
+        ):
+            with self.subTest(source_content_rejection=key), self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(
+                    relative, a7[relative], checkout, attributes=attributes,
+                    autocrlf="true", source_content={**identity, key: value},
+                )
+        for key, value in (
+            ("filter", "untrusted-clean"), ("ident", "set"),
+            ("working-tree-encoding", "UTF-16"), ("crlf", "set"),
+            ("text", "auto"), ("text", "unset"), ("eol", "crlf"),
+        ):
+            # Even byte-identical content must not enable an unsupported filter.
+            for observed in (source, checkout):
+                with self.subTest(transform_rejection=key, value=value), self.assertRaises(AssertionError):
+                    _r2_bind_checkout_content(
+                        relative, a7[relative], observed,
+                        attributes={**attributes, key: value}, autocrlf="true",
+                        source_content=identity,
+                    )
+        for autocrlf in ("false", "input", "invalid"):
+            with self.subTest(autocrlf_rejection=autocrlf), self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(
+                    relative, a7[relative], checkout, attributes=attributes,
+                    autocrlf=autocrlf, source_content=identity,
+                )
+        for altered_attributes in (
+            {}, {**attributes, "unexpected": "set"},
+            {**attributes, "text": "set", "eol": "lf"},
+        ):
+            with self.subTest(attributes_rejection=altered_attributes), self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(
+                    relative, a7[relative], checkout, attributes=altered_attributes,
+                    autocrlf="true", source_content=identity,
+                )
+        runner_path = "developer/tests/ci/run_ci_foundation.py"
+        runner = _R2_A6_CONTENT_DELTA[runner_path]
+        runner_bytes = _a6_acquire_historical_runner()
+        with self.assertRaises(AssertionError):
+            _r2_bind_checkout_content(
+                runner_path, a7[runner_path], runner_bytes.replace(b"\r\n", b"\n"),
+                attributes=attributes, autocrlf="true", source_content=runner,
+            )
+        # Conversion is not a blanket binary/encoding normalization rule.
+        for binary_source in (b"a\0\nb\n", b"a\r\nb\n", b"a\xff\nb\n", b"a\x01\nb\n"):
+            blob = hashlib.sha1(
+                b"blob " + str(len(binary_source)).encode() + b"\0" + binary_source
+            ).hexdigest()
+            with self.subTest(binary_rejection=blob), self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(
+                    relative, ("100644", "blob", blob),
+                    binary_source.replace(b"\n", b"\r\n"),
+                    attributes=attributes, autocrlf="true",
+                )
+
+
+        # Exercise the execution-authority entry point: a valid regular mode
+        # never overrides the exact path/type/mode/blob authenticated by A7.
+        regular_paths = (".dockerignore", *(
+            path for path, entry in a7.items() if entry[0] == "100755"
+        ))
+        for path in regular_paths:
+            mode, kind, oid = a7[path]
+            for replacement in (
+                ("100755" if mode == "100644" else "100644", kind, oid),
+                ("120000", "blob", oid), ("040000", "tree", oid),
+                ("100600", "blob", oid), (mode, "tree", oid),
+                (mode, kind, "f" * 40),
+            ):
+                with self.subTest(exact_mode_rejection=path, identity=replacement):
+                    with self.assertRaises(AssertionError):
+                        _r2_checkout_execution_authority(
+                            _R2_SECURITY_PROFILE, {**a7, path: replacement},
+                        )
+            renamed = dict(a7)
+            renamed[path + ".substitute"] = renamed.pop(path)
+            with self.subTest(exact_path_rejection=path), self.assertRaises(AssertionError):
+                _r2_checkout_execution_authority(_R2_SECURITY_PROFILE, renamed)
+            content = (_r2_bounded_git(
+                ci.REPO_ROOT, "cat-file", "blob", oid,
+            ).stdout_raw or b"")
+            for altered in (
+                content + b"# unauthorized\n",
+                content.replace(b"\n", b"\r", 1),
+            ):
+                with self.subTest(regular_checkout_rejection=path, mode=mode):
+                    with self.assertRaises(AssertionError):
+                        _r2_bind_checkout_content(
+                            path, a7[path], altered, attributes=attributes,
+                            autocrlf="true",
+                        )
+
+
+
+    def test_security_a9_exact_manifest_runner_and_historical_counterparts(self) -> None:
+        runner_path = "developer/tests/ci/run_ci_foundation.py"
+        expected = {
+            "gitBlob": "cc013237ad95a489ef5f71e933fdec2e84fb06a5",
+            "size": 1166031,
+            "sha256": "8e1b3e33ff93cf6a0e904e3aacfdf21a8c8f4cf01740c88c044b25bf8b7f7f8f",
+        }
+        self.assertEqual(_R2_A9_SECURITY_CONTENT_DELTA, {runner_path: expected})
+        self.assertEqual(_R2_A9_SECURITY_MANIFEST_SHA256,
+                         "1f1a17bd0ddddbf52b421310af2d6def0808f0a22012a79c8e9633f4a3ff5375")
+        candidate = dict(self.head_entries)
+        candidate[runner_path] = ("100644", "blob", "cc013237ad95a489ef5f71e933fdec2e84fb06a5")
+        selected = _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, candidate)
+        self.assertEqual(selected[runner_path], expected)
+        manifest = "".join(
+            f"{path}\t{mode}\t{kind}\t"
+            + ("AUTHORIZED-TEST-CONTENT" if path == "developer/tests/ci/test_ci_foundation.py" else oid)
+            + "\n" for path, (mode, kind, oid) in sorted(candidate.items())
+        ).encode()
+        self.assertEqual(hashlib.sha256(manifest).hexdigest(),
+                         "1f1a17bd0ddddbf52b421310af2d6def0808f0a22012a79c8e9633f4a3ff5375")
+        self.assertEqual(len(candidate), 916)
+        self.assertEqual(_R2_AUTHORIZED_MUTABLE_PATH, "developer/tests/ci/test_ci_foundation.py")
+        historical = dict(candidate)
+        historical[runner_path] = ("100644", "blob", "8c8a3247ebdf3f4ee40843c924abe2c052635d68")
+        old = _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, historical)
+        self.assertEqual(old[runner_path], {
+            "gitBlob": "8c8a3247ebdf3f4ee40843c924abe2c052635d68", "size": 1147901,
+            "sha256": "d9450c326176fb76e18b8c39dd055b15235e0705d2abdb43cc8666a54c96034e",
+        })
+        ordinary, security = _r2_fixture_content_authorities(_R2_SECURITY_PROFILE, candidate)
+        self.assertEqual(security, selected)
+        self.assertEqual(ordinary[runner_path], old[runner_path])
+        self.assertEqual(ordinary["developer/tests/ci/backend_canonical_portable_result.py"]["gitBlob"],
+                         "00694ffbe4780e13a8c57dee1ae39e40dfc7a9cd")
+        self.assertEqual(security["developer/tests/ci/backend_canonical_portable_result.py"]["gitBlob"],
+                         "4311c71b1e0fd7061abd5a616c01118ce535f966")
+        head_before = copy.deepcopy(self.head_entries)
+        self.assertEqual(_r2_a9_validation_object_inventory(_R2_SECURITY_PROFILE, self.head_entries), candidate)
+        self.assertEqual(self.head_entries, head_before)
+
+    def test_security_a9_partial_overlay_modes_unknown_paths_and_blob_substitutions_reject(self) -> None:
+        runner_path = "developer/tests/ci/run_ci_foundation.py"
+        candidate = dict(self.entries)
+        candidate[runner_path] = ("100644", "blob", "cc013237ad95a489ef5f71e933fdec2e84fb06a5")
+        for path in (runner_path, "developer/tests/ci/test_ci_foundation.py",
+                     ".github/workflows/ci.yml", "backend/src/app.js"):
+            for mode in ("100755", "120000"):
+                altered = dict(candidate)
+                altered[path] = (mode, altered[path][1], altered[path][2])
+                with self.subTest(path=path, mode=mode), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, altered)
+        for oid in ("0" * 40, "f" * 40, "AUTHORIZED-TEST-CONTENT"):
+            altered = dict(candidate)
+            altered[runner_path] = ("100644", "blob", oid)
+            with self.subTest(oid=oid), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, altered)
+        for path, old_blob in (
+            ("developer/tests/ci/backend_canonical_portable_result.py", "00694ffbe4780e13a8c57dee1ae39e40dfc7a9cd"),
+            ("developer/tests/ci/test_backend_canonical_portable_result.py", "b41be609abec19c96577ce2446dcabc8eb649ea1"),
+            ("backend/src/app.js", "0" * 40),
+        ):
+            altered = dict(candidate)
+            altered[path] = ("100644", "blob", old_blob)
+            with self.subTest(partial=path), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, altered)
+        altered = {**candidate, "developer/tests/ci/unauthorized_a9.py": ("100644", "blob", "a" * 40)}
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, altered)
+        del altered["developer/tests/ci/unauthorized_a9.py"]
+        del altered["README.md"]
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, altered)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, candidate)
+
+    def test_security_a9_raw_checkout_binding_and_test_only_sentinel(self) -> None:
+        runner_path = "developer/tests/ci/run_ci_foundation.py"
+        candidate = dict(self.entries)
+        candidate[runner_path] = ("100644", "blob", "cc013237ad95a489ef5f71e933fdec2e84fb06a5")
+        authority = _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, candidate)
+        data = self.fixture_path(runner_path).read_bytes()
+        self.assertEqual((len(data), hashlib.sha256(data).hexdigest()),
+                         (1166031, "8e1b3e33ff93cf6a0e904e3aacfdf21a8c8f4cf01740c88c044b25bf8b7f7f8f"))
+        attributes = {key: "unspecified" for key in
+                      ("text", "eol", "filter", "ident", "working-tree-encoding", "crlf")}
+        actual = _r2_bind_checkout_content(runner_path, candidate[runner_path], data,
+                                          attributes=attributes, autocrlf="true", source_content=authority[runner_path])
+        self.assertEqual(actual, authority[runner_path])
+        for forged in (data + b"\n", data[:-1], data.replace(b"\r\n", b"\n"),
+                       data.replace(b"_A9_DETAIL_UTF8_LIMIT = 16_384", b"_A9_DETAIL_UTF8_LIMIT = 99_999")):
+            with self.subTest(bytes=len(forged)), self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(runner_path, candidate[runner_path], forged,
+                                          attributes=attributes, autocrlf="true", source_content=authority[runner_path])
+        # The sentinel remains only at the historical test path; its execution
+        # bytes still have to bind the actual supplied object identity.
+        test_path = "developer/tests/ci/test_ci_foundation.py"
+        test_bytes = (ci.REPO_ROOT / test_path).read_bytes()
+        test_oid = hashlib.sha1(b"blob " + str(len(test_bytes)).encode() + b"\0" + test_bytes).hexdigest()
+        candidate[test_path] = ("100644", "blob", test_oid)
+        _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, candidate)
+        _r2_bind_checkout_content(test_path, candidate[test_path], test_bytes,
+                                  attributes=attributes, autocrlf="true")
+        with self.assertRaises(AssertionError):
+            _r2_bind_checkout_content(test_path, candidate[test_path], test_bytes + b"# injected\n",
+                                      attributes=attributes, autocrlf="true")
+
+
+    def test_security_a8_exact_source_map_and_historical_counterpart(self) -> None:
+        a4 = self._ordinary_a4()
+        a7 = self._overlay(a4, {
+            **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+            **_R2_A6_CONTENT_DELTA, **_R2_A7_SECURITY_A4_CONTENT_DELTA,
+        })
+        a8 = self._overlay(a7, _R2_A8_SECURITY_CONTENT_DELTA)
+        expected = {
+            **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+            **_R2_A6_CONTENT_DELTA, **_R2_A7_SECURITY_A4_CONTENT_DELTA,
+            **_R2_A8_SECURITY_CONTENT_DELTA,
+        }
+        self.assertEqual(_r2_validate_git_object_authority(_R2_SECURITY_PROFILE, a8), expected)
+        manifest = "".join(
+            f"{path}\t{mode}\t{kind}\t"
+            + ("AUTHORIZED-TEST-CONTENT" if path == "developer/tests/ci/test_ci_foundation.py" else oid)
+            + "\n"
+            for path, (mode, kind, oid) in sorted(a8.items())
+        ).encode("utf-8")
+        self.assertEqual(hashlib.sha256(manifest).hexdigest(),
+                         "4997be9f15a29304335e049403856092b557c29fa454b2b3fbdc2a24b23fa861")
+        self.assertEqual(_R2_A7_SECURITY_A4_MANIFEST_SHA256,
+                         "531d32b3d3f12ce998c28ad45c34dcb7880d543e4d435525d9e6ebcfb79591a2")
+        ordinary_content, security_content = _r2_fixture_content_authorities(_R2_SECURITY_PROFILE, a8)
+        self.assertEqual(security_content, expected)
+        self.assertEqual(ordinary_content, {
+            **_R2_ORDINARY_CONTENT_AUTHORITY, **_R2_A6_CONTENT_DELTA,
+            **_R2_HISTORICAL_PORTABLE_CONTENT,
+        })
+        ordinary = self._overlay(a4, ordinary_content)
+        _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, ordinary)
+        self.assertEqual(self._overlay(ordinary, security_content), a8)
+        with mock.patch.object(self, "entries", a8):
+            self.assertEqual(self._ordinary_a4(), a4)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, a8)
+        self.assertEqual(len(a8), 916)
+        self.assertEqual(
+            (_R2_ORDINARY_PROFILE.static_command_count, _R2_ORDINARY_PROFILE.all_command_count,
+             _R2_SECURITY_PROFILE.static_command_count, _R2_SECURITY_PROFILE.all_command_count,
+             ci.MAX_COMMAND_RESULTS_JSON_BYTES),
+            (677, 705, 679, 707, 33554432),
+        )
+        # The historical A7 predecessor admits only the three measured A8 blobs.
+        a7_before = dict(a7)
+        with self.subTest(source_case="historical-a7-to-a8"):
+            prospective = _r2_a8_validation_object_inventory(_R2_SECURITY_PROFILE, a7, repo_root=self._historical_root)
+            self.assertEqual(prospective, a8)
+            self.assertEqual(a7, a7_before)
+        # Exact committed A8 retains its frozen inventory and manifest.
+        a8_before = dict(a8)
+        with self.subTest(source_case="committed-a8"):
+            self.assertEqual(_r2_a8_validation_object_inventory(_R2_SECURITY_PROFILE, a8, repo_root=self._historical_root), a8)
+            self.assertEqual(a8, a8_before)
+        # Authenticate current Git HEAD as exact A9 before testing pass-through.
+        head_before = dict(self.head_entries)
+        with self.subTest(source_case="admitted-current-a9"):
+            a9 = self._overlay(a8, _R2_A9_SECURITY_CONTENT_DELTA)
+            self.assertEqual(
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, self.head_entries),
+                {**expected, **_R2_A9_SECURITY_CONTENT_DELTA},
+            )
+            self.assertEqual(self.head_entries, a9)
+            self.assertEqual(
+                _r2_a8_validation_object_inventory(_R2_SECURITY_PROFILE, self.head_entries, repo_root=self._historical_root), a9,
+            )
+            self.assertEqual(self.head_entries, head_before)
+        for path, identity in _R2_A8_SECURITY_CONTENT_DELTA.items():
+            content = self.fixture_path(path).read_bytes()
+            self.assertEqual((len(content), hashlib.sha256(content).hexdigest()),
+                             (identity["size"], identity["sha256"]))
+            self.assertEqual(hashlib.sha1(
+                b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest(),
+                identity["gitBlob"])
+
+    def test_security_a8_partial_sources_and_protected_substitutions_reject(self) -> None:
+        a4 = self._ordinary_a4()
+        a6 = self._overlay(a4, {
+            **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+            **_R2_A6_CONTENT_DELTA,
+        })
+        a7 = self._overlay(a6, _R2_A7_SECURITY_A4_CONTENT_DELTA)
+        a8 = self._overlay(a7, _R2_A8_SECURITY_CONTENT_DELTA)
+        for count in (1, 2):
+            for selected in itertools.combinations(_R2_A8_SECURITY_CONTENT_DELTA, count):
+                partial = self._overlay(a7, {path: _R2_A8_SECURITY_CONTENT_DELTA[path] for path in selected})
+                with self.subTest(partial=selected), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, partial)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_SECURITY_PROFILE, self._overlay(a6, _R2_A8_SECURITY_CONTENT_DELTA))
+        protected = (*_R2_A8_SECURITY_CONTENT_DELTA, *_R2_A7_SECURITY_A4_CONTENT_DELTA,
+                     *_R2_A6_CONTENT_DELTA, "docs/CI_POLICY.md", "README.md")
+        for path in protected:
+            mode, kind, oid = a8[path]
+            for entry in ((mode, kind, "f" * 40), ("100755", kind, oid),
+                          ("120000", kind, oid), ("160000", "commit", oid)):
+                with self.subTest(path=path, entry=entry), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, {**a8, path: entry})
+        extra = {**a8, "developer/tests/ci/unauthorized.py": ("100644", "blob", "a" * 40)}
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, extra)
+        renamed = dict(a8)
+        renamed["README-substitute.md"] = renamed.pop("README.md")
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, renamed)
+        # Only the original test-file object is a sentinel, with its mode/type fixed.
+        sentinel = {**a8, _R2_AUTHORIZED_MUTABLE_PATH: ("100644", "blob", "f" * 40)}
+        _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, sentinel)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, {
+                **sentinel, _R2_AUTHORIZED_MUTABLE_PATH: ("100755", "blob", "f" * 40),
+            })
+
+    def test_security_a8_prospective_bytes_and_checkout_authority_reject_forgery(self) -> None:
+        a7 = self._overlay(self._ordinary_a4(), {
+            **_R2_SECURITY_CONTENT_DELTA, **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+            **_R2_A6_CONTENT_DELTA, **_R2_A7_SECURITY_A4_CONTENT_DELTA,
+        })
+        a8 = self._overlay(a7, _R2_A8_SECURITY_CONTENT_DELTA)
+        attributes = dict.fromkeys(_R2_CHECKOUT_ATTRIBUTES, "unspecified")
+        original_read = Path.read_bytes
+        for relative, identity in _R2_A8_SECURITY_CONTENT_DELTA.items():
+            path = self.fixture_path(relative)
+            source = path.read_bytes()
+            for checkout in (source, source.replace(b"\n", b"\r\n")):
+                self.assertEqual(_r2_bind_checkout_content(
+                    relative, a8[relative], checkout, attributes=attributes,
+                    autocrlf="true", source_content=identity,
+                ), {"gitBlob": identity["gitBlob"], "size": len(checkout),
+                    "sha256": hashlib.sha256(checkout).hexdigest()})
+            with self.subTest(prospective_byte_substitution=relative):
+                def changed_read(candidate):
+                    data = original_read(candidate)
+                    return data + b"\n" if candidate == path else data
+                with mock.patch.object(Path, "read_bytes", changed_read), self.assertRaises(AssertionError):
+                    _r2_a8_validation_object_inventory(_R2_SECURITY_PROFILE, a7, repo_root=self._historical_root)
+            for field, value in (("gitBlob", "0" * 40), ("size", len(source) + 1), ("sha256", "0" * 64)):
+                with self.subTest(source_claim=relative, field=field), self.assertRaises(AssertionError):
+                    _r2_bind_checkout_content(
+                        relative, a8[relative], source, attributes=attributes,
+                        autocrlf="true", source_content={**identity, field: value},
+                    )
+            with self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(
+                    relative, a8[relative], source + b"substitute",
+                    attributes=attributes, autocrlf="true", source_content=identity,
+                )
+        # Current bytes do not grant use of a different historical predecessor.
+        a6 = self._overlay(a7, _R2_SECURITY_CONTENT_DELTA)
+        a6 = self._overlay(a6, _R2_A6_CONTENT_DELTA)
+        with self.assertRaises(AssertionError):
+            _r2_a8_validation_object_inventory(_R2_SECURITY_PROFILE, a6, repo_root=self._historical_root)
+
+    def test_security_a6_test_sentinel_retains_exact_execution_content_binding(self) -> None:
+        tools = _explicit_local_test_tool_map('git')
+        records, digest = ci.ci_trust_file_set_authority(
+            git=tools['git'], environment=dict(os.environ), repo_root=ci.REPO_ROOT,
+        )
+        self.assertEqual([r['relativePath'] for r in records].count(_R2_AUTHORIZED_MUTABLE_PATH), 1)
+        test_record = next(r for r in records if r['relativePath'] == _R2_AUTHORIZED_MUTABLE_PATH)
+        content = Path(__file__).read_bytes()
+        self.assertEqual(test_record['sha256'], hashlib.sha256(content).hexdigest())
+        self.assertEqual(test_record['byteLength'], len(content))
+        self.assertEqual(test_record['gitMode'], '100644')
+        binding_case = CI7ExternalAuthorityBindingTest()
+        expected = binding_case.github_binding('repository-policy', trust_digest=digest)
+        context = synthetic_external_context(expected)
+        self.assertEqual(ci.execution_binding_external_context_errors(
+            expected, ci.execution_binding_digest(expected), context,
+        ), [])
+        substitutions = {
+            'ordinary-a6-test': {_R2_AUTHORIZED_MUTABLE_PATH: {
+                'sha256': '648e60fda88c968f5280d6a832fd8152c47114b3a2fdc75cf844ad7bf4679f06',
+                'size': 1_275_479,
+            }},
+            'security-a5-test': {_R2_AUTHORIZED_MUTABLE_PATH: {
+                'sha256': '0df3c5c85d9ae53da410f62aa7aac4dc492c5379d6c65d4a6062357414900bdd',
+                'size': 1249300,
+            }},
+            'a5-content-with-a6-composition': _R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+            'altered-test': {_R2_AUTHORIZED_MUTABLE_PATH: {'sha256': '0' * 64, 'size': len(content)}},
+        }
+        for label, substitution in substitutions.items():
+            changed = copy.deepcopy(records)
+            for record in changed:
+                identity = substitution.get(record['relativePath'])
+                if identity is not None:
+                    record.update(sha256=identity['sha256'], byteLength=identity['size'])
+            changed_digest = hashlib.sha256(ci._canonical_frame({
+                'schemaVersion': ci.CI_TRUST_FILE_SET_SCHEMA_VERSION, 'files': changed,
+            })).hexdigest()
+            with self.subTest(substitution=label):
+                self.assertNotEqual(changed_digest, digest)
+                forged = binding_case.github_binding('repository-policy', trust_digest=changed_digest)
+                errors = ci.execution_binding_external_context_errors(
+                    forged, ci.execution_binding_digest(forged), context,
+                )
+                self.assertIn('execution binding differs from externally expected verification context', errors)
+
+
+
+
 class WorkflowPolicyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.workflow = ci.WORKFLOW_PATH.read_text(encoding="utf-8")
+        cls.current_workflow = _I79_HISTORICAL_WORKFLOWS["ci"]
+        # Preserve historical mutation fixtures alongside the exact current pin.
+        cls.workflow = _I79_HISTORICAL_WORKFLOWS["security"]
         cls.policy = (ci.REPO_ROOT / "docs" / "CI_POLICY.md").read_text(encoding="utf-8")
 
     def test_current_workflow_passes_narrow_policy(self) -> None:
-        self.assertEqual(ci.check_workflow_text(self.workflow), [])
+        self.assertEqual(ci.check_workflow_text(self.workflow, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"]), [])
+        self.workflow = _a6_historical_workflow(self.workflow)
+        historical = self.workflow.replace(
+            "    timeout-minutes: 35\n", "    timeout-minutes: 20\n", 1,
+        )
+        self.assertEqual(ci.check_workflow_text(historical, expected_context=ci.WORKFLOW_CONTEXTS["historical-20"]), [])
+        a4_1 = historical.replace(
+            "    timeout-minutes: 20\n", "    timeout-minutes: 35\n", 1,
+        )
+        self.assertEqual(ci.check_workflow_text(a4_1, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]), [])
+        for timeout in ("0", "19", "21", "34", "36", "999", "35.0", '"35"'):
+            with self.subTest(a4_1_unauthorized_timeout=timeout):
+                self.assertTrue(ci.check_workflow_text(a4_1.replace(
+                    "    timeout-minutes: 35\n",
+                    f"    timeout-minutes: {timeout}\n", 1,
+                ), expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]))
+        for suffix in ("\n", "# unregistered A4.1 source\n"):
+            with self.subTest(a4_1_unauthorized_source=suffix):
+                self.assertTrue(ci.check_workflow_text(a4_1 + suffix, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]))
         self.assertEqual(
             ci.parse_canonical_workflow_yaml(self.workflow)["on"],
             {
@@ -4391,7 +9134,7 @@ class WorkflowPolicyTest(unittest.TestCase):
             with self.subTest(trigger_mutation=label):
                 self.assertEqual(trigger_block.count(old), 1)
                 candidate = trigger_block.replace(old, new, 1) + separator + remainder
-                errors = ci.check_workflow_text(candidate)
+                errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
                 self.assertTrue(
                     any("workflow triggers" in error or "workflow.on" in error
                         for error in errors),
@@ -4412,6 +9155,18 @@ class WorkflowPolicyTest(unittest.TestCase):
             job: [{"python-version": "3.12.10"}] for job in python_jobs
         })
         exact_python_selector = 'python-version: "3.12.10"'
+        def assert_python_rejection(candidate: str, expected: list[str]) -> None:
+            historical_candidate = candidate.replace(
+                "    timeout-minutes: 35\n", "    timeout-minutes: 20\n", 1,
+            )
+            self.assertEqual(ci.check_workflow_text(historical_candidate, expected_context=ci.WORKFLOW_CONTEXTS["historical-20"]), sorted(expected))
+            a4_1_candidate = historical_candidate.replace(
+                "    timeout-minutes: 20\n", "    timeout-minutes: 35\n", 1,
+            )
+            self.assertEqual(ci.check_workflow_text(a4_1_candidate, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]), sorted([
+                *expected, "job repository-policy-producer metadata is not exact",
+            ]))
+
         python_selectors = list(re.finditer(re.escape(exact_python_selector), self.workflow))
         self.assertEqual(len(python_selectors), 6)
         for job, selector in zip(python_jobs, python_selectors):
@@ -4423,16 +9178,15 @@ class WorkflowPolicyTest(unittest.TestCase):
                         + f'python-version: "{rejected}"'
                         + self.workflow[selector.end():]
                     )
-                    self.assertEqual(ci.check_workflow_text(candidate),
-                                     [f"{job} Python setup is not exact"])
+                    assert_python_rejection(candidate, [f"{job} Python setup is not exact"])
         for rejected in ("3.12", "3.12.9", "3.12.11", "3.12.14", "3.12.15", "3.12.*", ">=3.12"):
             with self.subTest(all_python_selectors=rejected):
                 candidate = self.workflow.replace(
                     exact_python_selector, f'python-version: "{rejected}"'
                 )
-                self.assertEqual(ci.check_workflow_text(candidate), sorted(
+                assert_python_rejection(candidate, [
                     f"{job} Python setup is not exact" for job in python_jobs
-                ))
+                ])
         exact_node_selector = 'node-version: "24.20.0"'
         selectors = list(re.finditer(re.escape(exact_node_selector), self.workflow))
         self.assertEqual(len(selectors), 6)
@@ -4443,24 +9197,24 @@ class WorkflowPolicyTest(unittest.TestCase):
                     + 'node-version: "24.x"'
                     + self.workflow[selector.end():]
                 )
-                errors = ci.check_workflow_text(candidate)
+                errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
                 self.assertTrue(any("Node setup is not exact" in error for error in errors), errors)
         _assert_windows_runtime_capture(self, _HostedToolFixture)
 
     def test_write_permission_is_rejected(self) -> None:
         candidate = self.workflow.replace("contents: read", "contents: write", 1)
-        errors = ci.check_workflow_text(candidate)
+        errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
         self.assertTrue(any("permission" in error for error in errors), errors)
 
     def test_moving_action_reference_is_rejected(self) -> None:
         sha = ci.APPROVED_ACTIONS["actions/checkout"]["sha"]
         candidate = self.workflow.replace(f"actions/checkout@{sha}", "actions/checkout@v7", 1)
-        errors = ci.check_workflow_text(candidate)
+        errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
         self.assertTrue(any("40-character" in error for error in errors), errors)
 
     def test_unpersisted_checkout_is_rejected(self) -> None:
         candidate = self.workflow.replace("          persist-credentials: false\n", "", 1)
-        errors = ci.check_workflow_text(candidate)
+        errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
         self.assertTrue(any("checkout" in error for error in errors), errors)
 
     def test_secret_expression_is_rejected(self) -> None:
@@ -4469,7 +9223,7 @@ class WorkflowPolicyTest(unittest.TestCase):
             "run: echo \"${{ secrets.NOT_ALLOWED }}\"",
             1,
         )
-        errors = ci.check_workflow_text(candidate)
+        errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
         self.assertTrue(any("secret" in error.lower() for error in errors), errors)
 
     def test_missing_ci_self_test_command_is_rejected(self) -> None:
@@ -4479,11 +9233,11 @@ class WorkflowPolicyTest(unittest.TestCase):
             "",
             1,
         )
-        errors = ci.check_workflow_text(candidate)
+        errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
         self.assertTrue(errors)
 
     def assert_workflow_rejected(self, candidate: str) -> None:
-        self.assertTrue(ci.check_workflow_text(candidate))
+        self.assertTrue(ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"]))
 
     def test_job_level_write_all_is_rejected(self) -> None:
         self.assert_workflow_rejected(
@@ -4800,6 +9554,443 @@ class WorkflowPolicyTest(unittest.TestCase):
         self.assert_workflow_rejected(
             self.workflow.replace(f"actions/checkout@{sha}", "./.github/workflows/reusable.yml", 1)
         )
+    def test_pinned_linux24_workflow_rejects_unregistered_runner_changes(self) -> None:
+        current = self.current_workflow
+        self.assertEqual(current.count("runs-on: ubuntu-24.04"), 5)
+        self.assertEqual(current.count("runs-on: windows-latest"), 2)
+        self.assertEqual(ci.check_workflow_text(current, expected_context=ci.WORKFLOW_CONTEXTS["ci-linux24-35"]), [])
+        self.assertEqual(ci.check_workflow_text(current.replace("\n", "\r\n"), expected_context=ci.WORKFLOW_CONTEXTS["ci-linux24-35"]), [])
+        for runner in ("ubuntu-latest", "ubuntu-22.04", "ubuntu-26.04", "self-hosted"):
+            with self.subTest(runner=runner):
+                self.assertTrue(ci.check_workflow_text(current.replace(
+                    "runs-on: ubuntu-24.04", f"runs-on: {runner}", 1,
+                ), expected_context=ci.WORKFLOW_CONTEXTS["ci-linux24-35"]))
+        for suffix in ("\n", "# unregistered Linux runner source\n"):
+            with self.subTest(suffix=suffix):
+                self.assertTrue(ci.check_workflow_text(current + suffix, expected_context=ci.WORKFLOW_CONTEXTS["ci-linux24-35"]))
+
+
+    def test_current_workflow_passes_narrow_policy_accepted_ci_profile(self) -> None:
+        self.workflow = self.current_workflow.replace("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest")
+        self.assertEqual(ci.check_workflow_text(self.current_workflow, expected_context=ci.WORKFLOW_CONTEXTS["ci-linux24-35"]), [])
+        self.assertEqual(ci.check_workflow_text(self.workflow, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]), [])
+        historical = self.workflow.replace(
+            "    timeout-minutes: 35\n", "    timeout-minutes: 20\n", 1,
+        )
+        self.assertEqual(ci.check_workflow_text(historical, expected_context=ci.WORKFLOW_CONTEXTS["historical-20"]), [])
+        a4_1 = historical.replace(
+            "    timeout-minutes: 20\n", "    timeout-minutes: 35\n", 1,
+        )
+        self.assertEqual(ci.check_workflow_text(a4_1, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]), [])
+        for timeout in ("0", "19", "21", "34", "36", "999", "35.0", '"35"'):
+            with self.subTest(a4_1_unauthorized_timeout=timeout):
+                self.assertTrue(ci.check_workflow_text(a4_1.replace(
+                    "    timeout-minutes: 35\n",
+                    f"    timeout-minutes: {timeout}\n", 1,
+                ), expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]))
+        for suffix in ("\n", "# unregistered A4.1 source\n"):
+            with self.subTest(a4_1_unauthorized_source=suffix):
+                self.assertTrue(ci.check_workflow_text(a4_1 + suffix, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]))
+        self.assertEqual(
+            ci.parse_canonical_workflow_yaml(self.workflow)["on"],
+            {
+                "pull_request": {"branches-ignore": ["codex/**"]},
+                "push": {
+                    "branches": [
+                        "main",
+                        "dev/current-mainline",
+                        "ci/master",
+                        "docs/master",
+                        "ui/master",
+                        "security/server-security",
+                    ]
+                },
+                "workflow_dispatch": None,
+            },
+        )
+        trigger_block, separator, remainder = self.workflow.partition("\npermissions:\n")
+        self.assertTrue(separator)
+        trigger_mutations = (
+            ("old-pr-allowlist", "    branches-ignore:\n      - codex/**\n",
+             "    branches:\n      - main\n"),
+            ("altered-pr-exclusion", "      - codex/**\n", "      - codex/*\n"),
+            ("missing-main-push", "      - main\n", ""),
+            ("missing-dev-push", "      - dev/current-mainline\n", ""),
+            ("missing-ci-push", "      - ci/master\n", ""),
+            ("missing-docs-push", "      - docs/master\n", ""),
+            ("missing-ui-push", "      - ui/master\n", ""),
+            ("missing-security-push", "      - security/server-security\n", ""),
+            ("extra-push-branch", "      - ci/master\n",
+             "      - ci/master\n      - feature/unrelated\n"),
+            ("wildcard-push", "      - main\n", '      - "**"\n'),
+            ("extra-persistent-push-branch",
+             "      - ci/master\n",
+             "      - ci/master\n      - feature/review-probe\n"),
+            ("retired-ci-push-target", "      - ci/master\n",
+             "      - ci/phase2-foundation\n"),
+            ("retired-ci-push-added", "      - ci/master\n",
+             "      - ci/master\n      - ci/phase2-foundation\n"),
+            ("old-push-allowlist",
+             "      - ci/master\n      - docs/master\n      - ui/master\n"
+             "      - security/server-security\n",
+             "      - ci/phase2-foundation\n"),
+            ("domain-pr-allowlist", "    branches-ignore:\n      - codex/**\n",
+             "    branches:\n      - main\n      - dev/current-mainline\n"
+             "      - ci/master\n      - docs/master\n      - ui/master\n"
+             "      - security/server-security\n"),
+            ("pr-path-filter", "  pull_request:\n",
+             "  pull_request:\n    paths:\n      - developer/**\n"),
+            ("pr-path-ignore", "  pull_request:\n",
+             "  pull_request:\n    paths-ignore:\n      - docs/**\n"),
+            ("push-path-filter", "  push:\n",
+             "  push:\n    paths:\n      - developer/**\n"),
+            ("push-path-ignore", "  push:\n",
+             "  push:\n    paths-ignore:\n      - docs/**\n"),
+            ("missing-manual-dispatch", "  workflow_dispatch:\n", ""),
+            ("extra-event", "  workflow_dispatch:\n",
+             "  workflow_dispatch:\n  workflow_call:\n"),
+            ("extra-pr-key", "  pull_request:\n",
+             "  pull_request:\n    types:\n      - opened\n"),
+        )
+        for label, old, new in trigger_mutations:
+            with self.subTest(trigger_mutation=label):
+                self.assertEqual(trigger_block.count(old), 1)
+                candidate = trigger_block.replace(old, new, 1) + separator + remainder
+                errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
+                self.assertTrue(
+                    any("workflow triggers" in error or "workflow.on" in error
+                        for error in errors),
+                    errors,
+                )
+        python_jobs = (
+            "repository-policy-producer", "ubuntu-canonical-producer",
+            "windows-compatibility-producer", "repository-policy",
+            "ubuntu-canonical", "windows-compatibility",
+        )
+        parsed_jobs = ci.parse_canonical_workflow_yaml(self.workflow)["jobs"]
+        actual_python = {
+            job: [step.get("with") for step in details["steps"]
+                  if step.get("name") == "Set up Python"]
+            for job, details in parsed_jobs.items() if job != "final-result"
+        }
+        self.assertEqual(actual_python, {
+            job: [{"python-version": "3.12.10"}] for job in python_jobs
+        })
+        exact_python_selector = 'python-version: "3.12.10"'
+        def assert_python_rejection(candidate: str, expected: list[str]) -> None:
+            historical_candidate = candidate.replace(
+                "    timeout-minutes: 35\n", "    timeout-minutes: 20\n", 1,
+            )
+            self.assertEqual(ci.check_workflow_text(historical_candidate, expected_context=ci.WORKFLOW_CONTEXTS["historical-20"]), sorted(expected))
+            a4_1_candidate = historical_candidate.replace(
+                "    timeout-minutes: 20\n", "    timeout-minutes: 35\n", 1,
+            )
+            self.assertEqual(ci.check_workflow_text(a4_1_candidate, expected_context=ci.WORKFLOW_CONTEXTS["historical-a4.1-35"]), sorted([
+                *expected, "job repository-policy-producer metadata is not exact",
+            ]))
+
+        python_selectors = list(re.finditer(re.escape(exact_python_selector), self.workflow))
+        self.assertEqual(len(python_selectors), 6)
+        for job, selector in zip(python_jobs, python_selectors):
+            for rejected in ("3.12", "3.12.9", "3.12.11", "3.12.14", "3.12.15", "3.12.16", "3.12.*",
+                             ">=3.12", "~3.12.10", "3.x", "*"):
+                with self.subTest(python_job=job, selector=rejected):
+                    candidate = (
+                        self.workflow[:selector.start()]
+                        + f'python-version: "{rejected}"'
+                        + self.workflow[selector.end():]
+                    )
+                    assert_python_rejection(candidate, [f"{job} Python setup is not exact"])
+        for rejected in ("3.12", "3.12.9", "3.12.11", "3.12.14", "3.12.15", "3.12.*", ">=3.12"):
+            with self.subTest(all_python_selectors=rejected):
+                candidate = self.workflow.replace(
+                    exact_python_selector, f'python-version: "{rejected}"'
+                )
+                assert_python_rejection(candidate, [
+                    f"{job} Python setup is not exact" for job in python_jobs
+                ])
+        exact_node_selector = 'node-version: "24.20.0"'
+        selectors = list(re.finditer(re.escape(exact_node_selector), self.workflow))
+        self.assertEqual(len(selectors), 6)
+        for index, selector in enumerate(selectors):
+            with self.subTest(floating_node_selector=index):
+                candidate = (
+                    self.workflow[:selector.start()]
+                    + 'node-version: "24.x"'
+                    + self.workflow[selector.end():]
+                )
+                errors = ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["security-a6-35"])
+                self.assertTrue(any("Node setup is not exact" in error for error in errors), errors)
+        _assert_windows_runtime_capture(self, _HostedToolFixture)
+
+    def test_current_workflow_passes_narrow_policy_accepted_documentation_profile(self) -> None:
+        self.current_workflow = _I79_HISTORICAL_WORKFLOWS["docs"]
+        self.workflow = self.current_workflow.replace("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest")
+        def check_documentation(text, context=ci.WORKFLOW_CONTEXTS["documentation-20"]):
+            return ci.check_workflow_text(text, expected_context=context)
+        current = self.current_workflow
+        linux_jobs = (
+            "repository-policy-producer", "ubuntu-canonical-producer",
+            "repository-policy", "ubuntu-canonical", "final-result",
+        )
+        expected_timeouts = {
+            "repository-policy-producer": "20", "ubuntu-canonical-producer": "45",
+            "windows-compatibility-producer": "45", "repository-policy": "25",
+            "ubuntu-canonical": "55", "windows-compatibility": "55", "final-result": "10",
+        }
+        jobs = ci.parse_canonical_workflow_yaml(current)["jobs"]
+        self.assertEqual({name: job["runs-on"] for name, job in jobs.items()}, {
+            name: "ubuntu-24.04" if name in linux_jobs else "windows-latest"
+            for name in expected_timeouts
+        })
+        self.assertEqual({name: job["timeout-minutes"] for name, job in jobs.items()}, expected_timeouts)
+        for label, text, size, digest, blob in (
+            ("LF", current, 15648,
+             "57f36338af97d5532c0f961c898b83e3ee5b19eb5eb67ff95c3f8c9cdd41b8c1",
+             "e55e3a9cd10fdc76e6806301493fa4e02ac29117"),
+            ("CRLF", current.replace("\n", "\r\n"), 16023,
+             "fe73a004eb937be62bc5a60457c6e391ec8b8302a31658504ec501d9adce25d5",
+             "c95381ba83335e65d75518a90ac112d68ea7514d"),
+        ):
+            with self.subTest(documentation_linux24_identity=label):
+                raw = text.encode("utf-8")
+                self.assertEqual(len(raw), size)
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
+                self.assertEqual(hashlib.sha1(f"blob {len(raw)}\0".encode("ascii") + raw).hexdigest(), blob)
+                self.assertEqual(check_documentation(text), [])
+        self.assertEqual(hashlib.sha256(self.workflow.encode("utf-8")).hexdigest(),
+                         "c406e7277affaa37a9debf7782572e39078e81156295bdb19c8c7037d41e9fbf")
+        self.assertEqual(check_documentation(self.workflow.replace("\n", "\r\n"), ci.WORKFLOW_CONTEXTS["historical-20"]), [])
+        selectors = list(re.finditer(re.escape("runs-on: ubuntu-24.04"), current))
+        self.assertEqual(len(selectors), len(linux_jobs))
+        for job, selector in zip(linux_jobs, selectors):
+            for runner in ("ubuntu-latest", "ubuntu-22.04", "ubuntu-26.04", "self-hosted", "windows-latest"):
+                with self.subTest(documentation_linux_job=job, unauthorized_runner=runner):
+                    candidate = current[:selector.start()] + f"runs-on: {runner}" + current[selector.end():]
+                    self.assertNotEqual(candidate, current)
+                    self.assertTrue(check_documentation(candidate))
+        for suffix in ("\n", "# unregistered Documentation workflow\n"):
+            with self.subTest(unregistered_workflow_suffix=suffix):
+                self.assertTrue(check_documentation(current + suffix))
+        self.assertTrue(check_documentation(current.replace("\n", "\r\n", 1)))
+        for fixture, context in ((current, ci.WORKFLOW_CONTEXTS["documentation-20"]),
+                                 (self.workflow, ci.WORKFLOW_CONTEXTS["historical-20"])):
+            for timeout in ("0", "19", "21", "35", "999", "20.0"):
+                with self.subTest(original_timeout_preserved=timeout, pinned=(fixture == current)):
+                    candidate = fixture.replace("    timeout-minutes: 20\n",
+                                                f"    timeout-minutes: {timeout}\n", 1)
+                    self.assertNotEqual(candidate, fixture)
+                    self.assertTrue(check_documentation(candidate, context))
+        self.assertEqual(check_documentation(self.workflow, ci.WORKFLOW_CONTEXTS["historical-20"]), [])
+        self.assertEqual(
+            ci.parse_canonical_workflow_yaml(self.workflow)["on"],
+            {
+                "pull_request": {"branches-ignore": ["codex/**"]},
+                "push": {
+                    "branches": [
+                        "main",
+                        "dev/current-mainline",
+                        "ci/master",
+                        "docs/master",
+                        "ui/master",
+                        "security/server-security",
+                    ]
+                },
+                "workflow_dispatch": None,
+            },
+        )
+        trigger_block, separator, remainder = self.workflow.partition("\npermissions:\n")
+        self.assertTrue(separator)
+        trigger_mutations = (
+            ("old-pr-allowlist", "    branches-ignore:\n      - codex/**\n",
+             "    branches:\n      - main\n"),
+            ("altered-pr-exclusion", "      - codex/**\n", "      - codex/*\n"),
+            ("missing-main-push", "      - main\n", ""),
+            ("missing-dev-push", "      - dev/current-mainline\n", ""),
+            ("missing-ci-push", "      - ci/master\n", ""),
+            ("missing-docs-push", "      - docs/master\n", ""),
+            ("missing-ui-push", "      - ui/master\n", ""),
+            ("missing-security-push", "      - security/server-security\n", ""),
+            ("extra-push-branch", "      - ci/master\n",
+             "      - ci/master\n      - feature/unrelated\n"),
+            ("wildcard-push", "      - main\n", '      - "**"\n'),
+            ("extra-persistent-push-branch",
+             "      - ci/master\n",
+             "      - ci/master\n      - feature/review-probe\n"),
+            ("retired-ci-push-target", "      - ci/master\n",
+             "      - ci/phase2-foundation\n"),
+            ("retired-ci-push-added", "      - ci/master\n",
+             "      - ci/master\n      - ci/phase2-foundation\n"),
+            ("old-push-allowlist",
+             "      - ci/master\n      - docs/master\n      - ui/master\n"
+             "      - security/server-security\n",
+             "      - ci/phase2-foundation\n"),
+            ("domain-pr-allowlist", "    branches-ignore:\n      - codex/**\n",
+             "    branches:\n      - main\n      - dev/current-mainline\n"
+             "      - ci/master\n      - docs/master\n      - ui/master\n"
+             "      - security/server-security\n"),
+            ("pr-path-filter", "  pull_request:\n",
+             "  pull_request:\n    paths:\n      - developer/**\n"),
+            ("pr-path-ignore", "  pull_request:\n",
+             "  pull_request:\n    paths-ignore:\n      - docs/**\n"),
+            ("push-path-filter", "  push:\n",
+             "  push:\n    paths:\n      - developer/**\n"),
+            ("push-path-ignore", "  push:\n",
+             "  push:\n    paths-ignore:\n      - docs/**\n"),
+            ("missing-manual-dispatch", "  workflow_dispatch:\n", ""),
+            ("extra-event", "  workflow_dispatch:\n",
+             "  workflow_dispatch:\n  workflow_call:\n"),
+            ("extra-pr-key", "  pull_request:\n",
+             "  pull_request:\n    types:\n      - opened\n"),
+        )
+        for label, old, new in trigger_mutations:
+            with self.subTest(trigger_mutation=label):
+                self.assertEqual(trigger_block.count(old), 1)
+                candidate = trigger_block.replace(old, new, 1) + separator + remainder
+                errors = check_documentation(candidate)
+                self.assertTrue(
+                    any("workflow triggers" in error or "workflow.on" in error
+                        for error in errors),
+                    errors,
+                )
+        python_jobs = (
+            "repository-policy-producer", "ubuntu-canonical-producer",
+            "windows-compatibility-producer", "repository-policy",
+            "ubuntu-canonical", "windows-compatibility",
+        )
+        parsed_jobs = ci.parse_canonical_workflow_yaml(self.workflow)["jobs"]
+        actual_python = {
+            job: [step.get("with") for step in details["steps"]
+                  if step.get("name") == "Set up Python"]
+            for job, details in parsed_jobs.items() if job != "final-result"
+        }
+        self.assertEqual(actual_python, {
+            job: [{"python-version": "3.12.10"}] for job in python_jobs
+        })
+        exact_python_selector = 'python-version: "3.12.10"'
+        python_selectors = list(re.finditer(re.escape(exact_python_selector), self.workflow))
+        self.assertEqual(len(python_selectors), 6)
+        for job, selector in zip(python_jobs, python_selectors):
+            for rejected in ("3.12", "3.12.9", "3.12.11", "3.12.14", "3.12.15", "3.12.16", "3.12.*",
+                             ">=3.12", "~3.12.10", "3.x", "*"):
+                with self.subTest(python_job=job, selector=rejected):
+                    candidate = (
+                        self.workflow[:selector.start()]
+                        + f'python-version: "{rejected}"'
+                        + self.workflow[selector.end():]
+                    )
+                    self.assertEqual(check_documentation(candidate),
+                                     [f"{job} Python setup is not exact"])
+        for rejected in ("3.12", "3.12.9", "3.12.11", "3.12.14", "3.12.15", "3.12.*", ">=3.12"):
+            with self.subTest(all_python_selectors=rejected):
+                candidate = self.workflow.replace(
+                    exact_python_selector, f'python-version: "{rejected}"'
+                )
+                self.assertEqual(check_documentation(candidate), sorted(
+                    f"{job} Python setup is not exact" for job in python_jobs
+                ))
+        exact_node_selector = 'node-version: "24.20.0"'
+        selectors = list(re.finditer(re.escape(exact_node_selector), self.workflow))
+        self.assertEqual(len(selectors), 6)
+        for index, selector in enumerate(selectors):
+            with self.subTest(floating_node_selector=index):
+                candidate = (
+                    self.workflow[:selector.start()]
+                    + 'node-version: "24.x"'
+                    + self.workflow[selector.end():]
+                )
+                errors = check_documentation(candidate)
+                self.assertTrue(any("Node setup is not exact" in error for error in errors), errors)
+        _assert_windows_runtime_capture(self, _HostedToolFixture)
+
+
+
+
+
+
+class StagingSourceInventoryTest(unittest.TestCase):
+    def setUp(self) -> None:
+        _, _, self.paths, self.objects = _r2_git_head_inventory()
+        if _r2_profile_for_paths(self.paths) is _R2_DEV_PROFILE:
+            self.objects = _r2_dev_historical_projection(self.objects, "ci")
+            self.paths = tuple(sorted(self.objects))
+        if _r2_profile_for_paths(self.paths) is _R2_RUNTIME_PROFILE:
+            _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, self.objects)
+            self.objects = {p: v for p, v in self.objects.items() if p not in _R2_RUNTIME_PATHS}
+            for p, value in {
+                "developer/tests/ci/backend_canonical_portable_result.py": _R2_STAGING_BACKEND_VERIFIER_CONTENT,
+                "developer/tests/ci/test_backend_canonical_portable_result.py": _R2_STAGING_BACKEND_FIXTURE_CONTENT,
+                "developer/tests/ci/run_ci_foundation.py": _R2_STAGING_LINUX24_CONTENT_DELTA[
+                    "developer/tests/ci/run_ci_foundation.py"],
+            }.items():
+                self.objects[p] = ("100644", "blob", value["gitBlob"])
+            self.paths = tuple(sorted(self.objects))
+
+    def test_exact_runtime_paths_control_blobs_and_rejections(self) -> None:
+        _, _, paths, objects = _r2_git_head_inventory()
+        if _r2_profile_for_paths(paths) is _R2_DEV_PROFILE:
+            objects = _r2_dev_historical_projection(objects, "ci")
+            paths = tuple(sorted(objects))
+        self.assertIs(_r2_profile_for_paths(paths), _R2_RUNTIME_PROFILE)
+        _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, objects)
+        ordinary, _ = _r2_counterpart_inventories(paths)
+        self.assertEqual(set(paths) - set(ordinary), set((*_R2_STAGING_PATHS, *_R2_RUNTIME_PATHS)))
+        for p in _R2_RUNTIME_CONTENT:
+            with self.subTest(path=p), self.assertRaises(AssertionError):
+                _r2_profile_for_paths(tuple(q for q in paths if q != p))
+            mode, kind, oid = objects[p]
+            for value in ((mode, kind, "f" * 40), ("100755", kind, oid)):
+                with self.subTest(path=p, value=value), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, {**objects, p: value})
+        import test_backend_canonical_portable_result as backend
+        backend.assert_runtime_protocol_contract(self)
+
+    def test_exact_staging_paths_and_object_authority(self) -> None:
+        self.assertIs(_r2_profile_for_paths(self.paths), _R2_STAGING_PROFILE)
+        _r2_validate_git_object_authority(_R2_STAGING_PROFILE, self.objects)
+        ordinary, security = _r2_counterpart_inventories(self.paths)
+        self.assertEqual(set(self.paths) - set(ordinary), set(_R2_STAGING_PATHS))
+        self.assertEqual(set(security) - set(ordinary), set(_R2_ADDED_JAVASCRIPT_PATHS))
+
+    def test_staging_backend_protocol_keeps_full_target_binding(self) -> None:
+        import test_backend_canonical_portable_result as backend
+        backend.assert_staging_protocol_contract(self)
+
+    def test_partial_extra_and_renamed_staging_paths_reject(self) -> None:
+        for relative in _R2_STAGING_PATHS:
+            with self.subTest(path=relative), self.assertRaises(AssertionError):
+                _r2_profile_for_paths(tuple(path for path in self.paths if path != relative))
+        for paths in (
+            tuple(sorted((*self.paths, "developer/tests/ci/unregistered.py"))),
+            tuple(sorted("developer/tests/ci/renamed.py" if path == _R2_STAGING_PATHS[1] else path
+                         for path in self.paths)),
+            tuple(sorted((*self.paths, *_R2_ADDED_JAVASCRIPT_PATHS))),
+        ):
+            with self.subTest(paths=paths[-1:]), self.assertRaises(AssertionError):
+                _r2_profile_for_paths(paths)
+
+    def test_staging_blob_mode_and_baseline_drift_reject(self) -> None:
+        for relative in (*_R2_STAGING_PATHS, ".gitignore", ".github/workflows/ci.yml",
+                         "developer/tests/ci/run_ci_foundation.py",
+                         "developer/tests/ci/test_backend_canonical_portable_result.py",
+                         "developer/tests/ci/backend_canonical_portable_result.py", "README.md"):
+            mode, kind, oid = self.objects[relative]
+            for changed in ((mode, kind, "f" * 40), ("100755", kind, oid)):
+                objects = {**self.objects, relative: changed}
+                with self.subTest(path=relative, identity=changed), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_STAGING_PROFILE, objects)
+
+    def test_only_test_blob_is_mutable_and_runner_inventory_must_match(self) -> None:
+        mode, kind, _ = self.objects[_R2_AUTHORIZED_MUTABLE_PATH]
+        objects = {**self.objects, _R2_AUTHORIZED_MUTABLE_PATH: (mode, kind, "f" * 40)}
+        _r2_validate_git_object_authority(_R2_STAGING_PROFILE, objects)
+        objects[_R2_AUTHORIZED_MUTABLE_PATH] = ("100755", kind, "f" * 40)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_STAGING_PROFILE, objects)
+        with self.assertRaises(AssertionError):
+            _r2_bind_source_paths(immutable_tree_paths=self.paths,
+                                  runner_candidate_paths=self.paths[:-1])
+
 
 
 class SanitizationAndEvidenceTest(unittest.TestCase):
@@ -5787,8 +10978,46 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
 
     def test_full_scale_command_results_retain_705_records_under_fixed_limit(self) -> None:
         baseline = ci.strict_json_load_file(ci.BASELINE_PATH)
-        candidate_paths, path_errors = ci.deterministic_candidate_paths(ci.REPO_ROOT)
-        self.assertEqual(path_errors, [])
+        source_profile, immutable_source_paths = _r2_current_source_inventory()
+        _, _, _, accepted_head_objects = _r2_git_head_inventory()
+        live_object_authority = _r2_a9_validation_object_inventory(
+            source_profile, accepted_head_objects,
+        )
+        ordinary_content_authority, security_content_authority = (
+            _r2_fixture_content_authorities(source_profile, live_object_authority)
+        )
+        live_execution_authority = _r2_checkout_execution_authority(
+            source_profile, live_object_authority,
+        )
+
+        def execution_content_authority(frozen: Mapping[str, Mapping[str, object]]) -> dict:
+            # Historical counterparts retain frozen source bytes for paths that
+            # are not present at this source identity. Shared/live blobs use the
+            # independently authenticated working-tree representation.
+            return {
+                **live_execution_authority,
+                **{
+                    relative: content
+                    for relative, content in frozen.items()
+                    if relative not in live_execution_authority
+                    or content["gitBlob"] != live_execution_authority[relative]["gitBlob"]
+                },
+            }
+
+        ordinary_execution_authority = execution_content_authority(ordinary_content_authority)
+        security_execution_authority = execution_content_authority(security_content_authority)
+        candidate_paths = list(immutable_source_paths)
+        ordinary_paths, security_paths = _r2_counterpart_inventories(
+            immutable_source_paths
+        )
+        self.assertEqual(
+            _r2_counterpart_inventories(ordinary_paths),
+            (ordinary_paths, security_paths),
+        )
+        self.assertEqual(
+            _r2_counterpart_inventories(security_paths),
+            (ordinary_paths, security_paths),
+        )
         tools = {
             role: str(Path(sys.executable).resolve(strict=True))
             for role in ci.required_tool_names("all")
@@ -5798,32 +11027,984 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
             Path(tools["node"]).resolve(strict=True),
             Path(sys.executable).resolve(strict=True),
         )
+        static_invocation_id = ci.deterministic_static_invocation_id(ci.REPO_ROOT)
         plan = ci.build_profile_command_plan(
             "all",
             tools=tools,
             candidate_paths=candidate_paths,
             baseline=baseline,
             current_platform="ubuntu",
-            static_invocation_id=ci.deterministic_static_invocation_id(ci.REPO_ROOT),
+            static_invocation_id=static_invocation_id,
             repo_root=ci.REPO_ROOT,
         )
+        expected_live_ids = _r2_expected_command_ids(immutable_source_paths)["all"]
+        self.assertEqual(
+            [(spec["ordinal"], spec["commandId"]) for spec in plan],
+            list(enumerate(expected_live_ids)),
+        )
+
+        def build_structural_plan(
+            command_profile: str,
+            source_paths: tuple[str, ...],
+        ) -> list[dict]:
+            return ci.build_profile_command_plan(
+                command_profile,
+                tools=tools,
+                candidate_paths=source_paths,
+                baseline=baseline,
+                current_platform="ubuntu",
+                static_invocation_id=static_invocation_id,
+                repo_root=ci.REPO_ROOT,
+            )
+
+        live_plans = {
+            "all": plan,
+            "static": build_structural_plan("static", immutable_source_paths),
+        }
+        live_target_authority: dict[str, dict] = {}
+        for spec in plan:
+            for target in spec["targets"]:
+                relative = target["path"]
+                if relative in live_target_authority:
+                    self.assertEqual(live_target_authority[relative], target)
+                else:
+                    live_target_authority[relative] = copy.deepcopy(target)
+        self.assertEqual(set(live_target_authority), set(immutable_source_paths))
+        for relative, target in live_target_authority.items():
+            expected = live_execution_authority[relative]
+            self.assertEqual(
+                (target["size"], target["sha256"]),
+                (expected["size"], expected["sha256"]),
+                relative,
+            )
+        active_execution_authority: Mapping[str, Mapping[str, object]] = {}
+
+        def structural_target_authority(_repo_root: Path, relative: str) -> dict:
+            if relative in live_target_authority:
+                target = copy.deepcopy(live_target_authority[relative])
+            else:
+                content = active_execution_authority[relative]
+                identity_seed = int(content["gitBlob"][:16], 16)
+                target = {
+                    "path": relative,
+                    "canonicalSourcePath": str((ci.REPO_ROOT / relative).resolve()),
+                    "fileIdentity": {
+                        "deviceOrVolume": "1",
+                        "inodeOrFileIndex": str(identity_seed),
+                        "creationOrChangeTimeNs": "1",
+                        "writeTimeNs": "1",
+                        "reparsePoint": False,
+                    },
+                    "modeType": "regular-file",
+                    "reparsePoint": False,
+                }
+            content = active_execution_authority.get(relative)
+            if content is not None:
+                target["size"] = content["size"]
+                target["sha256"] = content["sha256"]
+            return target
+
+        parser_modes: dict[str, str] = {}
+        real_parser_mode = ci._node_stdin_parser_mode
+
+        def structural_parser_mode(repo_root: Path, relative: str) -> str:
+            if relative not in parser_modes:
+                parser_modes[relative] = real_parser_mode(repo_root, relative)
+            return parser_modes[relative]
+
+        for relative in _R2_ADDED_JAVASCRIPT_PATHS:
+            self.assertEqual(structural_parser_mode(ci.REPO_ROOT, relative), "commonjs")
+
+        with (
+            mock.patch.object(
+                ci,
+                "_target_authority",
+                side_effect=structural_target_authority,
+            ),
+            mock.patch.object(
+                ci,
+                "_node_stdin_parser_mode",
+                side_effect=structural_parser_mode,
+            ),
+        ):
+            active_execution_authority = ordinary_execution_authority
+            ordinary_structural_plans = {
+                command_profile: build_structural_plan(
+                    command_profile,
+                    ordinary_paths,
+                )
+                for command_profile in ("static", "all")
+            }
+            active_execution_authority = security_execution_authority
+            security_structural_plans = {
+                command_profile: build_structural_plan(
+                    command_profile,
+                    security_paths,
+                )
+                for command_profile in ("static", "all")
+            }
+
+        def assert_exact_structural_plan(
+            selected_plan: list[dict],
+            source_paths: tuple[str, ...],
+            command_profile: str,
+        ) -> None:
+            selected_profile = _r2_profile_for_paths(source_paths)
+            expected_ids = _r2_expected_command_ids(source_paths)[command_profile]
+            self.assertEqual(
+                [(spec["ordinal"], spec["commandId"]) for spec in selected_plan],
+                list(enumerate(expected_ids)),
+            )
+            expected_count = (
+                selected_profile.static_command_count
+                if command_profile == "static"
+                else selected_profile.all_command_count
+            )
+            self.assertEqual(len(selected_plan), expected_count)
+            target_universe = {
+                target["path"]
+                for spec in selected_plan
+                for target in spec["targets"]
+            }
+            self.assertEqual(target_universe, set(source_paths))
+            if command_profile == "all":
+                self.assertEqual(
+                    sum(len(spec["targets"]) for spec in selected_plan),
+                    selected_profile.target_reference_count,
+                )
+                for command_id, ordinal in selected_profile.late_all_ordinals:
+                    self.assertEqual(selected_plan[ordinal]["commandId"], command_id)
+
+        for command_profile in ("static", "all"):
+            assert_exact_structural_plan(
+                live_plans[command_profile],
+                immutable_source_paths,
+                command_profile,
+            )
+
+        for command_profile in ("static", "all"):
+            ordinary_plan = ordinary_structural_plans[command_profile]
+            security_plan = security_structural_plans[command_profile]
+            assert_exact_structural_plan(
+                ordinary_plan,
+                ordinary_paths,
+                command_profile,
+            )
+            assert_exact_structural_plan(
+                security_plan,
+                security_paths,
+                command_profile,
+            )
+            ordinary_ids = [spec["commandId"] for spec in ordinary_plan]
+            security_ids = [spec["commandId"] for spec in security_plan]
+            insertion_authority = (
+                _R2_SECURITY_PROFILE.static_insertions
+                if command_profile == "static"
+                else _R2_SECURITY_PROFILE.all_insertions
+            )
+            expected_security_ids = list(ordinary_ids)
+            for ordinal, command_id in insertion_authority:
+                expected_security_ids.insert(ordinal, command_id)
+            self.assertEqual(security_ids, expected_security_ids)
+            self.assertEqual(
+                [
+                    command_id
+                    for command_id in security_ids
+                    if command_id not in _R2_ADDED_COMMAND_IDS
+                ],
+                ordinary_ids,
+            )
+            ordinary_by_id = {
+                spec["commandId"]: spec for spec in ordinary_plan
+            }
+            security_by_id = {
+                spec["commandId"]: spec for spec in security_plan
+            }
+            expected_target_expansions = (
+                _R2_CANDIDATE_WIDE_COMMAND_IDS & set(ordinary_ids)
+            )
+            if command_profile == "all":
+                expected_target_expansions = {
+                    *expected_target_expansions,
+                    "license-governance-consistency",
+                }
+            actual_target_expansions: set[str] = set()
+            for command_id in ordinary_ids:
+                ordinary_spec = ordinary_by_id[command_id]
+                security_spec = security_by_id[command_id]
+                self.assertEqual(
+                    {
+                        key: value
+                        for key, value in ordinary_spec.items()
+                        if key not in {
+                            "ordinal",
+                            "targets",
+                            "executionInputSize",
+                            "executionInputSha256",
+                        }
+                    },
+                    {
+                        key: value
+                        for key, value in security_spec.items()
+                        if key not in {
+                            "ordinal",
+                            "targets",
+                            "executionInputSize",
+                            "executionInputSha256",
+                        }
+                    },
+                    command_id,
+                )
+                ordinary_targets = ordinary_spec["targets"]
+                security_targets = security_spec["targets"]
+                ordinary_target_paths = [
+                    target["path"] for target in ordinary_targets
+                ]
+                added_targets = [
+                    target
+                    for target in security_targets
+                    if target["path"] in _R2_ADDED_JAVASCRIPT_PATHS
+                ]
+                if added_targets:
+                    actual_target_expansions.add(command_id)
+                expected_security_target_paths = ordinary_target_paths
+                if command_id in expected_target_expansions:
+                    if command_id == "license-governance-consistency":
+                        expected_security_target_paths = [
+                            "LICENSE",
+                            "LICENSE.md",
+                            "NOTICE.md",
+                            "LICENSES/AGPL-3.0-only.txt",
+                            "README.md",
+                            "docs/CONTENT_POLICY.md",
+                            "docs/STATUS.md",
+                            "api-contract/README.md",
+                            "backend/package.json",
+                        ]
+                        expected_security_target_paths.extend(
+                            relative
+                            for relative in security_paths
+                            if (
+                                relative.startswith("backend/src/")
+                                or relative.startswith("backend/scripts/")
+                                or relative.startswith("backend/test/")
+                            )
+                            and Path(relative).suffix.casefold() in {".js", ".mjs"}
+                        )
+                        expected_security_target_paths = list(
+                            dict.fromkeys(expected_security_target_paths)
+                        )
+                    else:
+                        expected_security_target_paths = list(security_paths)
+                self.assertEqual(
+                    [target["path"] for target in security_targets],
+                    expected_security_target_paths,
+                    command_id,
+                )
+                self.assertEqual(
+                    [target["path"] for target in added_targets],
+                    (
+                        list(_R2_ADDED_JAVASCRIPT_PATHS)
+                        if command_id in expected_target_expansions
+                        else []
+                    ),
+                    command_id,
+                )
+                ordinary_targets_by_path = {
+                    target["path"]: target for target in ordinary_targets
+                }
+                for target in security_targets:
+                    relative = target["path"]
+                    content = security_execution_authority.get(relative)
+                    if relative in ordinary_targets_by_path:
+                        expected_target = copy.deepcopy(
+                            ordinary_targets_by_path[relative]
+                        )
+                        if content is not None:
+                            expected_target["size"] = content["size"]
+                            expected_target["sha256"] = content["sha256"]
+                        self.assertEqual(target, expected_target, command_id)
+                    else:
+                        self.assertIn(relative, _R2_ADDED_JAVASCRIPT_PATHS)
+                        self.assertIsNotNone(content)
+                        self.assertEqual(
+                            (target["size"], target["sha256"]),
+                            (content["size"], content["sha256"]),
+                            command_id,
+                        )
+                        self.assertEqual(target["modeType"], "regular-file")
+                        self.assertIs(target["reparsePoint"], False)
+                if security_spec["executionInputMode"] == "TARGET-BYTES-STDIN":
+                    self.assertEqual(len(security_targets), 1)
+                    self.assertEqual(
+                        (
+                            security_spec["executionInputSize"],
+                            security_spec["executionInputSha256"],
+                        ),
+                        (
+                            security_targets[0]["size"],
+                            security_targets[0]["sha256"],
+                        ),
+                        command_id,
+                    )
+                else:
+                    self.assertIsNone(security_spec["executionInputSize"])
+                    self.assertIsNone(security_spec["executionInputSha256"])
+            self.assertEqual(actual_target_expansions, expected_target_expansions)
+            for ordinal, command_id in insertion_authority:
+                spec = security_plan[ordinal]
+                relative = command_id.removeprefix("node-check:")
+                self.assertEqual(spec["commandId"], command_id)
+                self.assertEqual(spec["commandClass"], "direct-syntax")
+                self.assertEqual(spec["commandRole"], "observation-producing")
+                self.assertTrue(spec["required"])
+                self.assertEqual(spec["profile"], command_profile)
+                self.assertEqual(spec["platform"], "ubuntu")
+                self.assertEqual(spec["argv"], [tools["node"], "--check", relative])
+                self.assertEqual(spec["logicalArgv"], spec["argv"])
+                self.assertEqual(
+                    spec["executionArgv"],
+                    [tools["node"], "--check", "--input-type=commonjs", "-"],
+                )
+                self.assertEqual(spec["executionInputMode"], "TARGET-BYTES-STDIN")
+                self.assertEqual(spec["cwd"], ".")
+                self.assertEqual(spec["toolRole"], "node-syntax-check")
+                self.assertEqual(spec["allowedExecutionExits"], [0, 1])
+                self.assertEqual(
+                    spec["resultSemantics"],
+                    "exit-zero-pass-exit-one-classified-observation",
+                )
+                self.assertEqual(
+                    [target["path"] for target in spec["targets"]],
+                    [relative],
+                )
+                execution_content = security_execution_authority[relative]
+                self.assertEqual(
+                    (
+                        spec["targets"][0]["size"],
+                        spec["targets"][0]["sha256"],
+                    ),
+                    (
+                        execution_content["size"],
+                        execution_content["sha256"],
+                    ),
+                )
+                self.assertEqual(spec["executionInputSize"], spec["targets"][0]["size"])
+                self.assertEqual(
+                    spec["executionInputSha256"],
+                    spec["targets"][0]["sha256"],
+                )
+
+        ordinary_all = ordinary_structural_plans["all"]
+        security_all = security_structural_plans["all"]
+        ordinary_by_id = {spec["commandId"]: spec for spec in ordinary_all}
+        security_by_id = {spec["commandId"]: spec for spec in security_all}
+        candidate_wide_delta = sum(
+            len(security_by_id[command_id]["targets"])
+            - len(ordinary_by_id[command_id]["targets"])
+            for command_id in _R2_CANDIDATE_WIDE_COMMAND_IDS
+        )
+        license_delta = (
+            len(security_by_id["license-governance-consistency"]["targets"])
+            - len(ordinary_by_id["license-governance-consistency"]["targets"])
+        )
+        direct_syntax_delta = sum(
+            len(security_by_id[command_id]["targets"])
+            for command_id in _R2_ADDED_COMMAND_IDS
+        )
+        total_reference_delta = (
+            sum(len(spec["targets"]) for spec in security_all)
+            - sum(len(spec["targets"]) for spec in ordinary_all)
+        )
+        self.assertEqual(
+            (
+                candidate_wide_delta,
+                license_delta,
+                direct_syntax_delta,
+                total_reference_delta,
+            ),
+            (42, 2, 2, 46),
+        )
+
+        security_records = [
+            synthetic_record_from_spec(spec) for spec in security_all
+        ]
+        self.assertEqual(len(security_records), _R2_SECURITY_PROFILE.all_command_count)
+        self.assertEqual(
+            [record["commandId"] for record in security_records],
+            [spec["commandId"] for spec in security_all],
+        )
+        self.assertEqual(
+            sum(len(record["targets"]) for record in security_records),
+            _R2_SECURITY_PROFILE.target_reference_count,
+        )
+        self.assertEqual(
+            (
+                ci.MAX_PROFILE_COMMANDS,
+                ci.MAX_EVIDENCE_COLLECTION_ITEMS,
+                ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+            ),
+            (50_000, 20_000, 33_554_432),
+        )
+
+        same_count_different_membership = tuple(sorted((
+            "bad/path1.txt" if relative == ".dockerignore" else relative
+            for relative in ordinary_paths
+        )))
+        ordinary_identity = _r2_inventory_identity(ordinary_paths)
+        mismatched_identity = _r2_inventory_identity(
+            same_count_different_membership
+        )
+        self.assertEqual(
+            (
+                len(mismatched_identity[0]),
+                mismatched_identity[1],
+                mismatched_identity[3],
+            ),
+            (
+                len(ordinary_identity[0]),
+                ordinary_identity[1],
+                ordinary_identity[3],
+            ),
+        )
+        self.assertNotEqual(mismatched_identity[2], ordinary_identity[2])
+        for label, rejected_paths in (
+            (
+                "one-approved-addition-only",
+                tuple(sorted((*ordinary_paths, _R2_ADDED_JAVASCRIPT_PATHS[0]))),
+            ),
+            (
+                "other-approved-addition-only",
+                tuple(sorted((*ordinary_paths, _R2_ADDED_JAVASCRIPT_PATHS[1]))),
+            ),
+            (
+                "unexpected-third-path",
+                tuple(sorted((*security_paths, "backend/test/unexpectedR2Third.test.js"))),
+            ),
+            (
+                "renamed-approved-path",
+                tuple(sorted(
+                    "backend/src/publicListeningFrontendRenamed.js"
+                    if relative == _R2_ADDED_JAVASCRIPT_PATHS[0]
+                    else relative
+                    for relative in security_paths
+                )),
+            ),
+            (
+                "duplicated-approved-path",
+                tuple(sorted((*security_paths, _R2_ADDED_JAVASCRIPT_PATHS[0]))),
+            ),
+            (
+                "removed-protected-path",
+                tuple(
+                    relative
+                    for relative in security_paths
+                    if relative != ".github/SECURITY.md"
+                ),
+            ),
+            (
+                "substituted-protected-path",
+                tuple(sorted(
+                    ".github/SECURITY-substitute.md"
+                    if relative == ".github/SECURITY.md"
+                    else relative
+                    for relative in security_paths
+                )),
+            ),
+            (
+                "same-count-different-membership",
+                same_count_different_membership,
+            ),
+        ):
+            with self.subTest(r2_inventory_rejection=label), self.assertRaises(
+                AssertionError
+            ):
+                _r2_profile_for_paths(rejected_paths)
+        for removed_path in _R2_ADDED_JAVASCRIPT_PATHS:
+            with self.subTest(
+                r2_inventory_rejection="security-missing-approved-path",
+                path=removed_path,
+            ), self.assertRaises(AssertionError):
+                _r2_profile_for_paths(tuple(
+                    relative
+                    for relative in security_paths
+                    if relative != removed_path
+                ))
+        with self.assertRaises(AssertionError):
+            _r2_profile_for_paths({
+                "profile": "security-candidate",
+                "pathCount": 916,
+                "sortedPathSha256": _R2_SECURITY_PROFILE.sorted_path_sha256,
+            })
+        with self.assertRaises(TypeError):
+            _r2_profile_for_paths(  # type: ignore[call-arg]
+                ordinary_paths,
+                expected_profile="security-candidate",
+            )
+        self.assertEqual(
+            tuple(inspect.signature(_r2_profile_for_paths).parameters),
+            ("candidate_paths",),
+        )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "GITHUB_HEAD_REF": "codex/issue-79-security-runtime-r1",
+                "GITHUB_SHA": _R2_SECURITY_PROFILE.authority_commit,
+                "R2_EXPECTED_PROFILE": "security-candidate",
+            },
+        ):
+            self.assertIs(
+                _r2_profile_for_paths(ordinary_paths),
+                _R2_ORDINARY_PROFILE,
+            )
+        with self.assertRaises(AssertionError):
+            _r2_bind_source_paths(
+                immutable_tree_paths=ordinary_paths,
+                runner_candidate_paths=security_paths,
+            )
+
+        def overlay_git_blobs(
+            source: Mapping[str, tuple[str, str, str]],
+            content_authority: Mapping[str, Mapping[str, object]],
+        ) -> dict[str, tuple[str, str, str]]:
+            overlaid = dict(source)
+            for relative, content in content_authority.items():
+                if relative in overlaid:
+                    mode, object_type, _object_id = overlaid[relative]
+                else:
+                    mode, object_type = "100644", "blob"
+                overlaid[relative] = (
+                    mode,
+                    object_type,
+                    str(content["gitBlob"]),
+                )
+            return overlaid
+
+        if source_profile is _R2_DEV_PROFILE:
+            security_object_authority = _r2_dev_historical_projection(live_object_authority, "security")
+            ordinary_object_authority = {p: v for p, v in security_object_authority.items()
+                                         if p not in _R2_ADDED_JAVASCRIPT_PATHS}
+            ordinary_object_authority = overlay_git_blobs(ordinary_object_authority, ordinary_content_authority)
+        elif source_profile is _R2_ORDINARY_PROFILE:
+            ordinary_object_authority = dict(live_object_authority)
+            security_object_authority = overlay_git_blobs(
+                live_object_authority,
+                security_content_authority,
+            )
+        else:
+            security_object_authority = dict(live_object_authority)
+            ordinary_object_authority = dict(live_object_authority)
+            for relative in _R2_ADDED_JAVASCRIPT_PATHS:
+                ordinary_object_authority.pop(relative)
+            ordinary_object_authority = overlay_git_blobs(
+                ordinary_object_authority,
+                ordinary_content_authority,
+            )
+        security_from_ordinary = overlay_git_blobs(
+            ordinary_object_authority,
+            security_content_authority,
+        )
+        ordinary_from_security = dict(security_object_authority)
+        for relative in _R2_ADDED_JAVASCRIPT_PATHS:
+            ordinary_from_security.pop(relative)
+        ordinary_from_security = overlay_git_blobs(
+            ordinary_from_security,
+            ordinary_content_authority,
+        )
+        self.assertEqual(security_from_ordinary, security_object_authority)
+        self.assertEqual(ordinary_from_security, ordinary_object_authority)
+        _r2_validate_commit_authority(
+            _R2_ORDINARY_PROFILE,
+            head_commit="e" * 40,
+            head_tree="d" * 40,
+        )
+        _r2_validate_git_object_authority(
+            _R2_ORDINARY_PROFILE,
+            ordinary_object_authority,
+        )
+        _r2_validate_git_object_authority(
+            _R2_SECURITY_PROFILE,
+            security_object_authority,
+        )
+
+        # Restore the frozen pre-A4 runtime before applying the historical CI overlay.
+        a5_object_authority = overlay_git_blobs(
+            overlay_git_blobs(security_object_authority, _R2_SECURITY_CONTENT_DELTA),
+            _R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+        )
+        a5_content_authority = _r2_validate_git_object_authority(
+            _R2_SECURITY_PROFILE, a5_object_authority,
+        )
+        self.assertEqual(a5_content_authority, {
+            **_R2_SECURITY_CONTENT_DELTA,
+            **_R2_A5_SECURITY_COMBINED_CONTENT_DELTA,
+        })
+        self.assertEqual(
+            _r2_fixture_content_authorities(
+                _R2_SECURITY_PROFILE, a5_object_authority,
+            ),
+            (
+                {
+                    **_R2_ORDINARY_CONTENT_AUTHORITY,
+                    **_R2_A4_1_ORDINARY_CONTENT_DELTA,
+                },
+                a5_content_authority,
+            ),
+        )
+        for relative in (*a5_content_authority, "README.md"):
+            changed_objects = dict(a5_object_authority)
+            mode, object_type, _object_id = changed_objects[relative]
+            changed_objects[relative] = (mode, object_type, "f" * 40)
+            with self.subTest(a5_immutable_blob=relative), self.assertRaises(
+                AssertionError
+            ):
+                _r2_validate_git_object_authority(
+                    _R2_SECURITY_PROFILE, changed_objects,
+                )
+        ci_policy_substitution = dict(a5_object_authority)
+        ci_policy_substitution["docs/CI_POLICY.md"] = (
+            "100644", "blob",
+            str(_R2_ORDINARY_CONTENT_AUTHORITY["docs/CI_POLICY.md"]["gitBlob"]),
+        )
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_SECURITY_PROFILE, ci_policy_substitution,
+            )
+
+        def profile_fixture(
+            trusted_profile: _R2SourceInventoryProfile,
+        ) -> tuple[
+            tuple[str, ...],
+            Mapping[str, tuple[str, str, str]],
+            list[dict],
+        ]:
+            if trusted_profile is _R2_ORDINARY_PROFILE:
+                return ordinary_paths, ordinary_object_authority, ordinary_all
+            if trusted_profile is _R2_SECURITY_PROFILE:
+                return security_paths, security_object_authority, security_all
+            raise AssertionError("R2 trusted source profile is not exact")
+
+        def counterpart_profile_for(
+            trusted_profile: _R2SourceInventoryProfile,
+        ) -> _R2SourceInventoryProfile:
+            if trusted_profile in (_R2_ORDINARY_PROFILE, _R2_DEV_PROFILE):
+                return _R2_SECURITY_PROFILE
+            if trusted_profile is _R2_SECURITY_PROFILE:
+                return _R2_ORDINARY_PROFILE
+            raise AssertionError("R2 counterpart source profile is not exact")
+
+        wrong_object_authority = dict(ordinary_object_authority)
+        readme_mode, readme_type, _readme_object = wrong_object_authority["README.md"]
+        wrong_object_authority["README.md"] = (
+            readme_mode,
+            readme_type,
+            "f" * 40,
+        )
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_ORDINARY_PROFILE,
+                wrong_object_authority,
+            )
+        test_only_object_authority = dict(ordinary_object_authority)
+        test_mode, test_type, _test_object = test_only_object_authority[
+            _R2_AUTHORIZED_MUTABLE_PATH
+        ]
+        test_only_object_authority[_R2_AUTHORIZED_MUTABLE_PATH] = (
+            test_mode,
+            test_type,
+            "f" * 40,
+        )
+        _r2_validate_git_object_authority(
+            _R2_ORDINARY_PROFILE,
+            test_only_object_authority,
+        )
+        immutable_mode_drift = dict(ordinary_object_authority)
+        immutable_mode_drift["README.md"] = (
+            "100755" if readme_mode == "100644" else "100644",
+            readme_type,
+            _readme_object,
+        )
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_ORDINARY_PROFILE,
+                immutable_mode_drift,
+            )
+        mutable_mode_drift = dict(test_only_object_authority)
+        mutable_mode_drift[_R2_AUTHORIZED_MUTABLE_PATH] = (
+            "100755" if test_mode == "100644" else "100644",
+            test_type,
+            "f" * 40,
+        )
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_ORDINARY_PROFILE,
+                mutable_mode_drift,
+            )
+        with self.assertRaises(AssertionError):
+            _r2_validate_commit_authority(
+                _R2_ORDINARY_PROFILE,
+                head_commit=_R2_ORDINARY_PROFILE.authority_commit,
+                head_tree="f" * 40,
+            )
+
+        def assert_security_plan(candidate_plan: list[dict]) -> None:
+            assert_exact_structural_plan(candidate_plan, security_paths, "all")
+            self.assertEqual(candidate_plan, security_all)
+
+        for mutation in (
+            "incorrect-command-id",
+            "incorrect-insertion-order",
+            "incorrect-protected-target",
+            "incorrect-protected-target-order",
+            "duplicate-command-id",
+            "missing-command",
+            "extra-command",
+            "incorrect-target-reference-count",
+            "unexpected-existing-command-movement",
+            "existing-command-metadata-drift",
+        ):
+            changed_plan = list(security_all)
+            changed_records = list(security_records)
+
+            def mutable_spec(ordinal: int) -> dict:
+                changed_plan[ordinal] = copy.deepcopy(changed_plan[ordinal])
+                return changed_plan[ordinal]
+
+            def refresh_record(ordinal: int) -> None:
+                changed_records[ordinal] = synthetic_record_from_spec(
+                    changed_plan[ordinal]
+                )
+
+            if mutation == "incorrect-command-id":
+                mutable_spec(452)["commandId"] = (
+                    "node-check:backend/src/publicListeningFrontend-substitute.js"
+                )
+                refresh_record(452)
+            elif mutation == "incorrect-insertion-order":
+                changed_plan[452], changed_plan[456] = (
+                    changed_plan[456],
+                    changed_plan[452],
+                )
+                changed_records[452], changed_records[456] = (
+                    changed_records[456],
+                    changed_records[452],
+                )
+            elif mutation == "incorrect-protected-target":
+                mutable_spec(452)["targets"][0]["path"] = (
+                    "backend/src/publicListeningFrontend-substitute.js"
+                )
+                refresh_record(452)
+            elif mutation == "incorrect-protected-target-order":
+                protected_ordinal = security_by_id["tracked-secret-scan"]["ordinal"]
+                protected_spec = mutable_spec(protected_ordinal)
+                added_index = next(
+                    index
+                    for index, target in enumerate(protected_spec["targets"])
+                    if target["path"] == _R2_ADDED_JAVASCRIPT_PATHS[0]
+                )
+                protected_spec["targets"].insert(
+                    0,
+                    protected_spec["targets"].pop(added_index),
+                )
+                refresh_record(protected_ordinal)
+            elif mutation == "duplicate-command-id":
+                mutable_spec(456)["commandId"] = _R2_ADDED_COMMAND_IDS[0]
+                refresh_record(456)
+            elif mutation == "missing-command":
+                changed_plan.pop()
+                changed_records.pop()
+            elif mutation == "extra-command":
+                extra_spec = copy.deepcopy(changed_plan[452])
+                extra_spec["commandId"] = "node-check:unauthorized/extra.js"
+                extra_spec["ordinal"] = len(changed_plan)
+                changed_plan.append(extra_spec)
+                changed_records.append(synthetic_record_from_spec(extra_spec))
+            elif mutation == "incorrect-target-reference-count":
+                mutable_spec(12)["targets"].append(
+                    copy.deepcopy(changed_plan[452]["targets"][0])
+                )
+                refresh_record(12)
+            elif mutation == "unexpected-existing-command-movement":
+                changed_plan[100], changed_plan[101] = (
+                    changed_plan[101],
+                    changed_plan[100],
+                )
+                changed_records[100], changed_records[101] = (
+                    changed_records[101],
+                    changed_records[100],
+                )
+            else:
+                mutable_spec(100)["commandRole"] = "substituted-role"
+                refresh_record(100)
+            with self.subTest(r2_plan_rejection=mutation), self.assertRaises(
+                AssertionError
+            ):
+                assert_security_plan(changed_plan)
+            with self.subTest(r2_production_plan_rejection=mutation):
+                self.assertIn(
+                    "COMMAND-AUTHORITY-MISMATCH",
+                    [
+                        violation["id"]
+                        for violation in ci._command_authority_violations(
+                            "all",
+                            changed_records,
+                            [],
+                            expected_plan=security_all,
+                        )
+                    ],
+                )
+
+        # Source bytes remain bound even when forged records coherently replace
+        # both the target identity and its stdin execution identity.
+        for relative in _R2_A7_SECURITY_A4_CONTENT_DELTA:
+            ordinal = security_by_id[f"node-check:{relative}"]["ordinal"]
+            for field, forged_value in (("size", 1), ("sha256", "0" * 64)):
+                changed_records = list(security_records)
+                record = copy.deepcopy(changed_records[ordinal])
+                changed_records[ordinal] = record
+                record["targets"][0][field] = forged_value
+                execution_field = "executionInputSize" if field == "size" else "executionInputSha256"
+                record[execution_field] = forged_value
+                with self.subTest(r2_content_rejection=relative, field=field):
+                    self.assertIn(
+                        "COMMAND-AUTHORITY-MISMATCH",
+                        [item["id"] for item in ci._command_authority_violations(
+                            "all", changed_records, [], expected_plan=security_all,
+                        )],
+                    )
+
+        security_static = security_structural_plans["static"]
+        security_static_records = [
+            synthetic_record_from_spec(spec) for spec in security_static
+        ]
+
+        def assert_security_static_plan(candidate_plan: list[dict]) -> None:
+            assert_exact_structural_plan(candidate_plan, security_paths, "static")
+            self.assertEqual(candidate_plan, security_static)
+
+        for mutation in (
+            "incorrect-static-command-id",
+            "incorrect-static-insertion-order",
+            "incorrect-static-protected-target",
+        ):
+            changed_static = list(security_static)
+            changed_static_records = list(security_static_records)
+            if mutation == "incorrect-static-command-id":
+                changed_static[443] = copy.deepcopy(changed_static[443])
+                changed_static[443]["commandId"] = (
+                    "node-check:backend/src/publicListeningFrontend-substitute.js"
+                )
+                changed_static_records[443] = synthetic_record_from_spec(
+                    changed_static[443]
+                )
+            elif mutation == "incorrect-static-insertion-order":
+                changed_static[443], changed_static[447] = (
+                    changed_static[447],
+                    changed_static[443],
+                )
+                changed_static_records[443], changed_static_records[447] = (
+                    changed_static_records[447],
+                    changed_static_records[443],
+                )
+            else:
+                changed_static[443] = copy.deepcopy(changed_static[443])
+                changed_static[443]["targets"][0]["path"] = (
+                    "backend/src/publicListeningFrontend-substitute.js"
+                )
+                changed_static_records[443] = synthetic_record_from_spec(
+                    changed_static[443]
+                )
+            with self.subTest(r2_static_plan_rejection=mutation), self.assertRaises(
+                AssertionError
+            ):
+                assert_security_static_plan(changed_static)
+            with self.subTest(r2_production_static_plan_rejection=mutation):
+                self.assertIn(
+                    "COMMAND-AUTHORITY-MISMATCH",
+                    [
+                        violation["id"]
+                        for violation in ci._command_authority_violations(
+                            "static",
+                            changed_static_records,
+                            [],
+                            expected_plan=security_static,
+                        )
+                    ],
+                )
+
+        def assert_security_records_rejected(records: list[dict]) -> None:
+            _admitted, position_errors = ci._preflight_command_record_positions(
+                records,
+                security_all,
+            )
+            missing_ids, extra_ids, duplicate_ids = ci.command_id_set_differences(
+                security_all,
+                records,
+            )
+            self.assertTrue(
+                position_errors or missing_ids or extra_ids or duplicate_ids
+            )
+
+        for mutation in (
+            "missing-record",
+            "extra-record",
+            "incorrect-record-id",
+            "incorrect-record-order",
+            "incorrect-record-ordinal",
+            "incorrect-record-target",
+            "incorrect-record-target-reference-count",
+        ):
+            changed_records = list(security_records)
+
+            def mutable_record(ordinal: int) -> dict:
+                changed_records[ordinal] = copy.deepcopy(changed_records[ordinal])
+                return changed_records[ordinal]
+
+            if mutation == "missing-record":
+                changed_records.pop()
+            elif mutation == "extra-record":
+                extra_record = copy.deepcopy(changed_records[452])
+                extra_record["commandId"] = "node-check:unauthorized/extra.js"
+                extra_record["ordinal"] = len(changed_records)
+                changed_records.append(extra_record)
+            elif mutation == "incorrect-record-id":
+                mutable_record(452)["commandId"] = (
+                    "node-check:backend/src/publicListeningFrontend-substitute.js"
+                )
+            elif mutation == "incorrect-record-order":
+                changed_records[452], changed_records[456] = (
+                    changed_records[456],
+                    changed_records[452],
+                )
+            elif mutation == "incorrect-record-ordinal":
+                mutable_record(452)["ordinal"] = 999
+            elif mutation == "incorrect-record-target":
+                mutable_record(452)["targets"][0]["path"] = (
+                    "backend/src/publicListeningFrontend-substitute.js"
+                )
+            else:
+                mutable_record(12)["targets"].append(
+                    copy.deepcopy(changed_records[452]["targets"][0])
+                )
+            with self.subTest(r2_record_rejection=mutation):
+                assert_security_records_rejected(changed_records)
+
         command_classes = sorted({spec["commandClass"] for spec in plan})
         target_universe = {
             target["path"] for spec in plan for target in spec["targets"]
         }
         target_reference_count = sum(len(spec["targets"]) for spec in plan)
-        self.assertEqual(len(plan), 705)
+        self.assertEqual(len(plan), source_profile.all_command_count)
         self.assertEqual(len(command_classes), 16)
         # The dedicated W702 authority module adds one protected target and
-        # 22 references; the 705 commands and 476-test inventory are unchanged.
+        # 22 references; the 476-test inventory is unchanged in both R2 profiles.
         # The G2 security policy adds one protected target and 21 references.
-        # Branch Governance adds one protected target and 21 references.
-        self.assertEqual(len(target_universe), 915)
-        self.assertEqual(target_reference_count, 19961)
+        self.assertEqual(target_universe, set(immutable_source_paths))
+        self.assertEqual(len(target_universe), source_profile.path_count)
+        self.assertEqual(target_reference_count, source_profile.target_reference_count)
         self.assertTrue({
             ".github/SECURITY.md",
             "CONTRIBUTING.md",
-            "docs/BRANCH_GOVERNANCE.md",
             "developer/tests/ci/backend_canonical_portable_result.py",
             "developer/tests/ci/test_backend_canonical_portable_result.py",
             "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md",
@@ -5841,13 +12022,17 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
         ]
         self.assertEqual(len(message_origin_commands), 1)
         message_origin_command = message_origin_commands[0]
+        late_ordinals = dict(source_profile.late_all_ordinals)
         trusted_node = tools["node"]
         expected_message_origin_argv = [
             trusted_node,
             "--test",
             ci.MESSAGE_ORIGIN_SECURITY_GUARD,
         ]
-        self.assertEqual(message_origin_command["ordinal"], 700)
+        self.assertEqual(
+            message_origin_command["ordinal"],
+            late_ordinals["frontend-security:messageOriginGuard.test.js"],
+        )
         self.assertEqual(message_origin_command["commandClass"], "frontend-security")
         self.assertEqual(message_origin_command["commandRole"], "observation-producing")
         self.assertTrue(message_origin_command["required"])
@@ -5895,10 +12080,18 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
         message_origin_route = " ".join(expected_message_origin_argv[1:]).casefold()
         for token in forbidden_route_tokens:
             self.assertNotIn(token, message_origin_route)
-        self.assertEqual(plan[699]["commandId"], "frontend-security:vocabSessionExportGuard.test.js")
-        self.assertEqual(plan[701]["commandId"], "backend-canonical")
+        self.assertEqual(
+            plan[late_ordinals["frontend-security:vocabSessionExportGuard.test.js"]][
+                "commandId"
+            ],
+            "frontend-security:vocabSessionExportGuard.test.js",
+        )
+        self.assertEqual(
+            plan[late_ordinals["backend-canonical"]]["commandId"],
+            "backend-canonical",
+        )
         records = [synthetic_record_from_spec(spec) for spec in plan]
-        backend_command = plan[701]
+        backend_command = plan[late_ordinals["backend-canonical"]]
         self.assertEqual(backend_command["commandClass"], "backend-canonical")
         self.assertEqual(backend_command["profile"], "all")
         self.assertEqual(backend_command["platform"], "ubuntu")
@@ -6170,122 +12363,164 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
             "queueOverflow": False,
             "mutationEventCount": 0,
         }
-        for spec, record in zip(plan, records):
-            if spec["commandId"] == "tracked-secret-scan":
-                record["fileScans"] = [
-                    {
-                        "path": target["path"],
-                        "fileSize": int(target["size"] or 0),
-                        "classification": "text-scanned",
-                        "scannedBytes": int(target["size"] or 0),
-                        "rawBytesScanned": int(target["size"] or 0),
-                        "encodingViewsApplied": [
-                            "raw-bytes",
-                            *ci.UTF16_ASCII_CREDENTIAL_VIEWS,
-                        ],
-                        "utf16LeDecodedUnits": 0,
-                        "utf16BeDecodedUnits": 0,
-                        "patternFamiliesApplied": list(
-                            ci.SECRET_SCAN_PATTERN_FAMILIES
-                        ),
-                        "hitCount": 0,
+        def enrich_live_shaped_records(
+            selected_plan: list[dict],
+            selected_records: list[dict],
+            *,
+            special_message_record: dict | None = None,
+            special_message_observation: dict | None = None,
+        ) -> list[dict]:
+            selected_observations: list[dict] = []
+            for spec, record in zip(selected_plan, selected_records):
+                if spec["commandId"] == "tracked-secret-scan":
+                    record["fileScans"] = [
+                        {
+                            "path": target["path"],
+                            "fileSize": int(target["size"] or 0),
+                            "classification": "text-scanned",
+                            "scannedBytes": int(target["size"] or 0),
+                            "rawBytesScanned": int(target["size"] or 0),
+                            "encodingViewsApplied": [
+                                "raw-bytes",
+                                *ci.UTF16_ASCII_CREDENTIAL_VIEWS,
+                            ],
+                            "utf16LeDecodedUnits": 0,
+                            "utf16BeDecodedUnits": 0,
+                            "patternFamiliesApplied": list(
+                                ci.SECRET_SCAN_PATTERN_FAMILIES
+                            ),
+                            "hitCount": 0,
+                        }
+                        for target in spec["targets"]
+                    ]
+                if spec["toolRole"] in ci.DEPENDENCY_BACKED_TOOL_ROLES:
+                    record.update(
+                        {
+                            "dependencyBacked": True,
+                            "runtimeClosureDigest": "4" * 64,
+                            "dependencyClosureDigest": "5" * 64,
+                            "nodePath": [],
+                            "resolvedTestRunnerEntrypoint": record[
+                                "resolvedExecutablePath"
+                            ],
+                            "resolvedTestRunnerSha256": record[
+                                "resolvedExecutableSha256"
+                            ],
+                            "closureWatcherActive": True,
+                            "closureMutationState": "clean",
+                            "runtimeClosureGuard": copy.deepcopy(closure_guard),
+                        }
+                    )
+                elif (
+                    spec["commandId"]
+                    == "frontend-security:messageOriginGuard.test.js"
+                ):
+                    record["dependencyBacked"] = False
+                observation_kinds = ci._source_observation_kinds(spec)
+                self.assertLessEqual(len(observation_kinds), 1)
+                if observation_kinds and record is not special_message_record:
+                    record["diagnosticPreview"] = (
+                        "live-shaped bounded diagnostic" * 8
+                    )
+                if not observation_kinds:
+                    continue
+                if record is special_message_record:
+                    self.assertIsNotNone(special_message_observation)
+                    selected_observations.append(
+                        copy.deepcopy(special_message_observation)
+                    )
+                    continue
+                observation_kind = next(iter(observation_kinds))
+                if observation_kind == "static-producer-v1":
+                    result_name = "live-shaped-static-suite"
+                    source_result_id = result_name
+                    source_path = ci.STATIC_SUITE_RELATIVE_PATH
+                    raw_fields = {
+                        "name": result_name,
+                        "status": "pass",
+                        "detail": {"fixture": "live-shaped"},
                     }
-                    for target in spec["targets"]
-                ]
-            if spec["toolRole"] in ci.DEPENDENCY_BACKED_TOOL_ROLES:
-                record.update(
-                    {
-                        "dependencyBacked": True,
-                        "runtimeClosureDigest": "4" * 64,
-                        "dependencyClosureDigest": "5" * 64,
-                        "nodePath": [],
-                        "resolvedTestRunnerEntrypoint": record[
-                            "resolvedExecutablePath"
-                        ],
-                        "resolvedTestRunnerSha256": record[
-                            "resolvedExecutableSha256"
-                        ],
-                        "closureWatcherActive": True,
-                        "closureMutationState": "clean",
-                        "runtimeClosureGuard": copy.deepcopy(closure_guard),
-                    }
-                )
-            elif (
-                spec["commandId"]
-                == "frontend-security:messageOriginGuard.test.js"
-            ):
-                record["dependencyBacked"] = False
-            observation_kinds = ci._source_observation_kinds(spec)
-            self.assertLessEqual(len(observation_kinds), 1)
-            if observation_kinds and record is not message_origin_record:
-                record["diagnosticPreview"] = "live-shaped bounded diagnostic" * 8
-            if not observation_kinds:
-                continue
-            if record is message_origin_record:
-                observations.append(copy.deepcopy(message_origin_observation))
-                continue
-            observation_kind = next(iter(observation_kinds))
-            if observation_kind == "static-producer-v1":
-                result_name = "live-shaped-static-suite"
-                source_result_id = result_name
-                source_path = ci.STATIC_SUITE_RELATIVE_PATH
-                raw_fields = {
-                    "name": result_name,
-                    "status": "pass",
-                    "detail": {"fixture": "live-shaped"},
-                }
-            elif observation_kind == "process-output-v1":
-                if spec["commandClass"] == "direct-syntax":
-                    source_result_id = spec["commandId"].removeprefix("node-check:")
-                    source_path = source_result_id
-                elif spec["commandClass"] == "learner-focused":
-                    source_result_id = "command:learner-focused-runtime"
-                    source_path = "developer/tests/js/learnerPalette.test.js"
-                elif spec["commandClass"] == "frontend-security":
-                    source_path = next(
-                        relative
-                        for relative in (
-                            *ci.SECURITY_GUARD_FILES,
-                            ci.MESSAGE_ORIGIN_SECURITY_GUARD,
+                elif observation_kind == "process-output-v1":
+                    if spec["commandClass"] == "direct-syntax":
+                        source_result_id = spec["commandId"].removeprefix(
+                            "node-check:"
                         )
-                        if Path(relative).name
-                        == spec["commandId"].removeprefix("frontend-security:")
-                    )
-                    source_result_id = f"file:{source_path}"
-                elif spec["commandClass"] == "backend-canonical":
-                    source_result_id = backend_scope
-                    source_path = "backend/package.json"
+                        source_path = source_result_id
+                    elif spec["commandClass"] == "learner-focused":
+                        source_result_id = "command:learner-focused-runtime"
+                        source_path = "developer/tests/js/learnerPalette.test.js"
+                    elif spec["commandClass"] == "frontend-security":
+                        source_path = next(
+                            relative
+                            for relative in (
+                                *ci.SECURITY_GUARD_FILES,
+                                ci.MESSAGE_ORIGIN_SECURITY_GUARD,
+                            )
+                            if Path(relative).name
+                            == spec["commandId"].removeprefix(
+                                "frontend-security:"
+                            )
+                        )
+                        source_result_id = f"file:{source_path}"
+                    elif spec["commandClass"] == "backend-canonical":
+                        source_result_id = backend_scope
+                        source_path = "backend/package.json"
+                    else:
+                        self.fail(
+                            "unexpected process observation class: "
+                            f"{spec['commandClass']}"
+                        )
+                    raw_fields = {
+                        "executed": True,
+                        "exitCode": 0,
+                        "stdout": "live-shaped process observation",
+                        "stderr": "",
+                        "error": None,
+                    }
+                elif observation_kind == "standalone-membership-v1":
+                    source_path = "js/siteContent.js"
+                    source_result_id = f"membership:index.html::{source_path}"
+                    raw_fields = {"relative": source_path, "missing": False}
                 else:
-                    self.fail(
-                        f"unexpected process observation class: {spec['commandClass']}"
-                    )
-                raw_fields = {
-                    "executed": True,
-                    "exitCode": 0,
-                    "stdout": "live-shaped process observation",
-                    "stderr": "",
-                    "error": None,
-                }
-            elif observation_kind == "standalone-membership-v1":
-                source_path = "js/siteContent.js"
-                source_result_id = f"membership:index.html::{source_path}"
-                raw_fields = {"relative": source_path, "missing": False}
-            else:
-                self.fail(f"unexpected observation kind: {observation_kind}")
-            raw = ci.make_raw_observation(
-                spec["commandId"],
-                spec["ordinal"],
-                0,
-                observation_kind,
-                source_result_id,
-                source_path,
-                raw_fields,
-                ci.command_output_digest(record),
-            )
-            record["producerObservations"].append(raw)
-            observations.append(
-                {"commandId": spec["commandId"], "rawObservation": raw}
-            )
+                    self.fail(f"unexpected observation kind: {observation_kind}")
+                raw = ci.make_raw_observation(
+                    spec["commandId"],
+                    spec["ordinal"],
+                    0,
+                    observation_kind,
+                    source_result_id,
+                    source_path,
+                    raw_fields,
+                    ci.command_output_digest(record),
+                )
+                record["producerObservations"].append(raw)
+                selected_observations.append(
+                    {"commandId": spec["commandId"], "rawObservation": raw}
+                )
+            return selected_observations
+
+        observations = enrich_live_shaped_records(
+            plan,
+            records,
+            special_message_record=message_origin_record,
+            special_message_observation=message_origin_observation,
+        )
+        counterpart_profile = counterpart_profile_for(source_profile)
+        (
+            counterpart_paths,
+            counterpart_object_authority,
+            counterpart_plan,
+        ) = profile_fixture(counterpart_profile)
+        if counterpart_profile is _R2_SECURITY_PROFILE:
+            counterpart_records = security_records
+        else:
+            counterpart_records = [
+                synthetic_record_from_spec(spec) for spec in counterpart_plan
+            ]
+        counterpart_observations = enrich_live_shaped_records(
+            counterpart_plan,
+            counterpart_records,
+        )
         runner = fake_runner(baseline)
         runner.profile = "all"
         runner.platform = "ubuntu"
@@ -6355,7 +12590,7 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
                 "dependencyMemberCount": "0",
             }
         )
-        for record in records:
+        for record in (*records, *counterpart_records):
             if record.get("dependencyBacked") is True:
                 record["runtimeClosureDigest"] = runtime_digest
                 record["dependencyClosureDigest"] = dependency_digest
@@ -6364,16 +12599,43 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
             runner.command_plan_digest,
             platform_name="ubuntu",
         )
+        counterpart_plan_digest = ci.command_plan_digest(counterpart_plan)
+        counterpart_execution_binding = synthetic_execution_binding(
+            "all",
+            counterpart_plan_digest,
+            platform_name="ubuntu",
+        )
+        counterpart_runner = fake_runner(baseline)
+        counterpart_runner.profile = "all"
+        counterpart_runner.platform = "ubuntu"
+        counterpart_runner.command_plan = counterpart_plan
+        counterpart_runner.command_results = counterpart_records
+        counterpart_runner.observations = counterpart_observations
+        counterpart_runner.completed_classes = set()
+        counterpart_runner.command_plan_digest = counterpart_plan_digest
+        counterpart_runner.runtime = copy.deepcopy(runner.runtime)
+        counterpart_runner.runtime_closure_document = copy.deepcopy(
+            runner.runtime_closure_document
+        )
+        counterpart_runner.runtime_closure_guard_evidence = copy.deepcopy(
+            runner.runtime_closure_guard_evidence
+        )
+        counterpart_runner.execution_binding = counterpart_execution_binding
+        ci.finalize_evidence_transcript(counterpart_runner)
         with tempfile.TemporaryDirectory(prefix="ci-scale-evidence-") as temp_dir:
             repo = Path(temp_dir)
             output = repo / ".ci-results"
             ci.create_fresh_evidence_root(output, repo_root=repo)
             independent_results: list[list[str]] = []
+            independently_verified_plan_digests: list[str] = []
             independent_verify = ci.verify_evidence_file_set
 
             def tracked_independent_verify(*args, **kwargs):
                 result = independent_verify(*args, **kwargs)
                 independent_results.append(result)
+                independently_verified_plan_digests.append(
+                    ci.command_plan_digest(kwargs["expected_command_plan"])
+                )
                 return result
 
             with mock.patch.object(
@@ -6388,6 +12650,10 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
                     evidence_authority_root=repo,
                 )
             self.assertEqual(independent_results, [[]])
+            self.assertEqual(
+                independently_verified_plan_digests,
+                [runner.command_plan_digest],
+            )
             data = (output / "command-results.json").read_bytes()
             self.assertLess(len(data), ci.MAX_COMMAND_RESULTS_JSON_BYTES)
             document = ci.strict_json_loads(data)
@@ -6401,12 +12667,756 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
                         if item.get("id") == "COMMAND-RESULT-JSON-LIMIT"
                     )
                 )
+            counterpart_evidence_records = [
+                ci._compact_command_record_for_evidence(record)
+                for record in counterpart_runner.command_results
+            ]
+            self.assertEqual(
+                ci._command_authority_violations(
+                    "all",
+                    counterpart_evidence_records,
+                    [],
+                    expected_plan=counterpart_plan,
+                ),
+                [],
+            )
+            counterpart_binding_errors: list[str] = []
+            ci._validate_execution_binding(
+                counterpart_runner.execution_binding,
+                ci.execution_binding_digest(
+                    counterpart_runner.execution_binding
+                ),
+                label=f"{counterpart_profile.name}-command-results",
+                errors=counterpart_binding_errors,
+            )
+            counterpart_binding_errors.extend(
+                ci.authorization_context_binding_errors(
+                    counterpart_runner.authorization_context_binding,
+                    counterpart_runner.authorization_context_binding_digest,
+                    execution_binding=counterpart_runner.execution_binding,
+                )
+            )
+            self.assertEqual(counterpart_binding_errors, [])
+            counterpart_record_errors: list[str] = []
+            counterpart_observation_errors: list[str] = []
+            for ordinal, record in enumerate(counterpart_evidence_records):
+                ci._validate_command_record(
+                    record,
+                    ordinal,
+                    counterpart_record_errors,
+                    expected_record=counterpart_plan[ordinal],
+                )
+                for observation_ordinal, raw in enumerate(
+                    record["producerObservations"]
+                ):
+                    counterpart_observation_errors.extend(
+                        ci._validate_raw_observation(
+                            raw,
+                            label=(
+                                f"{counterpart_profile.name}-command-results.records"
+                                f"[{ordinal}].producerObservations"
+                                f"[{observation_ordinal}]"
+                            ),
+                            source=record,
+                        )
+                    )
+            self.assertEqual(counterpart_record_errors, [])
+            self.assertEqual(counterpart_observation_errors, [])
+            counterpart_document = dict(document)
+            counterpart_document.update({
+                "runtime": {
+                    key: str(value)
+                    for key, value in counterpart_runner.runtime.items()
+                },
+                "executionBinding": counterpart_runner.execution_binding,
+                "executionBindingDigest": ci.execution_binding_digest(
+                    counterpart_runner.execution_binding
+                ),
+                "authorizationContextBinding": (
+                    counterpart_runner.authorization_context_binding
+                ),
+                "authorizationContextBindingDigest": (
+                    counterpart_runner.authorization_context_binding_digest
+                ),
+                "records": counterpart_evidence_records,
+                "observations": [],
+                "completedCommandClasses": sorted(
+                    counterpart_runner.completed_classes
+                ),
+                "expectedCompletedCommandClasses": list(
+                    counterpart_runner.expected_completed_command_classes
+                ),
+                "actualCompletedCommandClasses": list(
+                    counterpart_runner.actual_completed_command_classes
+                ),
+                "expectedCompletedCommandClassSetDigest": (
+                    counterpart_runner.expected_completed_command_class_set_digest
+                ),
+                "completedCommandClassSetDigest": (
+                    counterpart_runner.completed_command_class_set_digest
+                ),
+                "producerObservationCount": (
+                    counterpart_runner.producer_observation_count
+                ),
+                "producerObservationUniverseDigest": (
+                    counterpart_runner.producer_observation_universe_digest
+                ),
+                "producerTranscriptDigest": (
+                    counterpart_runner.producer_transcript_digest
+                ),
+                "missingCommandIds": list(
+                    counterpart_runner.missing_command_ids
+                ),
+                "extraCommandIds": list(counterpart_runner.extra_command_ids),
+                "duplicateCommandIds": list(
+                    counterpart_runner.duplicate_command_ids
+                ),
+                "commandPlanDigest": counterpart_runner.command_plan_digest,
+                "commandAuthority": ci._portable_command_plan_value(
+                    counterpart_plan
+                ),
+                "runtimeDependencyClosure": copy.deepcopy(
+                    counterpart_runner.runtime_closure_document
+                ),
+                "runtimeDependencyGuard": copy.deepcopy(
+                    counterpart_runner.runtime_closure_guard_evidence
+                ),
+            })
+            counterpart_data = ci._json_bytes(counterpart_document)
+            self.assertLess(
+                len(counterpart_data),
+                ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+            )
+            counterpart_document = ci.strict_json_loads(
+                counterpart_data,
+                label=f"{counterpart_profile.name} counterpart command evidence",
+            )
+            profile_documents = {
+                source_profile.name: document,
+                counterpart_profile.name: counterpart_document,
+            }
+            profile_serialized_documents = {
+                source_profile.name: data,
+                counterpart_profile.name: counterpart_data,
+            }
+            profile_producer_plans = {
+                source_profile.name: plan,
+                counterpart_profile.name: counterpart_plan,
+            }
+
+            if source_profile is _R2_DEV_PROFILE:
+                # Persist the historical Ordinary fixture separately. The live
+                # staging transcript above still covers all 917 actual targets.
+                ordinary_records = [synthetic_record_from_spec(spec) for spec in ordinary_all]
+                ordinary_observations = enrich_live_shaped_records(ordinary_all, ordinary_records)
+                for record in ordinary_records:
+                    if record.get("dependencyBacked") is True:
+                        record["runtimeClosureDigest"] = runtime_digest
+                        record["dependencyClosureDigest"] = dependency_digest
+                ordinary_runner = fake_runner(baseline)
+                ordinary_runner.profile = "all"
+                ordinary_runner.platform = "ubuntu"
+                ordinary_runner.command_plan = ordinary_all
+                ordinary_runner.command_results = ordinary_records
+                ordinary_runner.observations = ordinary_observations
+                ordinary_runner.completed_classes = set()
+                ordinary_runner.command_plan_digest = ci.command_plan_digest(ordinary_all)
+                ordinary_runner.runtime = copy.deepcopy(runner.runtime)
+                ordinary_runner.runtime_closure_document = copy.deepcopy(runner.runtime_closure_document)
+                ordinary_runner.runtime_closure_guard_evidence = copy.deepcopy(runner.runtime_closure_guard_evidence)
+                ordinary_runner.execution_binding = synthetic_execution_binding(
+                    "all", ordinary_runner.command_plan_digest, platform_name="ubuntu",
+                )
+                ordinary_repo = repo / "ordinary"
+                ordinary_repo.mkdir()
+                ordinary_output = ordinary_repo / ".ci-results"
+                ci.create_fresh_evidence_root(ordinary_output, repo_root=ordinary_repo)
+                ci.write_evidence(
+                    ordinary_runner, empty_comparison(), output_dir=ordinary_output,
+                    evidence_authority_root=ordinary_repo,
+                )
+                ordinary_data = (ordinary_output / "command-results.json").read_bytes()
+                self.assertLess(len(ordinary_data), ci.MAX_COMMAND_RESULTS_JSON_BYTES)
+                profile_documents[_R2_ORDINARY_PROFILE.name] = ci.strict_json_loads(ordinary_data)
+                profile_serialized_documents[_R2_ORDINARY_PROFILE.name] = ordinary_data
+                profile_producer_plans[_R2_ORDINARY_PROFILE.name] = ordinary_all
+
+            def independently_reloaded_claims(
+                serialized: bytes,
+                expected_plan: list[dict],
+                *,
+                label: str,
+            ) -> tuple[dict, dict[str, object], set[str]]:
+                reloaded = ci.strict_json_loads(serialized, label=label)
+                valid_records, positional_errors = (
+                    ci._preflight_command_record_positions(
+                        reloaded["records"],
+                        expected_plan,
+                    )
+                )
+                self.assertEqual(positional_errors, [])
+                if valid_records is None:
+                    self.fail(f"{label} did not retain a valid record sequence")
+                expected_plan_digest = ci.command_plan_digest(expected_plan)
+                expected_classes = ci.expected_completed_command_classes(
+                    expected_plan
+                )
+                actual_classes = ci.actual_completed_command_classes(
+                    expected_plan,
+                    valid_records,
+                )
+                missing_ids, extra_ids, duplicate_ids = (
+                    ci.command_id_set_differences(
+                        expected_plan,
+                        valid_records,
+                    )
+                )
+                independently_derived: dict[str, object] = {
+                    "commandAuthority": ci._portable_command_plan_value(
+                        expected_plan
+                    ),
+                    "commandPlanDigest": expected_plan_digest,
+                    "expectedCompletedCommandClasses": expected_classes,
+                    "actualCompletedCommandClasses": actual_classes,
+                    "completedCommandClasses": actual_classes,
+                    "expectedCompletedCommandClassSetDigest": (
+                        ci.completed_command_class_set_digest(expected_classes)
+                    ),
+                    "completedCommandClassSetDigest": (
+                        ci.completed_command_class_set_digest(actual_classes)
+                    ),
+                    "producerObservationCount": sum(
+                        len(record.get("producerObservations", []))
+                        for record in valid_records
+                        if isinstance(
+                            record.get("producerObservations", []),
+                            list,
+                        )
+                    ),
+                    "producerObservationUniverseDigest": (
+                        ci.producer_observation_universe_digest(valid_records)
+                    ),
+                    "producerTranscriptDigest": ci.producer_transcript_digest(
+                        expected_plan_digest,
+                        valid_records,
+                        actual_classes,
+                    ),
+                    "missingCommandIds": missing_ids,
+                    "extraCommandIds": extra_ids,
+                    "duplicateCommandIds": duplicate_ids,
+                }
+                mismatches = {
+                    field_name
+                    for field_name, expected_value in independently_derived.items()
+                    if reloaded.get(field_name) != expected_value
+                }
+                return reloaded, independently_derived, mismatches
+
+            def serialize_mutated_claim(
+                mutable_document: dict,
+                field_name: str,
+                replacement: object,
+            ) -> bytes:
+                original = mutable_document[field_name]
+                mutable_document[field_name] = replacement
+                try:
+                    serialized = ci._json_bytes(mutable_document)
+                finally:
+                    mutable_document[field_name] = original
+                self.assertLess(
+                    len(serialized),
+                    ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+                )
+                return serialized
+
+            def unrelated_digest(original: str) -> str:
+                zero_digest = "sha256:" + "0" * 64
+                return (
+                    zero_digest
+                    if original != zero_digest
+                    else "sha256:" + "1" * 64
+                )
+
+            for direction_source_profile in (
+                _R2_ORDINARY_PROFILE,
+                _R2_SECURITY_PROFILE,
+            ):
+                direction_counterpart_profile = counterpart_profile_for(
+                    direction_source_profile
+                )
+                (
+                    direction_source_paths,
+                    direction_source_objects,
+                    direction_source_plan,
+                ) = profile_fixture(direction_source_profile)
+                (
+                    direction_counterpart_paths,
+                    direction_counterpart_objects,
+                    direction_counterpart_plan,
+                ) = profile_fixture(direction_counterpart_profile)
+                direction_counterpart_producer_plan = profile_producer_plans[
+                    direction_counterpart_profile.name
+                ]
+                if direction_counterpart_profile is source_profile:
+                    independently_rebuilt_counterpart_plan = (
+                        build_structural_plan(
+                            "all", direction_counterpart_paths
+                        )
+                    )
+                else:
+                    with (
+                        mock.patch.object(
+                            ci,
+                            "_target_authority",
+                            side_effect=structural_target_authority,
+                        ),
+                        mock.patch.object(
+                            ci,
+                            "_node_stdin_parser_mode",
+                            side_effect=structural_parser_mode,
+                        ),
+                    ):
+                        active_execution_authority = (
+                            ordinary_execution_authority
+                            if direction_counterpart_profile
+                            is _R2_ORDINARY_PROFILE
+                            else security_execution_authority
+                        )
+                        independently_rebuilt_counterpart_plan = (
+                            build_structural_plan(
+                                "all",
+                                direction_counterpart_paths,
+                            )
+                        )
+                self.assertIsNot(
+                    independently_rebuilt_counterpart_plan,
+                    direction_counterpart_producer_plan,
+                )
+                self.assertEqual(
+                    independently_rebuilt_counterpart_plan,
+                    direction_counterpart_producer_plan,
+                )
+                direction_label = (
+                    f"{direction_source_profile.name}->"
+                    f"{direction_counterpart_profile.name}"
+                )
+                positive_complete = False
+                with self.subTest(
+                    r2_profile_direction=direction_label,
+                    case="independent-positive",
+                ):
+                    self.assertIs(
+                        _r2_profile_for_paths(direction_source_paths),
+                        direction_source_profile,
+                    )
+                    self.assertIs(
+                        _r2_bind_source_paths(
+                            immutable_tree_paths=direction_source_paths,
+                            runner_candidate_paths=direction_source_paths,
+                        ),
+                        direction_source_profile,
+                    )
+                    _r2_validate_git_object_authority(
+                        direction_source_profile,
+                        direction_source_objects,
+                    )
+                    self.assertIs(
+                        _r2_profile_for_paths(direction_counterpart_paths),
+                        direction_counterpart_profile,
+                    )
+                    self.assertIs(
+                        _r2_bind_source_paths(
+                            immutable_tree_paths=direction_counterpart_paths,
+                            runner_candidate_paths=direction_counterpart_paths,
+                        ),
+                        direction_counterpart_profile,
+                    )
+                    _r2_validate_git_object_authority(
+                        direction_counterpart_profile,
+                        direction_counterpart_objects,
+                    )
+                    selected_ordinary, selected_security = (
+                        _r2_counterpart_inventories(direction_source_paths)
+                    )
+                    self.assertEqual(selected_ordinary, ordinary_paths)
+                    self.assertEqual(selected_security, security_paths)
+                    selected_source_paths = (
+                        selected_ordinary
+                        if direction_source_profile is _R2_ORDINARY_PROFILE
+                        else selected_security
+                    )
+                    selected_counterpart_paths = (
+                        selected_security
+                        if direction_source_profile is _R2_ORDINARY_PROFILE
+                        else selected_ordinary
+                    )
+                    self.assertEqual(
+                        direction_source_paths,
+                        selected_source_paths,
+                    )
+                    self.assertEqual(
+                        direction_counterpart_paths,
+                        selected_counterpart_paths,
+                    )
+                    self.assertIsNot(
+                        direction_source_profile,
+                        direction_counterpart_profile,
+                    )
+                    assert_exact_structural_plan(
+                        direction_source_plan,
+                        direction_source_paths,
+                        "all",
+                    )
+                    assert_exact_structural_plan(
+                        direction_counterpart_plan,
+                        direction_counterpart_paths,
+                        "all",
+                    )
+                    assert_exact_structural_plan(
+                        independently_rebuilt_counterpart_plan,
+                        direction_counterpart_paths,
+                        "all",
+                    )
+                    counterpart_reloaded, independently_derived, mismatches = (
+                        independently_reloaded_claims(
+                            profile_serialized_documents[
+                                direction_counterpart_profile.name
+                            ],
+                            independently_rebuilt_counterpart_plan,
+                            label=(
+                                f"{direction_label} independently reloaded "
+                                "counterpart command evidence"
+                            ),
+                        )
+                    )
+                    self.assertEqual(mismatches, set())
+                    self.assertEqual(
+                        counterpart_reloaded,
+                        profile_documents[direction_counterpart_profile.name],
+                    )
+                    self.assertEqual(
+                        len(counterpart_reloaded["records"]),
+                        direction_counterpart_profile.all_command_count,
+                    )
+                    self.assertEqual(
+                        [
+                            record["commandId"]
+                            for record in counterpart_reloaded["records"]
+                        ],
+                        [
+                            spec["commandId"]
+                            for spec in independently_rebuilt_counterpart_plan
+                        ],
+                    )
+                    self.assertEqual(
+                        counterpart_reloaded["commandAuthority"],
+                        independently_derived["commandAuthority"],
+                    )
+                    self.assertEqual(
+                        ci._command_authority_violations(
+                            "all",
+                            counterpart_reloaded["records"],
+                            [],
+                            expected_plan=independently_rebuilt_counterpart_plan,
+                        ),
+                        [],
+                    )
+                    self.assertEqual(
+                        {
+                            target["path"]
+                            for record in counterpart_reloaded["records"]
+                            for target in record["targets"]
+                        },
+                        set(direction_counterpart_paths),
+                    )
+                    self.assertEqual(
+                        sum(
+                            len(record["targets"])
+                            for record in counterpart_reloaded["records"]
+                        ),
+                        direction_counterpart_profile.target_reference_count,
+                    )
+                    compact_protected_records = [
+                        record
+                        for record in counterpart_reloaded["records"]
+                        if record["executionInputMode"]
+                        == "PROTECTED-TARGET-BUNDLE"
+                    ]
+                    self.assertTrue(compact_protected_records)
+                    for record in compact_protected_records:
+                        self.assertEqual(record["executionInputs"], [])
+                        for field_name in (
+                            ci._PROTECTED_BUNDLE_DUPLICATE_ARRAY_FIELDS
+                        ):
+                            self.assertEqual(
+                                record["protectedTargetBundle"][field_name],
+                                [],
+                            )
+                    positive_complete = True
+
+                if not positive_complete:
+                    del independently_rebuilt_counterpart_plan
+                    continue
+                persisted_counterpart = counterpart_reloaded
+                del counterpart_reloaded
+                del compact_protected_records
+                changed_record = next(
+                    record
+                    for record in persisted_counterpart["records"]
+                    if record["commandId"] == "baseline-schema"
+                )
+                original_stdout_digest = changed_record["stdoutSha256"]
+                changed_stdout_digest = (
+                    "0" * 64
+                    if original_stdout_digest != "0" * 64
+                    else "1" * 64
+                )
+                changed_record["stdoutSha256"] = changed_stdout_digest
+                try:
+                    changed_record_data = ci._json_bytes(persisted_counterpart)
+                finally:
+                    changed_record["stdoutSha256"] = original_stdout_digest
+                self.assertLess(
+                    len(changed_record_data),
+                    ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+                )
+                changed_control_complete = False
+                with self.subTest(
+                    r2_profile_direction=direction_label,
+                    case="changed-record-copied-transcript",
+                ):
+                    changed_record_document = ci.strict_json_loads(
+                        changed_record_data,
+                        label=f"{direction_label} changed persisted record",
+                    )
+                    changed_valid_records, changed_position_errors = (
+                        ci._preflight_command_record_positions(
+                            changed_record_document["records"],
+                            independently_rebuilt_counterpart_plan,
+                        )
+                    )
+                    self.assertEqual(changed_position_errors, [])
+                    if changed_valid_records is None:
+                        self.fail(
+                            f"{direction_label} changed record sequence is invalid"
+                        )
+                    changed_actual_classes = (
+                        ci.actual_completed_command_classes(
+                            independently_rebuilt_counterpart_plan,
+                            changed_valid_records,
+                        )
+                    )
+                    self.assertEqual(
+                        changed_actual_classes,
+                        independently_derived[
+                            "actualCompletedCommandClasses"
+                        ],
+                    )
+                    self.assertEqual(
+                        ci.producer_observation_universe_digest(
+                            changed_valid_records
+                        ),
+                        independently_derived[
+                            "producerObservationUniverseDigest"
+                        ],
+                    )
+                    changed_plan_digest = ci.command_plan_digest(
+                        independently_rebuilt_counterpart_plan
+                    )
+                    self.assertEqual(
+                        changed_plan_digest,
+                        independently_derived["commandPlanDigest"],
+                    )
+                    changed_record_derived = dict(independently_derived)
+                    changed_record_derived["producerTranscriptDigest"] = (
+                        ci.producer_transcript_digest(
+                            changed_plan_digest,
+                            changed_valid_records,
+                            changed_actual_classes,
+                        )
+                    )
+                    changed_record_mismatches = {
+                        field_name
+                        for field_name, expected_value in (
+                            changed_record_derived.items()
+                        )
+                        if changed_record_document.get(field_name)
+                        != expected_value
+                    }
+                    reloaded_changed_record = next(
+                        record
+                        for record in changed_record_document["records"]
+                        if record["commandId"] == "baseline-schema"
+                    )
+                    changed_record_errors: list[str] = []
+                    changed_record_hard_failure = ci._validate_command_record(
+                        reloaded_changed_record,
+                        reloaded_changed_record["ordinal"],
+                        changed_record_errors,
+                        expected_record=independently_rebuilt_counterpart_plan[
+                            reloaded_changed_record["ordinal"]
+                        ],
+                    )
+                    self.assertFalse(changed_record_hard_failure)
+                    self.assertEqual(changed_record_errors, [])
+                    self.assertEqual(
+                        changed_record_document["producerTranscriptDigest"],
+                        persisted_counterpart["producerTranscriptDigest"],
+                    )
+                    self.assertNotEqual(
+                        changed_record_derived["producerTranscriptDigest"],
+                        persisted_counterpart["producerTranscriptDigest"],
+                    )
+                    self.assertEqual(
+                        changed_record_mismatches,
+                        {"producerTranscriptDigest"},
+                    )
+                    changed_control_complete = True
+                if not changed_control_complete:
+                    del changed_record_data, changed_record
+                    del persisted_counterpart, independently_derived
+                    del independently_rebuilt_counterpart_plan
+                    continue
+                del changed_record_document, changed_record_derived
+                del changed_record_data, changed_valid_records
+                del reloaded_changed_record
+
+                for mismatch_case, field_name, replacement in (
+                    (
+                        "unrelated-transcript-digest",
+                        "producerTranscriptDigest",
+                        unrelated_digest(
+                            persisted_counterpart["producerTranscriptDigest"]
+                        ),
+                    ),
+                    (
+                        "observation-universe-digest",
+                        "producerObservationUniverseDigest",
+                        unrelated_digest(
+                            persisted_counterpart[
+                                "producerObservationUniverseDigest"
+                            ]
+                        ),
+                    ),
+                    (
+                        "completed-command-classes",
+                        "completedCommandClasses",
+                        [],
+                    ),
+                    (
+                        "expected-plan-authority",
+                        "commandAuthority",
+                        ci._portable_command_plan_value(
+                            profile_producer_plans[
+                                direction_source_profile.name
+                            ]
+                        ),
+                    ),
+                ):
+                    with self.subTest(
+                        r2_profile_direction=direction_label,
+                        case=mismatch_case,
+                    ):
+                        mutated_data = serialize_mutated_claim(
+                            persisted_counterpart,
+                            field_name,
+                            replacement,
+                        )
+                        mutated_document = ci.strict_json_loads(
+                            mutated_data,
+                            label=f"{direction_label} {mismatch_case}",
+                        )
+                        self.assertEqual(
+                            mutated_document["records"],
+                            persisted_counterpart["records"],
+                        )
+                        self.assertEqual(
+                            mutated_document[field_name],
+                            replacement,
+                        )
+                        mismatches = {
+                            claim_name
+                            for claim_name, expected_value in (
+                                independently_derived.items()
+                            )
+                            if mutated_document.get(claim_name)
+                            != expected_value
+                        }
+                        self.assertEqual(mismatches, {field_name})
+                        del mutated_document, mutated_data
+                del changed_record, persisted_counterpart, replacement
+                del independently_derived
+                del independently_rebuilt_counterpart_plan
+
+            security_document = profile_documents[_R2_SECURITY_PROFILE.name]
+            self.assertEqual(
+                len(security_document["records"]),
+                _R2_SECURITY_PROFILE.all_command_count,
+            )
+            self.assertEqual(
+                [record["commandId"] for record in security_document["records"]],
+                [spec["commandId"] for spec in security_all],
+            )
+            self.assertEqual(
+                security_document["commandAuthority"],
+                ci._portable_command_plan_value(security_all),
+            )
+            self.assertEqual(
+                sum(
+                    len(record["targets"])
+                    for record in security_document["records"]
+                ),
+                _R2_SECURITY_PROFILE.target_reference_count,
+            )
+            security_secret_scan = next(
+                record
+                for record in security_document["records"]
+                if record["commandId"] == "tracked-secret-scan"
+            )
+            self.assertEqual(
+                [scan["path"] for scan in security_secret_scan["fileScans"]],
+                list(security_paths),
+            )
+            for command_id in _R2_ADDED_COMMAND_IDS:
+                inserted_record = next(
+                    record
+                    for record in security_document["records"]
+                    if record["commandId"] == command_id
+                )
+                self.assertEqual(len(inserted_record["producerObservations"]), 1)
+                self.assertEqual(
+                    inserted_record["producerObservations"][0]["sourcePath"],
+                    command_id.removeprefix("node-check:"),
+                )
+            self.assertNotIn(
+                "command-results-size-limit",
+                {
+                    record["commandId"]
+                    for record in security_document["records"]
+                },
+            )
+            security_protected_records = [
+                record
+                for record in security_document["records"]
+                if record["executionInputMode"] == "PROTECTED-TARGET-BUNDLE"
+            ]
+            self.assertTrue(security_protected_records)
+            for record in security_protected_records:
+                self.assertEqual(record["executionInputs"], [])
+                for field_name in ci._PROTECTED_BUNDLE_DUPLICATE_ARRAY_FIELDS:
+                    self.assertEqual(
+                        record["protectedTargetBundle"][field_name],
+                        [],
+                    )
             self.assertEqual(
                 [record["commandId"] for record in document["records"]],
                 [spec["commandId"] for spec in plan],
             )
             self.assertIsNone(document["runtimeDependencyClosure"]["vitest"])
-            self.assertEqual(len(document["records"]), 705)
+            self.assertEqual(
+                len(document["records"]),
+                source_profile.all_command_count,
+            )
             persisted_message_origin = next(
                 record
                 for record in document["records"]
@@ -6584,6 +13594,2573 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
                 f"LARGEST_FIELD={largest_field} "
                 f"LARGEST_FIELD_UNITS={largest_field_units}"
             )
+    def test_full_scale_command_results_retain_705_records_under_fixed_limit_accepted_ci_profile(self) -> None:
+        baseline = ci.strict_json_load_file(ci.BASELINE_PATH)
+        source_profile, immutable_source_paths = _r2_current_source_inventory()
+        _, _, _, live_object_authority = _r2_git_head_inventory()
+        _r2_validate_git_object_authority(source_profile, live_object_authority)
+        ordinary_content_authority = _R2_ORDINARY_CONTENT_AUTHORITY
+        security_content_authority = _R2_SECURITY_CONTENT_DELTA
+        a4_1_live_delta = (
+            _R2_A4_1_ORDINARY_CONTENT_DELTA
+            if source_profile is not _R2_SECURITY_PROFILE
+            else _R2_A4_1_SECURITY_CONTENT_DELTA
+        )
+        if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE) or all(
+            live_object_authority[relative][2] == content["gitBlob"]
+            for relative, content in a4_1_live_delta.items()
+        ):
+            ordinary_content_authority = {
+                **ordinary_content_authority, **_R2_A4_1_ORDINARY_CONTENT_DELTA,
+            }
+            security_content_authority = {
+                **security_content_authority, **_R2_A4_1_SECURITY_CONTENT_DELTA,
+            }
+        if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE):
+            ordinary_content_authority = {
+                **ordinary_content_authority, ".gitignore": _R2_PRE_STAGING_GITIGNORE,
+                "developer/tests/ci/test_backend_canonical_portable_result.py":
+                    _R2_PRE_STAGING_BACKEND_FIXTURE,
+                "developer/tests/ci/backend_canonical_portable_result.py":
+                    _R2_PRE_STAGING_BACKEND_VERIFIER,
+            }
+            security_content_authority = {
+                **security_content_authority, ".gitignore": _R2_PRE_STAGING_GITIGNORE,
+                "developer/tests/ci/test_backend_canonical_portable_result.py":
+                    _R2_PRE_STAGING_BACKEND_FIXTURE,
+                "developer/tests/ci/backend_canonical_portable_result.py":
+                    _R2_PRE_STAGING_BACKEND_VERIFIER,
+            }
+        if source_profile is _R2_DEV_PROFILE:
+            ordinary_content_authority, security_content_authority = _r2_fixture_content_authorities(
+                source_profile, live_object_authority)
+        candidate_paths = list(immutable_source_paths)
+        ordinary_paths, security_paths = _r2_counterpart_inventories(
+            immutable_source_paths
+        )
+        self.assertEqual(
+            _r2_counterpart_inventories(ordinary_paths),
+            (ordinary_paths, security_paths),
+        )
+        self.assertEqual(
+            _r2_counterpart_inventories(security_paths),
+            (ordinary_paths, security_paths),
+        )
+        tools = {
+            role: str(Path(sys.executable).resolve(strict=True))
+            for role in ci.required_tool_names("all")
+        }
+        tools["node"] = _explicit_local_test_tool_map("node")["node"]
+        self.assertNotEqual(
+            Path(tools["node"]).resolve(strict=True),
+            Path(sys.executable).resolve(strict=True),
+        )
+        static_invocation_id = ci.deterministic_static_invocation_id(ci.REPO_ROOT)
+        plan = ci.build_profile_command_plan(
+            "all",
+            tools=tools,
+            candidate_paths=candidate_paths,
+            baseline=baseline,
+            current_platform="ubuntu",
+            static_invocation_id=static_invocation_id,
+            repo_root=ci.REPO_ROOT,
+        )
+        expected_live_ids = _r2_expected_command_ids(immutable_source_paths)["all"]
+        self.assertEqual(
+            [(spec["ordinal"], spec["commandId"]) for spec in plan],
+            list(enumerate(expected_live_ids)),
+        )
+
+        def build_structural_plan(
+            command_profile: str,
+            source_paths: tuple[str, ...],
+        ) -> list[dict]:
+            return ci.build_profile_command_plan(
+                command_profile,
+                tools=tools,
+                candidate_paths=source_paths,
+                baseline=baseline,
+                current_platform="ubuntu",
+                static_invocation_id=static_invocation_id,
+                repo_root=ci.REPO_ROOT,
+            )
+
+        live_plans = {
+            "all": plan,
+            "static": build_structural_plan("static", immutable_source_paths),
+        }
+        live_target_authority: dict[str, dict] = {}
+        for spec in plan:
+            for target in spec["targets"]:
+                relative = target["path"]
+                if relative in live_target_authority:
+                    self.assertEqual(live_target_authority[relative], target)
+                else:
+                    live_target_authority[relative] = copy.deepcopy(target)
+        self.assertEqual(set(live_target_authority), set(immutable_source_paths))
+        active_content_authority: Mapping[str, Mapping[str, object]] = {}
+
+        def structural_target_authority(_repo_root: Path, relative: str) -> dict:
+            if relative in live_target_authority:
+                target = copy.deepcopy(live_target_authority[relative])
+            else:
+                content = active_content_authority[relative]
+                identity_seed = int(content["gitBlob"][:16], 16)
+                target = {
+                    "path": relative,
+                    "canonicalSourcePath": str((ci.REPO_ROOT / relative).resolve()),
+                    "fileIdentity": {
+                        "deviceOrVolume": "1",
+                        "inodeOrFileIndex": str(identity_seed),
+                        "creationOrChangeTimeNs": "1",
+                        "writeTimeNs": "1",
+                        "reparsePoint": False,
+                    },
+                    "modeType": "regular-file",
+                    "reparsePoint": False,
+                }
+            content = active_content_authority.get(relative)
+            if content is not None:
+                target["size"] = content["size"]
+                target["sha256"] = content["sha256"]
+            return target
+
+        parser_modes: dict[str, str] = {}
+        real_parser_mode = ci._node_stdin_parser_mode
+
+        def structural_parser_mode(repo_root: Path, relative: str) -> str:
+            if relative not in parser_modes:
+                parser_modes[relative] = real_parser_mode(repo_root, relative)
+            return parser_modes[relative]
+
+        for relative in _R2_ADDED_JAVASCRIPT_PATHS:
+            self.assertEqual(structural_parser_mode(ci.REPO_ROOT, relative), "commonjs")
+
+        with (
+            mock.patch.object(
+                ci,
+                "_target_authority",
+                side_effect=structural_target_authority,
+            ),
+            mock.patch.object(
+                ci,
+                "_node_stdin_parser_mode",
+                side_effect=structural_parser_mode,
+            ),
+        ):
+            active_content_authority = ordinary_content_authority
+            ordinary_structural_plans = {
+                command_profile: build_structural_plan(
+                    command_profile,
+                    ordinary_paths,
+                )
+                for command_profile in ("static", "all")
+            }
+            active_content_authority = security_content_authority
+            security_structural_plans = {
+                command_profile: build_structural_plan(
+                    command_profile,
+                    security_paths,
+                )
+                for command_profile in ("static", "all")
+            }
+
+        def assert_exact_structural_plan(
+            selected_plan: list[dict],
+            source_paths: tuple[str, ...],
+            command_profile: str,
+        ) -> None:
+            selected_profile = _r2_profile_for_paths(source_paths)
+            expected_ids = _r2_expected_command_ids(source_paths)[command_profile]
+            self.assertEqual(
+                [(spec["ordinal"], spec["commandId"]) for spec in selected_plan],
+                list(enumerate(expected_ids)),
+            )
+            expected_count = (
+                selected_profile.static_command_count
+                if command_profile == "static"
+                else selected_profile.all_command_count
+            )
+            self.assertEqual(len(selected_plan), expected_count)
+            target_universe = {
+                target["path"]
+                for spec in selected_plan
+                for target in spec["targets"]
+            }
+            self.assertEqual(target_universe, set(source_paths))
+            if command_profile == "all":
+                self.assertEqual(
+                    sum(len(spec["targets"]) for spec in selected_plan),
+                    selected_profile.target_reference_count,
+                )
+                for command_id, ordinal in selected_profile.late_all_ordinals:
+                    self.assertEqual(selected_plan[ordinal]["commandId"], command_id)
+
+        for command_profile in ("static", "all"):
+            assert_exact_structural_plan(
+                live_plans[command_profile],
+                immutable_source_paths,
+                command_profile,
+            )
+
+        for command_profile in ("static", "all"):
+            ordinary_plan = ordinary_structural_plans[command_profile]
+            security_plan = security_structural_plans[command_profile]
+            assert_exact_structural_plan(
+                ordinary_plan,
+                ordinary_paths,
+                command_profile,
+            )
+            assert_exact_structural_plan(
+                security_plan,
+                security_paths,
+                command_profile,
+            )
+            ordinary_ids = [spec["commandId"] for spec in ordinary_plan]
+            security_ids = [spec["commandId"] for spec in security_plan]
+            insertion_authority = (
+                _R2_SECURITY_PROFILE.static_insertions
+                if command_profile == "static"
+                else _R2_SECURITY_PROFILE.all_insertions
+            )
+            expected_security_ids = list(ordinary_ids)
+            for ordinal, command_id in insertion_authority:
+                expected_security_ids.insert(ordinal, command_id)
+            self.assertEqual(security_ids, expected_security_ids)
+            self.assertEqual(
+                [
+                    command_id
+                    for command_id in security_ids
+                    if command_id not in _R2_ADDED_COMMAND_IDS
+                ],
+                ordinary_ids,
+            )
+            ordinary_by_id = {
+                spec["commandId"]: spec for spec in ordinary_plan
+            }
+            security_by_id = {
+                spec["commandId"]: spec for spec in security_plan
+            }
+            expected_target_expansions = (
+                _R2_CANDIDATE_WIDE_COMMAND_IDS & set(ordinary_ids)
+            )
+            if command_profile == "all":
+                expected_target_expansions = {
+                    *expected_target_expansions,
+                    "license-governance-consistency",
+                }
+            actual_target_expansions: set[str] = set()
+            for command_id in ordinary_ids:
+                ordinary_spec = ordinary_by_id[command_id]
+                security_spec = security_by_id[command_id]
+                self.assertEqual(
+                    {
+                        key: value
+                        for key, value in ordinary_spec.items()
+                        if key not in {
+                            "ordinal",
+                            "targets",
+                            "executionInputSize",
+                            "executionInputSha256",
+                        }
+                    },
+                    {
+                        key: value
+                        for key, value in security_spec.items()
+                        if key not in {
+                            "ordinal",
+                            "targets",
+                            "executionInputSize",
+                            "executionInputSha256",
+                        }
+                    },
+                    command_id,
+                )
+                ordinary_targets = ordinary_spec["targets"]
+                security_targets = security_spec["targets"]
+                ordinary_target_paths = [
+                    target["path"] for target in ordinary_targets
+                ]
+                added_targets = [
+                    target
+                    for target in security_targets
+                    if target["path"] in _R2_ADDED_JAVASCRIPT_PATHS
+                ]
+                if added_targets:
+                    actual_target_expansions.add(command_id)
+                expected_security_target_paths = ordinary_target_paths
+                if command_id in expected_target_expansions:
+                    if command_id == "license-governance-consistency":
+                        expected_security_target_paths = [
+                            "LICENSE",
+                            "LICENSE.md",
+                            "NOTICE.md",
+                            "LICENSES/AGPL-3.0-only.txt",
+                            "README.md",
+                            "docs/CONTENT_POLICY.md",
+                            "docs/STATUS.md",
+                            "api-contract/README.md",
+                            "backend/package.json",
+                        ]
+                        expected_security_target_paths.extend(
+                            relative
+                            for relative in security_paths
+                            if (
+                                relative.startswith("backend/src/")
+                                or relative.startswith("backend/scripts/")
+                                or relative.startswith("backend/test/")
+                            )
+                            and Path(relative).suffix.casefold() in {".js", ".mjs"}
+                        )
+                        expected_security_target_paths = list(
+                            dict.fromkeys(expected_security_target_paths)
+                        )
+                    else:
+                        expected_security_target_paths = list(security_paths)
+                self.assertEqual(
+                    [target["path"] for target in security_targets],
+                    expected_security_target_paths,
+                    command_id,
+                )
+                self.assertEqual(
+                    [target["path"] for target in added_targets],
+                    (
+                        list(_R2_ADDED_JAVASCRIPT_PATHS)
+                        if command_id in expected_target_expansions
+                        else []
+                    ),
+                    command_id,
+                )
+                ordinary_targets_by_path = {
+                    target["path"]: target for target in ordinary_targets
+                }
+                for target in security_targets:
+                    relative = target["path"]
+                    content = security_content_authority.get(relative)
+                    if relative in ordinary_targets_by_path:
+                        expected_target = copy.deepcopy(
+                            ordinary_targets_by_path[relative]
+                        )
+                        if content is not None:
+                            expected_target["size"] = content["size"]
+                            expected_target["sha256"] = content["sha256"]
+                        self.assertEqual(target, expected_target, command_id)
+                    else:
+                        self.assertIn(relative, _R2_ADDED_JAVASCRIPT_PATHS)
+                        self.assertIsNotNone(content)
+                        self.assertEqual(
+                            (target["size"], target["sha256"]),
+                            (content["size"], content["sha256"]),
+                            command_id,
+                        )
+                        self.assertEqual(target["modeType"], "regular-file")
+                        self.assertIs(target["reparsePoint"], False)
+                if security_spec["executionInputMode"] == "TARGET-BYTES-STDIN":
+                    self.assertEqual(len(security_targets), 1)
+                    self.assertEqual(
+                        (
+                            security_spec["executionInputSize"],
+                            security_spec["executionInputSha256"],
+                        ),
+                        (
+                            security_targets[0]["size"],
+                            security_targets[0]["sha256"],
+                        ),
+                        command_id,
+                    )
+                else:
+                    self.assertIsNone(security_spec["executionInputSize"])
+                    self.assertIsNone(security_spec["executionInputSha256"])
+            self.assertEqual(actual_target_expansions, expected_target_expansions)
+            for ordinal, command_id in insertion_authority:
+                spec = security_plan[ordinal]
+                relative = command_id.removeprefix("node-check:")
+                self.assertEqual(spec["commandId"], command_id)
+                self.assertEqual(spec["commandClass"], "direct-syntax")
+                self.assertEqual(spec["commandRole"], "observation-producing")
+                self.assertTrue(spec["required"])
+                self.assertEqual(spec["profile"], command_profile)
+                self.assertEqual(spec["platform"], "ubuntu")
+                self.assertEqual(spec["argv"], [tools["node"], "--check", relative])
+                self.assertEqual(spec["logicalArgv"], spec["argv"])
+                self.assertEqual(
+                    spec["executionArgv"],
+                    [tools["node"], "--check", "--input-type=commonjs", "-"],
+                )
+                self.assertEqual(spec["executionInputMode"], "TARGET-BYTES-STDIN")
+                self.assertEqual(spec["cwd"], ".")
+                self.assertEqual(spec["toolRole"], "node-syntax-check")
+                self.assertEqual(spec["allowedExecutionExits"], [0, 1])
+                self.assertEqual(
+                    spec["resultSemantics"],
+                    "exit-zero-pass-exit-one-classified-observation",
+                )
+                self.assertEqual(
+                    [target["path"] for target in spec["targets"]],
+                    [relative],
+                )
+                immutable_content = security_content_authority[relative]
+                self.assertEqual(
+                    (
+                        spec["targets"][0]["size"],
+                        spec["targets"][0]["sha256"],
+                    ),
+                    (
+                        immutable_content["size"],
+                        immutable_content["sha256"],
+                    ),
+                )
+                self.assertEqual(spec["executionInputSize"], spec["targets"][0]["size"])
+                self.assertEqual(
+                    spec["executionInputSha256"],
+                    spec["targets"][0]["sha256"],
+                )
+
+        ordinary_all = ordinary_structural_plans["all"]
+        security_all = security_structural_plans["all"]
+        ordinary_by_id = {spec["commandId"]: spec for spec in ordinary_all}
+        security_by_id = {spec["commandId"]: spec for spec in security_all}
+        candidate_wide_delta = sum(
+            len(security_by_id[command_id]["targets"])
+            - len(ordinary_by_id[command_id]["targets"])
+            for command_id in _R2_CANDIDATE_WIDE_COMMAND_IDS
+        )
+        license_delta = (
+            len(security_by_id["license-governance-consistency"]["targets"])
+            - len(ordinary_by_id["license-governance-consistency"]["targets"])
+        )
+        direct_syntax_delta = sum(
+            len(security_by_id[command_id]["targets"])
+            for command_id in _R2_ADDED_COMMAND_IDS
+        )
+        total_reference_delta = (
+            sum(len(spec["targets"]) for spec in security_all)
+            - sum(len(spec["targets"]) for spec in ordinary_all)
+        )
+        self.assertEqual(
+            (
+                candidate_wide_delta,
+                license_delta,
+                direct_syntax_delta,
+                total_reference_delta,
+            ),
+            (42, 2, 2, 46),
+        )
+
+        security_records = [
+            synthetic_record_from_spec(spec) for spec in security_all
+        ]
+        self.assertEqual(len(security_records), _R2_SECURITY_PROFILE.all_command_count)
+        self.assertEqual(
+            [record["commandId"] for record in security_records],
+            [spec["commandId"] for spec in security_all],
+        )
+        self.assertEqual(
+            sum(len(record["targets"]) for record in security_records),
+            _R2_SECURITY_PROFILE.target_reference_count,
+        )
+        self.assertEqual(
+            (
+                ci.MAX_PROFILE_COMMANDS,
+                ci.MAX_EVIDENCE_COLLECTION_ITEMS,
+                ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+            ),
+            (50_000, 20_000, 33_554_432),
+        )
+
+        same_count_different_membership = tuple(sorted((
+            "bad/path1.txt" if relative == ".dockerignore" else relative
+            for relative in ordinary_paths
+        )))
+        ordinary_identity = _r2_inventory_identity(ordinary_paths)
+        mismatched_identity = _r2_inventory_identity(
+            same_count_different_membership
+        )
+        self.assertEqual(
+            (
+                len(mismatched_identity[0]),
+                mismatched_identity[1],
+                mismatched_identity[3],
+            ),
+            (
+                len(ordinary_identity[0]),
+                ordinary_identity[1],
+                ordinary_identity[3],
+            ),
+        )
+        self.assertNotEqual(mismatched_identity[2], ordinary_identity[2])
+        for label, rejected_paths in (
+            (
+                "one-approved-addition-only",
+                tuple(sorted((*ordinary_paths, _R2_ADDED_JAVASCRIPT_PATHS[0]))),
+            ),
+            (
+                "other-approved-addition-only",
+                tuple(sorted((*ordinary_paths, _R2_ADDED_JAVASCRIPT_PATHS[1]))),
+            ),
+            (
+                "unexpected-third-path",
+                tuple(sorted((*security_paths, "backend/test/unexpectedR2Third.test.js"))),
+            ),
+            (
+                "renamed-approved-path",
+                tuple(sorted(
+                    "backend/src/publicListeningFrontendRenamed.js"
+                    if relative == _R2_ADDED_JAVASCRIPT_PATHS[0]
+                    else relative
+                    for relative in security_paths
+                )),
+            ),
+            (
+                "duplicated-approved-path",
+                tuple(sorted((*security_paths, _R2_ADDED_JAVASCRIPT_PATHS[0]))),
+            ),
+            (
+                "removed-protected-path",
+                tuple(
+                    relative
+                    for relative in security_paths
+                    if relative != ".github/SECURITY.md"
+                ),
+            ),
+            (
+                "substituted-protected-path",
+                tuple(sorted(
+                    ".github/SECURITY-substitute.md"
+                    if relative == ".github/SECURITY.md"
+                    else relative
+                    for relative in security_paths
+                )),
+            ),
+            (
+                "same-count-different-membership",
+                same_count_different_membership,
+            ),
+        ):
+            with self.subTest(r2_inventory_rejection=label), self.assertRaises(
+                AssertionError
+            ):
+                _r2_profile_for_paths(rejected_paths)
+        for removed_path in _R2_ADDED_JAVASCRIPT_PATHS:
+            with self.subTest(
+                r2_inventory_rejection="security-missing-approved-path",
+                path=removed_path,
+            ), self.assertRaises(AssertionError):
+                _r2_profile_for_paths(tuple(
+                    relative
+                    for relative in security_paths
+                    if relative != removed_path
+                ))
+        with self.assertRaises(AssertionError):
+            _r2_profile_for_paths({
+                "profile": "security-candidate",
+                "pathCount": 916,
+                "sortedPathSha256": _R2_SECURITY_PROFILE.sorted_path_sha256,
+            })
+        with self.assertRaises(TypeError):
+            _r2_profile_for_paths(  # type: ignore[call-arg]
+                ordinary_paths,
+                expected_profile="security-candidate",
+            )
+        self.assertEqual(
+            tuple(inspect.signature(_r2_profile_for_paths).parameters),
+            ("candidate_paths",),
+        )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "GITHUB_HEAD_REF": "codex/issue-79-security-runtime-r1",
+                "GITHUB_SHA": _R2_SECURITY_PROFILE.authority_commit,
+                "R2_EXPECTED_PROFILE": "security-candidate",
+            },
+        ):
+            self.assertIs(
+                _r2_profile_for_paths(ordinary_paths),
+                _R2_ORDINARY_PROFILE,
+            )
+        with self.assertRaises(AssertionError):
+            _r2_bind_source_paths(
+                immutable_tree_paths=ordinary_paths,
+                runner_candidate_paths=security_paths,
+            )
+
+        def overlay_git_blobs(
+            source: Mapping[str, tuple[str, str, str]],
+            content_authority: Mapping[str, Mapping[str, object]],
+        ) -> dict[str, tuple[str, str, str]]:
+            overlaid = dict(source)
+            for relative, content in content_authority.items():
+                if relative in overlaid:
+                    mode, object_type, _object_id = overlaid[relative]
+                else:
+                    mode, object_type = "100644", "blob"
+                overlaid[relative] = (
+                    mode,
+                    object_type,
+                    str(content["gitBlob"]),
+                )
+            return overlaid
+
+        if source_profile is _R2_DEV_PROFILE:
+            security_object_authority = _r2_dev_historical_projection(live_object_authority, "security")
+            ordinary_object_authority = {p: v for p, v in security_object_authority.items()
+                                         if p not in _R2_ADDED_JAVASCRIPT_PATHS}
+            ordinary_object_authority = overlay_git_blobs(ordinary_object_authority, ordinary_content_authority)
+        elif source_profile is not _R2_SECURITY_PROFILE:
+            ordinary_object_authority = dict(live_object_authority)
+            if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE):
+                for relative in (*_R2_STAGING_PATHS, *(_R2_RUNTIME_PATHS if source_profile is _R2_RUNTIME_PROFILE else ())):
+                    ordinary_object_authority.pop(relative)
+                ordinary_object_authority = overlay_git_blobs(
+                    ordinary_object_authority, ordinary_content_authority,
+                )
+            security_object_authority = overlay_git_blobs(
+                ordinary_object_authority,
+                security_content_authority,
+            )
+        else:
+            security_object_authority = dict(live_object_authority)
+            ordinary_object_authority = dict(live_object_authority)
+            for relative in _R2_ADDED_JAVASCRIPT_PATHS:
+                ordinary_object_authority.pop(relative)
+            ordinary_object_authority = overlay_git_blobs(
+                ordinary_object_authority,
+                ordinary_content_authority,
+            )
+        security_from_ordinary = overlay_git_blobs(
+            ordinary_object_authority,
+            security_content_authority,
+        )
+        ordinary_from_security = dict(security_object_authority)
+        for relative in _R2_ADDED_JAVASCRIPT_PATHS:
+            ordinary_from_security.pop(relative)
+        ordinary_from_security = overlay_git_blobs(
+            ordinary_from_security,
+            ordinary_content_authority,
+        )
+        self.assertEqual(security_from_ordinary, security_object_authority)
+        self.assertEqual(ordinary_from_security, ordinary_object_authority)
+        _r2_validate_commit_authority(
+            _R2_ORDINARY_PROFILE,
+            head_commit="e" * 40,
+            head_tree="d" * 40,
+        )
+        _r2_validate_git_object_authority(
+            _R2_ORDINARY_PROFILE,
+            ordinary_object_authority,
+        )
+        _r2_validate_git_object_authority(
+            _R2_SECURITY_PROFILE,
+            security_object_authority,
+        )
+
+        def profile_fixture(
+            trusted_profile: _R2SourceInventoryProfile,
+        ) -> tuple[
+            tuple[str, ...],
+            Mapping[str, tuple[str, str, str]],
+            list[dict],
+        ]:
+            if trusted_profile is _R2_ORDINARY_PROFILE:
+                return ordinary_paths, ordinary_object_authority, ordinary_all
+            if trusted_profile is _R2_SECURITY_PROFILE:
+                return security_paths, security_object_authority, security_all
+            raise AssertionError("R2 trusted source profile is not exact")
+
+        def counterpart_profile_for(
+            trusted_profile: _R2SourceInventoryProfile,
+        ) -> _R2SourceInventoryProfile:
+            if trusted_profile in (_R2_ORDINARY_PROFILE, _R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_DEV_PROFILE):
+                return _R2_SECURITY_PROFILE
+            if trusted_profile is _R2_SECURITY_PROFILE:
+                return _R2_ORDINARY_PROFILE
+            raise AssertionError("R2 counterpart source profile is not exact")
+
+        wrong_object_authority = dict(ordinary_object_authority)
+        readme_mode, readme_type, _readme_object = wrong_object_authority["README.md"]
+        wrong_object_authority["README.md"] = (
+            readme_mode,
+            readme_type,
+            "f" * 40,
+        )
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_ORDINARY_PROFILE,
+                wrong_object_authority,
+            )
+        test_only_object_authority = dict(ordinary_object_authority)
+        test_mode, test_type, _test_object = test_only_object_authority[
+            _R2_AUTHORIZED_MUTABLE_PATH
+        ]
+        test_only_object_authority[_R2_AUTHORIZED_MUTABLE_PATH] = (
+            test_mode,
+            test_type,
+            "f" * 40,
+        )
+        _r2_validate_git_object_authority(
+            _R2_ORDINARY_PROFILE,
+            test_only_object_authority,
+        )
+        immutable_mode_drift = dict(ordinary_object_authority)
+        immutable_mode_drift["README.md"] = (
+            "100755" if readme_mode == "100644" else "100644",
+            readme_type,
+            _readme_object,
+        )
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_ORDINARY_PROFILE,
+                immutable_mode_drift,
+            )
+        mutable_mode_drift = dict(test_only_object_authority)
+        mutable_mode_drift[_R2_AUTHORIZED_MUTABLE_PATH] = (
+            "100755" if test_mode == "100644" else "100644",
+            test_type,
+            "f" * 40,
+        )
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(
+                _R2_ORDINARY_PROFILE,
+                mutable_mode_drift,
+            )
+        with self.assertRaises(AssertionError):
+            _r2_validate_commit_authority(
+                _R2_ORDINARY_PROFILE,
+                head_commit=_R2_ORDINARY_PROFILE.authority_commit,
+                head_tree="f" * 40,
+            )
+
+        def assert_security_plan(candidate_plan: list[dict]) -> None:
+            assert_exact_structural_plan(candidate_plan, security_paths, "all")
+            self.assertEqual(candidate_plan, security_all)
+
+        for mutation in (
+            "incorrect-command-id",
+            "incorrect-insertion-order",
+            "incorrect-protected-target",
+            "incorrect-protected-target-order",
+            "duplicate-command-id",
+            "missing-command",
+            "extra-command",
+            "incorrect-target-reference-count",
+            "unexpected-existing-command-movement",
+            "existing-command-metadata-drift",
+        ):
+            changed_plan = list(security_all)
+            changed_records = list(security_records)
+
+            def mutable_spec(ordinal: int) -> dict:
+                changed_plan[ordinal] = copy.deepcopy(changed_plan[ordinal])
+                return changed_plan[ordinal]
+
+            def refresh_record(ordinal: int) -> None:
+                changed_records[ordinal] = synthetic_record_from_spec(
+                    changed_plan[ordinal]
+                )
+
+            if mutation == "incorrect-command-id":
+                mutable_spec(452)["commandId"] = (
+                    "node-check:backend/src/publicListeningFrontend-substitute.js"
+                )
+                refresh_record(452)
+            elif mutation == "incorrect-insertion-order":
+                changed_plan[452], changed_plan[456] = (
+                    changed_plan[456],
+                    changed_plan[452],
+                )
+                changed_records[452], changed_records[456] = (
+                    changed_records[456],
+                    changed_records[452],
+                )
+            elif mutation == "incorrect-protected-target":
+                mutable_spec(452)["targets"][0]["path"] = (
+                    "backend/src/publicListeningFrontend-substitute.js"
+                )
+                refresh_record(452)
+            elif mutation == "incorrect-protected-target-order":
+                protected_ordinal = security_by_id["tracked-secret-scan"]["ordinal"]
+                protected_spec = mutable_spec(protected_ordinal)
+                added_index = next(
+                    index
+                    for index, target in enumerate(protected_spec["targets"])
+                    if target["path"] == _R2_ADDED_JAVASCRIPT_PATHS[0]
+                )
+                protected_spec["targets"].insert(
+                    0,
+                    protected_spec["targets"].pop(added_index),
+                )
+                refresh_record(protected_ordinal)
+            elif mutation == "duplicate-command-id":
+                mutable_spec(456)["commandId"] = _R2_ADDED_COMMAND_IDS[0]
+                refresh_record(456)
+            elif mutation == "missing-command":
+                changed_plan.pop()
+                changed_records.pop()
+            elif mutation == "extra-command":
+                extra_spec = copy.deepcopy(changed_plan[452])
+                extra_spec["commandId"] = "node-check:unauthorized/extra.js"
+                extra_spec["ordinal"] = len(changed_plan)
+                changed_plan.append(extra_spec)
+                changed_records.append(synthetic_record_from_spec(extra_spec))
+            elif mutation == "incorrect-target-reference-count":
+                mutable_spec(12)["targets"].append(
+                    copy.deepcopy(changed_plan[452]["targets"][0])
+                )
+                refresh_record(12)
+            elif mutation == "unexpected-existing-command-movement":
+                changed_plan[100], changed_plan[101] = (
+                    changed_plan[101],
+                    changed_plan[100],
+                )
+                changed_records[100], changed_records[101] = (
+                    changed_records[101],
+                    changed_records[100],
+                )
+            else:
+                mutable_spec(100)["commandRole"] = "substituted-role"
+                refresh_record(100)
+            with self.subTest(r2_plan_rejection=mutation), self.assertRaises(
+                AssertionError
+            ):
+                assert_security_plan(changed_plan)
+            with self.subTest(r2_production_plan_rejection=mutation):
+                self.assertIn(
+                    "COMMAND-AUTHORITY-MISMATCH",
+                    [
+                        violation["id"]
+                        for violation in ci._command_authority_violations(
+                            "all",
+                            changed_records,
+                            [],
+                            expected_plan=security_all,
+                        )
+                    ],
+                )
+
+        security_static = security_structural_plans["static"]
+        security_static_records = [
+            synthetic_record_from_spec(spec) for spec in security_static
+        ]
+
+        def assert_security_static_plan(candidate_plan: list[dict]) -> None:
+            assert_exact_structural_plan(candidate_plan, security_paths, "static")
+            self.assertEqual(candidate_plan, security_static)
+
+        for mutation in (
+            "incorrect-static-command-id",
+            "incorrect-static-insertion-order",
+            "incorrect-static-protected-target",
+        ):
+            changed_static = list(security_static)
+            changed_static_records = list(security_static_records)
+            if mutation == "incorrect-static-command-id":
+                changed_static[443] = copy.deepcopy(changed_static[443])
+                changed_static[443]["commandId"] = (
+                    "node-check:backend/src/publicListeningFrontend-substitute.js"
+                )
+                changed_static_records[443] = synthetic_record_from_spec(
+                    changed_static[443]
+                )
+            elif mutation == "incorrect-static-insertion-order":
+                changed_static[443], changed_static[447] = (
+                    changed_static[447],
+                    changed_static[443],
+                )
+                changed_static_records[443], changed_static_records[447] = (
+                    changed_static_records[447],
+                    changed_static_records[443],
+                )
+            else:
+                changed_static[443] = copy.deepcopy(changed_static[443])
+                changed_static[443]["targets"][0]["path"] = (
+                    "backend/src/publicListeningFrontend-substitute.js"
+                )
+                changed_static_records[443] = synthetic_record_from_spec(
+                    changed_static[443]
+                )
+            with self.subTest(r2_static_plan_rejection=mutation), self.assertRaises(
+                AssertionError
+            ):
+                assert_security_static_plan(changed_static)
+            with self.subTest(r2_production_static_plan_rejection=mutation):
+                self.assertIn(
+                    "COMMAND-AUTHORITY-MISMATCH",
+                    [
+                        violation["id"]
+                        for violation in ci._command_authority_violations(
+                            "static",
+                            changed_static_records,
+                            [],
+                            expected_plan=security_static,
+                        )
+                    ],
+                )
+
+        def assert_security_records_rejected(records: list[dict]) -> None:
+            _admitted, position_errors = ci._preflight_command_record_positions(
+                records,
+                security_all,
+            )
+            missing_ids, extra_ids, duplicate_ids = ci.command_id_set_differences(
+                security_all,
+                records,
+            )
+            self.assertTrue(
+                position_errors or missing_ids or extra_ids or duplicate_ids
+            )
+
+        for mutation in (
+            "missing-record",
+            "extra-record",
+            "incorrect-record-id",
+            "incorrect-record-order",
+            "incorrect-record-ordinal",
+            "incorrect-record-target",
+            "incorrect-record-target-reference-count",
+        ):
+            changed_records = list(security_records)
+
+            def mutable_record(ordinal: int) -> dict:
+                changed_records[ordinal] = copy.deepcopy(changed_records[ordinal])
+                return changed_records[ordinal]
+
+            if mutation == "missing-record":
+                changed_records.pop()
+            elif mutation == "extra-record":
+                extra_record = copy.deepcopy(changed_records[452])
+                extra_record["commandId"] = "node-check:unauthorized/extra.js"
+                extra_record["ordinal"] = len(changed_records)
+                changed_records.append(extra_record)
+            elif mutation == "incorrect-record-id":
+                mutable_record(452)["commandId"] = (
+                    "node-check:backend/src/publicListeningFrontend-substitute.js"
+                )
+            elif mutation == "incorrect-record-order":
+                changed_records[452], changed_records[456] = (
+                    changed_records[456],
+                    changed_records[452],
+                )
+            elif mutation == "incorrect-record-ordinal":
+                mutable_record(452)["ordinal"] = 999
+            elif mutation == "incorrect-record-target":
+                mutable_record(452)["targets"][0]["path"] = (
+                    "backend/src/publicListeningFrontend-substitute.js"
+                )
+            else:
+                mutable_record(12)["targets"].append(
+                    copy.deepcopy(changed_records[452]["targets"][0])
+                )
+            with self.subTest(r2_record_rejection=mutation):
+                assert_security_records_rejected(changed_records)
+
+        command_classes = sorted({spec["commandClass"] for spec in plan})
+        target_universe = {
+            target["path"] for spec in plan for target in spec["targets"]
+        }
+        target_reference_count = sum(len(spec["targets"]) for spec in plan)
+        self.assertEqual(len(plan), source_profile.all_command_count)
+        self.assertEqual(len(command_classes), 16)
+        # The dedicated W702 authority module adds one protected target and
+        # 22 references; the 476-test inventory is unchanged in both R2 profiles.
+        # The G2 security policy adds one protected target and 21 references.
+        self.assertEqual(target_universe, set(immutable_source_paths))
+        self.assertEqual(len(target_universe), source_profile.path_count)
+        self.assertEqual(target_reference_count, source_profile.target_reference_count)
+        self.assertTrue({
+            ".github/SECURITY.md",
+            "CONTRIBUTING.md",
+            "developer/tests/ci/backend_canonical_portable_result.py",
+            "developer/tests/ci/test_backend_canonical_portable_result.py",
+            "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md",
+            "developer/tests/ci/test_standalone_observation_authority.py",
+        }.issubset(target_universe))
+        self.assertNotIn(
+            "node-vitest-security-test",
+            {spec["toolRole"] for spec in plan},
+        )
+        message_origin_commands = [
+            spec
+            for spec in plan
+            if spec["commandId"]
+            == "frontend-security:messageOriginGuard.test.js"
+        ]
+        self.assertEqual(len(message_origin_commands), 1)
+        message_origin_command = message_origin_commands[0]
+        late_ordinals = dict(source_profile.late_all_ordinals)
+        trusted_node = tools["node"]
+        expected_message_origin_argv = [
+            trusted_node,
+            "--test",
+            ci.MESSAGE_ORIGIN_SECURITY_GUARD,
+        ]
+        self.assertEqual(
+            message_origin_command["ordinal"],
+            late_ordinals["frontend-security:messageOriginGuard.test.js"],
+        )
+        self.assertEqual(message_origin_command["commandClass"], "frontend-security")
+        self.assertEqual(message_origin_command["commandRole"], "observation-producing")
+        self.assertTrue(message_origin_command["required"])
+        self.assertEqual(message_origin_command["cwd"], ".")
+        self.assertEqual(
+            message_origin_command["toolRole"], "node-builtin-security-test"
+        )
+        self.assertNotIn(
+            message_origin_command["toolRole"], ci.DEPENDENCY_BACKED_TOOL_ROLES
+        )
+        for argv_field in ("argv", "logicalArgv", "executionArgv"):
+            self.assertEqual(
+                message_origin_command[argv_field],
+                expected_message_origin_argv,
+            )
+        self.assertEqual(
+            message_origin_command["executionInputMode"],
+            "PROTECTED-TARGET-BUNDLE",
+        )
+        self.assertEqual(message_origin_command["allowedExecutionExits"], [0, 1])
+        self.assertEqual(
+            message_origin_command["resultSemantics"],
+            "exit-zero-pass-exit-one-classified-observation",
+        )
+        message_origin_targets = [
+            target["path"] for target in message_origin_command["targets"]
+        ]
+        self.assertEqual(message_origin_targets, candidate_paths)
+        self.assertIn(ci.MESSAGE_ORIGIN_SECURITY_GUARD, message_origin_targets)
+        self.assertIn("developer/package.json", message_origin_targets)
+        self.assertFalse(
+            any("node_modules" in Path(target).parts for target in message_origin_targets)
+        )
+        forbidden_route_tokens = (
+            "vitest",
+            "node_modules",
+            "npm",
+            "npx",
+            "pnpm",
+            "yarn",
+            ".bin",
+            "cmd.exe",
+            "powershell",
+        )
+        message_origin_route = " ".join(expected_message_origin_argv[1:]).casefold()
+        for token in forbidden_route_tokens:
+            self.assertNotIn(token, message_origin_route)
+        self.assertEqual(
+            plan[late_ordinals["frontend-security:vocabSessionExportGuard.test.js"]][
+                "commandId"
+            ],
+            "frontend-security:vocabSessionExportGuard.test.js",
+        )
+        self.assertEqual(
+            plan[late_ordinals["backend-canonical"]]["commandId"],
+            "backend-canonical",
+        )
+        records = [synthetic_record_from_spec(spec) for spec in plan]
+        backend_command = plan[late_ordinals["backend-canonical"]]
+        self.assertEqual(backend_command["commandClass"], "backend-canonical")
+        self.assertEqual(backend_command["profile"], "all")
+        self.assertEqual(backend_command["platform"], "ubuntu")
+        self.assertEqual(backend_command["commandRole"], "required-execution")
+        self.assertEqual(backend_command["allowedExecutionExits"], [0])
+        self.assertEqual(backend_command["toolRole"], "npm-backend-test")
+        self.assertEqual(
+            ci._source_observation_kinds(backend_command),
+            frozenset({"process-output-v1"}),
+        )
+
+        backend_record = copy.deepcopy(records[backend_command["ordinal"]])
+        backend_scope = "command:npm --prefix backend test"
+        backend_raw_fields = {
+            "executed": True,
+            "exitCode": 0,
+            "stdout": "backend canonical observation passed",
+            "stderr": "",
+            "error": None,
+        }
+        backend_raw = ci.make_raw_observation(
+            backend_command["commandId"],
+            backend_command["ordinal"],
+            0,
+            "process-output-v1",
+            backend_scope,
+            "backend/package.json",
+            backend_raw_fields,
+            ci.command_output_digest(backend_record),
+        )
+        backend_record["producerObservations"] = [backend_raw]
+        backend_record["producerObservationSetDigest"] = (
+            ci.producer_observation_set_digest([backend_raw])
+        )
+        backend_runner = SimpleNamespace(
+            command_plan=[backend_command],
+            command_results=[backend_record],
+            observations=[
+                {
+                    "commandId": backend_command["commandId"],
+                    "rawObservation": backend_raw,
+                }
+            ],
+            completed_classes=set(),
+        )
+        ci.finalize_evidence_transcript(backend_runner)
+        backend_baseline = copy.deepcopy(baseline)
+        backend_baseline["knownDebts"] = []
+        backend_baseline["expectedOmissions"] = []
+        backend_baseline["releaseOnlySkips"] = []
+
+        def backend_result(
+            *,
+            record_change=None,
+            raw_change=None,
+            expected_plan=None,
+            duplicate_record: bool = False,
+        ):
+            selected_record = copy.deepcopy(backend_runner.command_results[0])
+            selected_observation = copy.deepcopy(backend_runner.observations[0])
+            selected_raw = copy.deepcopy(selected_observation["rawObservation"])
+            if record_change is not None:
+                record_change(selected_record)
+            if raw_change is not None:
+                raw_change(selected_raw)
+                selected_raw["producerRecordDigest"] = ci._producer_record_digest(
+                    {
+                        key: value
+                        for key, value in selected_raw.items()
+                        if key != "producerRecordDigest"
+                    }
+                )
+            selected_record["producerObservations"] = [selected_raw]
+            selected_record["producerObservationSetDigest"] = (
+                ci.producer_observation_set_digest([selected_raw])
+            )
+            selected_observation["rawObservation"] = selected_raw
+            selected_records = [selected_record]
+            if duplicate_record:
+                selected_records.append(copy.deepcopy(selected_record))
+            return ci.derive_authoritative_evidence(
+                "all",
+                [selected_observation],
+                backend_runner.completed_classes,
+                selected_records,
+                backend_baseline,
+                "ubuntu",
+                [copy.deepcopy(expected_plan or backend_command)],
+                release_gate_required=False,
+            )
+
+        legitimate_backend = backend_result()
+        self.assertEqual(legitimate_backend["violations"], [])
+        self.assertEqual(
+            backend_runner.observations[0]["rawObservation"]["rawStructuredFields"],
+            backend_raw_fields,
+        )
+
+        plan_role_forgery = backend_result(
+            record_change=lambda record: record.__setitem__(
+                "commandRole", "observation-producing"
+            )
+        )
+        self.assertIn(
+            "COMMAND-AUTHORITY-MISMATCH",
+            {item["id"] for item in plan_role_forgery["violations"]},
+        )
+
+        raw_role_cases = {
+            "forged-observation-role": "normalized-fields-v1",
+            "cross-domain-command-role": backend_command["commandRole"],
+            "unknown-observation-role": "unknown-observation-role",
+            "malformed-observation-role": 7,
+        }
+        for name, value in raw_role_cases.items():
+            with self.subTest(r05=name):
+                result = backend_result(
+                    raw_change=lambda raw, selected=value: raw.__setitem__(
+                        "observationKind", selected
+                    )
+                )
+                self.assertTrue(result["violations"], name)
+                details = " ".join(
+                    str(item.get("detail", "")) for item in result["violations"]
+                )
+                self.assertIn("observation", details.casefold())
+
+        missing_role = backend_result(
+            raw_change=lambda raw: raw.pop("observationKind")
+        )
+        self.assertTrue(missing_role["violations"])
+        swapped_roles = backend_result(
+            record_change=lambda record: record.__setitem__(
+                "commandRole", "process-output-v1"
+            ),
+            raw_change=lambda raw: raw.__setitem__(
+                "observationKind", "required-execution"
+            ),
+        )
+        self.assertTrue(swapped_roles["violations"])
+
+        binding_cases = {
+            "wrong-command-id": (
+                None,
+                lambda raw: raw.__setitem__("commandId", "static-suite"),
+            ),
+            "wrong-target": (
+                lambda record: record["targets"][0].__setitem__("sha256", "0" * 64),
+                None,
+            ),
+            "wrong-command-class": (
+                lambda record: record.__setitem__("commandClass", "frontend-security"),
+                None,
+            ),
+            "wrong-profile": (
+                lambda record: record.__setitem__("profile", "backend"),
+                None,
+            ),
+        }
+        for name, (record_change, raw_change) in binding_cases.items():
+            with self.subTest(r05=name):
+                result = backend_result(
+                    record_change=record_change,
+                    raw_change=raw_change,
+                )
+                self.assertTrue(result["violations"], name)
+        duplicate_backend = backend_result(duplicate_record=True)
+        self.assertTrue(duplicate_backend["violations"])
+        wrong_plan = copy.deepcopy(backend_command)
+        wrong_plan["profile"] = "backend"
+        wrong_plan_instance = backend_result(expected_plan=wrong_plan)
+        self.assertTrue(wrong_plan_instance["violations"])
+
+        windows_backend = copy.deepcopy(backend_command)
+        windows_backend["platform"] = "windows"
+        windows_backend["commandRole"] = "observation-producing"
+        windows_backend["allowedExecutionExits"] = [0, 1]
+        self.assertEqual(
+            ci._source_observation_kinds(windows_backend),
+            frozenset({"process-output-v1"}),
+        )
+        self.assertEqual(
+            ci._source_observation_kinds(message_origin_command),
+            frozenset({"process-output-v1"}),
+        )
+        self.assertEqual(
+            ci._source_observation_kinds(
+                next(item for item in plan if item["commandId"] == "static-suite")
+            ),
+            frozenset({"static-producer-v1"}),
+        )
+        self.assertEqual(ci._source_observation_kinds(plan[0]), frozenset())
+
+        message_origin_template = records[message_origin_command["ordinal"]]
+        message_origin_stdout = (
+            "\u2714 postMessage origin guard tests pass (1.25ms)\n"
+            "\u2139 tests 1\n"
+            "\u2139 suites 0\n"
+            "\u2139 pass 1\n"
+            "\u2139 fail 0\n"
+            "\u2139 cancelled 0\n"
+            "\u2139 skipped 0\n"
+            "\u2139 todo 0\n"
+            "\u2139 duration_ms 40.5\n"
+        )
+        message_origin_stdout_raw = message_origin_stdout.encode("utf-8")
+        message_origin_capture = ci.CommandCapture(
+            command_id=message_origin_command["commandId"],
+            command_class=message_origin_command["commandClass"],
+            argv=list(expected_message_origin_argv),
+            executed=True,
+            exit_code=0,
+            duration_seconds=0.01,
+            stdout=message_origin_stdout,
+            stderr="",
+            required=True,
+            cwd=".",
+            stdout_raw=message_origin_stdout_raw,
+            stderr_raw=b"",
+            stdout_byte_limit=ci.MAX_STATIC_MACHINE_STDOUT_BYTES,
+            stderr_byte_limit=ci.MAX_STATIC_MACHINE_STDERR_BYTES,
+            stdout_bytes=len(message_origin_stdout_raw),
+            stderr_bytes=0,
+            include_preview=False,
+            containment=(
+                "windows-job-object"
+                if os.name == "nt"
+                else "linux-subreaper-pidfd-proc-supervisor"
+            ),
+            process_tree_status="contained-clean",
+            containment_disposition="no-descendants",
+            logical_argv=list(expected_message_origin_argv),
+            execution_input_mode="PROTECTED-TARGET-BUNDLE",
+        )
+        message_origin_binder = object.__new__(ci.FoundationRunner)
+        message_origin_binder.command_plan_by_id = {
+            message_origin_command["commandId"]: message_origin_command
+        }
+        message_origin_record = ci.FoundationRunner._bind_command_record(
+            message_origin_binder,
+            message_origin_capture.evidence(),
+            actual_argv=expected_message_origin_argv,
+        )
+        for field_name in (
+            "executionInputs",
+            "executionInputBundleDigest",
+            "protectedTargetBundle",
+        ):
+            message_origin_record[field_name] = copy.deepcopy(
+                message_origin_template[field_name]
+            )
+        records[message_origin_command["ordinal"]] = message_origin_record
+        message_origin_binder.command_results = [message_origin_record]
+        message_origin_binder.observations = []
+        message_origin_binder.add_process_observation(
+            message_origin_record,
+            message_origin_capture,
+            source_result_id=f"file:{ci.MESSAGE_ORIGIN_SECURITY_GUARD}",
+            source_path=ci.MESSAGE_ORIGIN_SECURITY_GUARD,
+        )
+        message_origin_observation = message_origin_binder.observations[0]
+        observations: list[dict] = []
+        closure_guard = {
+            "guardSchemaVersion": ci.RUNTIME_DEPENDENCY_GUARD_SCHEMA_VERSION,
+            "watcherBackend": "live-shaped-fixture",
+            "active": True,
+            "activeDuringReplay": True,
+            "mutationState": "clean",
+            "queueOverflow": False,
+            "mutationEventCount": 0,
+        }
+        def enrich_live_shaped_records(
+            selected_plan: list[dict],
+            selected_records: list[dict],
+            *,
+            special_message_record: dict | None = None,
+            special_message_observation: dict | None = None,
+        ) -> list[dict]:
+            selected_observations: list[dict] = []
+            for spec, record in zip(selected_plan, selected_records):
+                if spec["commandId"] == "tracked-secret-scan":
+                    record["fileScans"] = [
+                        {
+                            "path": target["path"],
+                            "fileSize": int(target["size"] or 0),
+                            "classification": "text-scanned",
+                            "scannedBytes": int(target["size"] or 0),
+                            "rawBytesScanned": int(target["size"] or 0),
+                            "encodingViewsApplied": [
+                                "raw-bytes",
+                                *ci.UTF16_ASCII_CREDENTIAL_VIEWS,
+                            ],
+                            "utf16LeDecodedUnits": 0,
+                            "utf16BeDecodedUnits": 0,
+                            "patternFamiliesApplied": list(
+                                ci.SECRET_SCAN_PATTERN_FAMILIES
+                            ),
+                            "hitCount": 0,
+                        }
+                        for target in spec["targets"]
+                    ]
+                if spec["toolRole"] in ci.DEPENDENCY_BACKED_TOOL_ROLES:
+                    record.update(
+                        {
+                            "dependencyBacked": True,
+                            "runtimeClosureDigest": "4" * 64,
+                            "dependencyClosureDigest": "5" * 64,
+                            "nodePath": [],
+                            "resolvedTestRunnerEntrypoint": record[
+                                "resolvedExecutablePath"
+                            ],
+                            "resolvedTestRunnerSha256": record[
+                                "resolvedExecutableSha256"
+                            ],
+                            "closureWatcherActive": True,
+                            "closureMutationState": "clean",
+                            "runtimeClosureGuard": copy.deepcopy(closure_guard),
+                        }
+                    )
+                elif (
+                    spec["commandId"]
+                    == "frontend-security:messageOriginGuard.test.js"
+                ):
+                    record["dependencyBacked"] = False
+                observation_kinds = ci._source_observation_kinds(spec)
+                self.assertLessEqual(len(observation_kinds), 1)
+                if observation_kinds and record is not special_message_record:
+                    record["diagnosticPreview"] = (
+                        "live-shaped bounded diagnostic" * 8
+                    )
+                if not observation_kinds:
+                    continue
+                if record is special_message_record:
+                    self.assertIsNotNone(special_message_observation)
+                    selected_observations.append(
+                        copy.deepcopy(special_message_observation)
+                    )
+                    continue
+                observation_kind = next(iter(observation_kinds))
+                if observation_kind == "static-producer-v1":
+                    result_name = "live-shaped-static-suite"
+                    source_result_id = result_name
+                    source_path = ci.STATIC_SUITE_RELATIVE_PATH
+                    raw_fields = {
+                        "name": result_name,
+                        "status": "pass",
+                        "detail": {"fixture": "live-shaped"},
+                    }
+                elif observation_kind == "process-output-v1":
+                    if spec["commandClass"] == "direct-syntax":
+                        source_result_id = spec["commandId"].removeprefix(
+                            "node-check:"
+                        )
+                        source_path = source_result_id
+                    elif spec["commandClass"] == "learner-focused":
+                        source_result_id = "command:learner-focused-runtime"
+                        source_path = "developer/tests/js/learnerPalette.test.js"
+                    elif spec["commandClass"] == "frontend-security":
+                        source_path = next(
+                            relative
+                            for relative in (
+                                *ci.SECURITY_GUARD_FILES,
+                                ci.MESSAGE_ORIGIN_SECURITY_GUARD,
+                            )
+                            if Path(relative).name
+                            == spec["commandId"].removeprefix(
+                                "frontend-security:"
+                            )
+                        )
+                        source_result_id = f"file:{source_path}"
+                    elif spec["commandClass"] == "backend-canonical":
+                        source_result_id = backend_scope
+                        source_path = "backend/package.json"
+                    else:
+                        self.fail(
+                            "unexpected process observation class: "
+                            f"{spec['commandClass']}"
+                        )
+                    raw_fields = {
+                        "executed": True,
+                        "exitCode": 0,
+                        "stdout": "live-shaped process observation",
+                        "stderr": "",
+                        "error": None,
+                    }
+                elif observation_kind == "standalone-membership-v1":
+                    source_path = "js/siteContent.js"
+                    source_result_id = f"membership:index.html::{source_path}"
+                    raw_fields = {"relative": source_path, "missing": False}
+                else:
+                    self.fail(f"unexpected observation kind: {observation_kind}")
+                raw = ci.make_raw_observation(
+                    spec["commandId"],
+                    spec["ordinal"],
+                    0,
+                    observation_kind,
+                    source_result_id,
+                    source_path,
+                    raw_fields,
+                    ci.command_output_digest(record),
+                )
+                record["producerObservations"].append(raw)
+                selected_observations.append(
+                    {"commandId": spec["commandId"], "rawObservation": raw}
+                )
+            return selected_observations
+
+        observations = enrich_live_shaped_records(
+            plan,
+            records,
+            special_message_record=message_origin_record,
+            special_message_observation=message_origin_observation,
+        )
+        counterpart_profile = counterpart_profile_for(source_profile)
+        (
+            counterpart_paths,
+            counterpart_object_authority,
+            counterpart_plan,
+        ) = profile_fixture(counterpart_profile)
+        if counterpart_profile is _R2_SECURITY_PROFILE:
+            counterpart_records = security_records
+        else:
+            counterpart_records = [
+                synthetic_record_from_spec(spec) for spec in counterpart_plan
+            ]
+        counterpart_observations = enrich_live_shaped_records(
+            counterpart_plan,
+            counterpart_records,
+        )
+        runner = fake_runner(baseline)
+        runner.profile = "all"
+        runner.platform = "ubuntu"
+        runner.command_plan = plan
+        runner.command_results = records
+        runner.observations = observations
+        runner.completed_classes = set()
+        runner.command_plan_digest = ci.command_plan_digest(plan)
+        empty_member_digest = hashlib.sha256(
+            ci._canonical_frame([])
+        ).hexdigest()
+        dependency_roots = [
+            {
+                "logicalRoot": logical_root,
+                "memberCount": 0,
+                "members": [],
+                "memberManifestDigest": empty_member_digest,
+            }
+            for logical_root in (
+                "developer/node_modules",
+                "backend/node_modules",
+            )
+        ]
+        dependency_semantic = {
+            "lockfiles": runner.runtime_closure_document["lockfiles"],
+            "dependencyRoots": dependency_roots,
+            "vitest": None,
+            "nodePath": [],
+        }
+        dependency_digest = hashlib.sha256(
+            ci._canonical_frame(dependency_semantic)
+        ).hexdigest()
+        runner.runtime_closure_document.update(
+            {
+                "profile": "all",
+                "runnerOS": "Linux",
+                "nodeExecutable": {
+                    "role": "node-runtime",
+                    "canonicalPath": str(Path(trusted_node).resolve(strict=True)),
+                    "size": message_origin_command["resolvedExecutableSize"],
+                    "sha256": message_origin_command[
+                        "resolvedExecutableSha256"
+                    ],
+                    "stableIdentity": message_origin_command[
+                        "resolvedExecutableFileIdentity"
+                    ],
+                    "leaseHeld": True,
+                },
+                "dependencyRoots": dependency_roots,
+                "vitest": None,
+                "nodePath": [],
+                "dependencyClosureDigest": dependency_digest,
+                "dependencyMemberCount": 0,
+            }
+        )
+        runner.runtime_closure_document.pop("closureDigest", None)
+        runtime_digest = hashlib.sha256(
+            ci._canonical_frame(runner.runtime_closure_document)
+        ).hexdigest()
+        runner.runtime_closure_document["closureDigest"] = runtime_digest
+        runner.runtime.update(
+            {
+                "platform": "ubuntu",
+                "os": "synthetic-github-hosted-linux",
+                "runtimeClosureDigest": runtime_digest,
+                "dependencyClosureDigest": dependency_digest,
+                "dependencyMemberCount": "0",
+            }
+        )
+        for record in (*records, *counterpart_records):
+            if record.get("dependencyBacked") is True:
+                record["runtimeClosureDigest"] = runtime_digest
+                record["dependencyClosureDigest"] = dependency_digest
+        runner.execution_binding = synthetic_execution_binding(
+            "all",
+            runner.command_plan_digest,
+            platform_name="ubuntu",
+        )
+        counterpart_plan_digest = ci.command_plan_digest(counterpart_plan)
+        counterpart_execution_binding = synthetic_execution_binding(
+            "all",
+            counterpart_plan_digest,
+            platform_name="ubuntu",
+        )
+        counterpart_runner = fake_runner(baseline)
+        counterpart_runner.profile = "all"
+        counterpart_runner.platform = "ubuntu"
+        counterpart_runner.command_plan = counterpart_plan
+        counterpart_runner.command_results = counterpart_records
+        counterpart_runner.observations = counterpart_observations
+        counterpart_runner.completed_classes = set()
+        counterpart_runner.command_plan_digest = counterpart_plan_digest
+        counterpart_runner.runtime = copy.deepcopy(runner.runtime)
+        counterpart_runner.runtime_closure_document = copy.deepcopy(
+            runner.runtime_closure_document
+        )
+        counterpart_runner.runtime_closure_guard_evidence = copy.deepcopy(
+            runner.runtime_closure_guard_evidence
+        )
+        counterpart_runner.execution_binding = counterpart_execution_binding
+        ci.finalize_evidence_transcript(counterpart_runner)
+        with tempfile.TemporaryDirectory(prefix="ci-scale-evidence-") as temp_dir:
+            repo = Path(temp_dir)
+            output = repo / ".ci-results"
+            ci.create_fresh_evidence_root(output, repo_root=repo)
+            independent_results: list[list[str]] = []
+            independently_verified_plan_digests: list[str] = []
+            independent_verify = ci.verify_evidence_file_set
+
+            def tracked_independent_verify(*args, **kwargs):
+                result = independent_verify(*args, **kwargs)
+                independent_results.append(result)
+                independently_verified_plan_digests.append(
+                    ci.command_plan_digest(kwargs["expected_command_plan"])
+                )
+                return result
+
+            with mock.patch.object(
+                ci,
+                "verify_evidence_file_set",
+                side_effect=tracked_independent_verify,
+            ):
+                ci.write_evidence(
+                    runner,
+                    empty_comparison(),
+                    output_dir=output,
+                    evidence_authority_root=repo,
+                )
+            self.assertEqual(independent_results, [[]])
+            self.assertEqual(
+                independently_verified_plan_digests,
+                [runner.command_plan_digest],
+            )
+            data = (output / "command-results.json").read_bytes()
+            self.assertLess(len(data), ci.MAX_COMMAND_RESULTS_JSON_BYTES)
+            document = ci.strict_json_loads(data)
+            if document["records"][0]["commandId"] == "command-results-size-limit":
+                self.fail(
+                    next(
+                        item["detail"]
+                        for item in ci.strict_json_load_file(
+                            output / "summary.json"
+                        )["policyViolations"]
+                        if item.get("id") == "COMMAND-RESULT-JSON-LIMIT"
+                    )
+                )
+            counterpart_evidence_records = [
+                ci._compact_command_record_for_evidence(record)
+                for record in counterpart_runner.command_results
+            ]
+            self.assertEqual(
+                ci._command_authority_violations(
+                    "all",
+                    counterpart_evidence_records,
+                    [],
+                    expected_plan=counterpart_plan,
+                ),
+                [],
+            )
+            counterpart_binding_errors: list[str] = []
+            ci._validate_execution_binding(
+                counterpart_runner.execution_binding,
+                ci.execution_binding_digest(
+                    counterpart_runner.execution_binding
+                ),
+                label=f"{counterpart_profile.name}-command-results",
+                errors=counterpart_binding_errors,
+            )
+            counterpart_binding_errors.extend(
+                ci.authorization_context_binding_errors(
+                    counterpart_runner.authorization_context_binding,
+                    counterpart_runner.authorization_context_binding_digest,
+                    execution_binding=counterpart_runner.execution_binding,
+                )
+            )
+            self.assertEqual(counterpart_binding_errors, [])
+            counterpart_record_errors: list[str] = []
+            counterpart_observation_errors: list[str] = []
+            for ordinal, record in enumerate(counterpart_evidence_records):
+                ci._validate_command_record(
+                    record,
+                    ordinal,
+                    counterpart_record_errors,
+                    expected_record=counterpart_plan[ordinal],
+                )
+                for observation_ordinal, raw in enumerate(
+                    record["producerObservations"]
+                ):
+                    counterpart_observation_errors.extend(
+                        ci._validate_raw_observation(
+                            raw,
+                            label=(
+                                f"{counterpart_profile.name}-command-results.records"
+                                f"[{ordinal}].producerObservations"
+                                f"[{observation_ordinal}]"
+                            ),
+                            source=record,
+                        )
+                    )
+            self.assertEqual(counterpart_record_errors, [])
+            self.assertEqual(counterpart_observation_errors, [])
+            counterpart_document = dict(document)
+            counterpart_document.update({
+                "runtime": {
+                    key: str(value)
+                    for key, value in counterpart_runner.runtime.items()
+                },
+                "executionBinding": counterpart_runner.execution_binding,
+                "executionBindingDigest": ci.execution_binding_digest(
+                    counterpart_runner.execution_binding
+                ),
+                "authorizationContextBinding": (
+                    counterpart_runner.authorization_context_binding
+                ),
+                "authorizationContextBindingDigest": (
+                    counterpart_runner.authorization_context_binding_digest
+                ),
+                "records": counterpart_evidence_records,
+                "observations": [],
+                "completedCommandClasses": sorted(
+                    counterpart_runner.completed_classes
+                ),
+                "expectedCompletedCommandClasses": list(
+                    counterpart_runner.expected_completed_command_classes
+                ),
+                "actualCompletedCommandClasses": list(
+                    counterpart_runner.actual_completed_command_classes
+                ),
+                "expectedCompletedCommandClassSetDigest": (
+                    counterpart_runner.expected_completed_command_class_set_digest
+                ),
+                "completedCommandClassSetDigest": (
+                    counterpart_runner.completed_command_class_set_digest
+                ),
+                "producerObservationCount": (
+                    counterpart_runner.producer_observation_count
+                ),
+                "producerObservationUniverseDigest": (
+                    counterpart_runner.producer_observation_universe_digest
+                ),
+                "producerTranscriptDigest": (
+                    counterpart_runner.producer_transcript_digest
+                ),
+                "missingCommandIds": list(
+                    counterpart_runner.missing_command_ids
+                ),
+                "extraCommandIds": list(counterpart_runner.extra_command_ids),
+                "duplicateCommandIds": list(
+                    counterpart_runner.duplicate_command_ids
+                ),
+                "commandPlanDigest": counterpart_runner.command_plan_digest,
+                "commandAuthority": ci._portable_command_plan_value(
+                    counterpart_plan
+                ),
+                "runtimeDependencyClosure": copy.deepcopy(
+                    counterpart_runner.runtime_closure_document
+                ),
+                "runtimeDependencyGuard": copy.deepcopy(
+                    counterpart_runner.runtime_closure_guard_evidence
+                ),
+            })
+            counterpart_data = ci._json_bytes(counterpart_document)
+            self.assertLess(
+                len(counterpart_data),
+                ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+            )
+            counterpart_document = ci.strict_json_loads(
+                counterpart_data,
+                label=f"{counterpart_profile.name} counterpart command evidence",
+            )
+            profile_documents = {
+                source_profile.name: document,
+                counterpart_profile.name: counterpart_document,
+            }
+            profile_serialized_documents = {
+                source_profile.name: data,
+                counterpart_profile.name: counterpart_data,
+            }
+            profile_producer_plans = {
+                source_profile.name: plan,
+                counterpart_profile.name: counterpart_plan,
+            }
+
+            if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_DEV_PROFILE):
+                # Persist the historical Ordinary fixture separately. The live
+                # staging transcript above still covers all 917 actual targets.
+                ordinary_records = [synthetic_record_from_spec(spec) for spec in ordinary_all]
+                ordinary_observations = enrich_live_shaped_records(ordinary_all, ordinary_records)
+                for record in ordinary_records:
+                    if record.get("dependencyBacked") is True:
+                        record["runtimeClosureDigest"] = runtime_digest
+                        record["dependencyClosureDigest"] = dependency_digest
+                ordinary_runner = fake_runner(baseline)
+                ordinary_runner.profile = "all"
+                ordinary_runner.platform = "ubuntu"
+                ordinary_runner.command_plan = ordinary_all
+                ordinary_runner.command_results = ordinary_records
+                ordinary_runner.observations = ordinary_observations
+                ordinary_runner.completed_classes = set()
+                ordinary_runner.command_plan_digest = ci.command_plan_digest(ordinary_all)
+                ordinary_runner.runtime = copy.deepcopy(runner.runtime)
+                ordinary_runner.runtime_closure_document = copy.deepcopy(runner.runtime_closure_document)
+                ordinary_runner.runtime_closure_guard_evidence = copy.deepcopy(runner.runtime_closure_guard_evidence)
+                ordinary_runner.execution_binding = synthetic_execution_binding(
+                    "all", ordinary_runner.command_plan_digest, platform_name="ubuntu",
+                )
+                ordinary_repo = repo / "ordinary"
+                ordinary_repo.mkdir()
+                ordinary_output = ordinary_repo / ".ci-results"
+                ci.create_fresh_evidence_root(ordinary_output, repo_root=ordinary_repo)
+                ci.write_evidence(
+                    ordinary_runner, empty_comparison(), output_dir=ordinary_output,
+                    evidence_authority_root=ordinary_repo,
+                )
+                ordinary_data = (ordinary_output / "command-results.json").read_bytes()
+                self.assertLess(len(ordinary_data), ci.MAX_COMMAND_RESULTS_JSON_BYTES)
+                profile_documents[_R2_ORDINARY_PROFILE.name] = ci.strict_json_loads(ordinary_data)
+                profile_serialized_documents[_R2_ORDINARY_PROFILE.name] = ordinary_data
+                profile_producer_plans[_R2_ORDINARY_PROFILE.name] = ordinary_all
+
+            def independently_reloaded_claims(
+                serialized: bytes,
+                expected_plan: list[dict],
+                *,
+                label: str,
+            ) -> tuple[dict, dict[str, object], set[str]]:
+                reloaded = ci.strict_json_loads(serialized, label=label)
+                valid_records, positional_errors = (
+                    ci._preflight_command_record_positions(
+                        reloaded["records"],
+                        expected_plan,
+                    )
+                )
+                self.assertEqual(positional_errors, [])
+                if valid_records is None:
+                    self.fail(f"{label} did not retain a valid record sequence")
+                expected_plan_digest = ci.command_plan_digest(expected_plan)
+                expected_classes = ci.expected_completed_command_classes(
+                    expected_plan
+                )
+                actual_classes = ci.actual_completed_command_classes(
+                    expected_plan,
+                    valid_records,
+                )
+                missing_ids, extra_ids, duplicate_ids = (
+                    ci.command_id_set_differences(
+                        expected_plan,
+                        valid_records,
+                    )
+                )
+                independently_derived: dict[str, object] = {
+                    "commandAuthority": ci._portable_command_plan_value(
+                        expected_plan
+                    ),
+                    "commandPlanDigest": expected_plan_digest,
+                    "expectedCompletedCommandClasses": expected_classes,
+                    "actualCompletedCommandClasses": actual_classes,
+                    "completedCommandClasses": actual_classes,
+                    "expectedCompletedCommandClassSetDigest": (
+                        ci.completed_command_class_set_digest(expected_classes)
+                    ),
+                    "completedCommandClassSetDigest": (
+                        ci.completed_command_class_set_digest(actual_classes)
+                    ),
+                    "producerObservationCount": sum(
+                        len(record.get("producerObservations", []))
+                        for record in valid_records
+                        if isinstance(
+                            record.get("producerObservations", []),
+                            list,
+                        )
+                    ),
+                    "producerObservationUniverseDigest": (
+                        ci.producer_observation_universe_digest(valid_records)
+                    ),
+                    "producerTranscriptDigest": ci.producer_transcript_digest(
+                        expected_plan_digest,
+                        valid_records,
+                        actual_classes,
+                    ),
+                    "missingCommandIds": missing_ids,
+                    "extraCommandIds": extra_ids,
+                    "duplicateCommandIds": duplicate_ids,
+                }
+                mismatches = {
+                    field_name
+                    for field_name, expected_value in independently_derived.items()
+                    if reloaded.get(field_name) != expected_value
+                }
+                return reloaded, independently_derived, mismatches
+
+            def serialize_mutated_claim(
+                mutable_document: dict,
+                field_name: str,
+                replacement: object,
+            ) -> bytes:
+                original = mutable_document[field_name]
+                mutable_document[field_name] = replacement
+                try:
+                    serialized = ci._json_bytes(mutable_document)
+                finally:
+                    mutable_document[field_name] = original
+                self.assertLess(
+                    len(serialized),
+                    ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+                )
+                return serialized
+
+            def unrelated_digest(original: str) -> str:
+                zero_digest = "sha256:" + "0" * 64
+                return (
+                    zero_digest
+                    if original != zero_digest
+                    else "sha256:" + "1" * 64
+                )
+
+            for direction_source_profile in (
+                _R2_ORDINARY_PROFILE,
+                _R2_SECURITY_PROFILE,
+            ):
+                direction_counterpart_profile = counterpart_profile_for(
+                    direction_source_profile
+                )
+                (
+                    direction_source_paths,
+                    direction_source_objects,
+                    direction_source_plan,
+                ) = profile_fixture(direction_source_profile)
+                (
+                    direction_counterpart_paths,
+                    direction_counterpart_objects,
+                    direction_counterpart_plan,
+                ) = profile_fixture(direction_counterpart_profile)
+                direction_counterpart_producer_plan = profile_producer_plans[
+                    direction_counterpart_profile.name
+                ]
+                if direction_counterpart_profile is source_profile:
+                    independently_rebuilt_counterpart_plan = (
+                        build_structural_plan(
+                            "all", direction_counterpart_paths
+                        )
+                    )
+                else:
+                    with (
+                        mock.patch.object(
+                            ci,
+                            "_target_authority",
+                            side_effect=structural_target_authority,
+                        ),
+                        mock.patch.object(
+                            ci,
+                            "_node_stdin_parser_mode",
+                            side_effect=structural_parser_mode,
+                        ),
+                    ):
+                        active_content_authority = (
+                            ordinary_content_authority
+                            if direction_counterpart_profile
+                            is _R2_ORDINARY_PROFILE
+                            else security_content_authority
+                        )
+                        independently_rebuilt_counterpart_plan = (
+                            build_structural_plan(
+                                "all",
+                                direction_counterpart_paths,
+                            )
+                        )
+                self.assertIsNot(
+                    independently_rebuilt_counterpart_plan,
+                    direction_counterpart_producer_plan,
+                )
+                self.assertEqual(
+                    independently_rebuilt_counterpart_plan,
+                    direction_counterpart_producer_plan,
+                )
+                direction_label = (
+                    f"{direction_source_profile.name}->"
+                    f"{direction_counterpart_profile.name}"
+                )
+                positive_complete = False
+                with self.subTest(
+                    r2_profile_direction=direction_label,
+                    case="independent-positive",
+                ):
+                    self.assertIs(
+                        _r2_profile_for_paths(direction_source_paths),
+                        direction_source_profile,
+                    )
+                    self.assertIs(
+                        _r2_bind_source_paths(
+                            immutable_tree_paths=direction_source_paths,
+                            runner_candidate_paths=direction_source_paths,
+                        ),
+                        direction_source_profile,
+                    )
+                    _r2_validate_git_object_authority(
+                        direction_source_profile,
+                        direction_source_objects,
+                    )
+                    self.assertIs(
+                        _r2_profile_for_paths(direction_counterpart_paths),
+                        direction_counterpart_profile,
+                    )
+                    self.assertIs(
+                        _r2_bind_source_paths(
+                            immutable_tree_paths=direction_counterpart_paths,
+                            runner_candidate_paths=direction_counterpart_paths,
+                        ),
+                        direction_counterpart_profile,
+                    )
+                    _r2_validate_git_object_authority(
+                        direction_counterpart_profile,
+                        direction_counterpart_objects,
+                    )
+                    selected_ordinary, selected_security = (
+                        _r2_counterpart_inventories(direction_source_paths)
+                    )
+                    self.assertEqual(selected_ordinary, ordinary_paths)
+                    self.assertEqual(selected_security, security_paths)
+                    selected_source_paths = (
+                        selected_ordinary
+                        if direction_source_profile is _R2_ORDINARY_PROFILE
+                        else selected_security
+                    )
+                    selected_counterpart_paths = (
+                        selected_security
+                        if direction_source_profile is _R2_ORDINARY_PROFILE
+                        else selected_ordinary
+                    )
+                    self.assertEqual(
+                        direction_source_paths,
+                        selected_source_paths,
+                    )
+                    self.assertEqual(
+                        direction_counterpart_paths,
+                        selected_counterpart_paths,
+                    )
+                    self.assertIsNot(
+                        direction_source_profile,
+                        direction_counterpart_profile,
+                    )
+                    assert_exact_structural_plan(
+                        direction_source_plan,
+                        direction_source_paths,
+                        "all",
+                    )
+                    assert_exact_structural_plan(
+                        direction_counterpart_plan,
+                        direction_counterpart_paths,
+                        "all",
+                    )
+                    assert_exact_structural_plan(
+                        independently_rebuilt_counterpart_plan,
+                        direction_counterpart_paths,
+                        "all",
+                    )
+                    counterpart_reloaded, independently_derived, mismatches = (
+                        independently_reloaded_claims(
+                            profile_serialized_documents[
+                                direction_counterpart_profile.name
+                            ],
+                            independently_rebuilt_counterpart_plan,
+                            label=(
+                                f"{direction_label} independently reloaded "
+                                "counterpart command evidence"
+                            ),
+                        )
+                    )
+                    self.assertEqual(mismatches, set())
+                    self.assertEqual(
+                        counterpart_reloaded,
+                        profile_documents[direction_counterpart_profile.name],
+                    )
+                    self.assertEqual(
+                        len(counterpart_reloaded["records"]),
+                        direction_counterpart_profile.all_command_count,
+                    )
+                    self.assertEqual(
+                        [
+                            record["commandId"]
+                            for record in counterpart_reloaded["records"]
+                        ],
+                        [
+                            spec["commandId"]
+                            for spec in independently_rebuilt_counterpart_plan
+                        ],
+                    )
+                    self.assertEqual(
+                        counterpart_reloaded["commandAuthority"],
+                        independently_derived["commandAuthority"],
+                    )
+                    self.assertEqual(
+                        ci._command_authority_violations(
+                            "all",
+                            counterpart_reloaded["records"],
+                            [],
+                            expected_plan=independently_rebuilt_counterpart_plan,
+                        ),
+                        [],
+                    )
+                    self.assertEqual(
+                        {
+                            target["path"]
+                            for record in counterpart_reloaded["records"]
+                            for target in record["targets"]
+                        },
+                        set(direction_counterpart_paths),
+                    )
+                    self.assertEqual(
+                        sum(
+                            len(record["targets"])
+                            for record in counterpart_reloaded["records"]
+                        ),
+                        direction_counterpart_profile.target_reference_count,
+                    )
+                    compact_protected_records = [
+                        record
+                        for record in counterpart_reloaded["records"]
+                        if record["executionInputMode"]
+                        == "PROTECTED-TARGET-BUNDLE"
+                    ]
+                    self.assertTrue(compact_protected_records)
+                    for record in compact_protected_records:
+                        self.assertEqual(record["executionInputs"], [])
+                        for field_name in (
+                            ci._PROTECTED_BUNDLE_DUPLICATE_ARRAY_FIELDS
+                        ):
+                            self.assertEqual(
+                                record["protectedTargetBundle"][field_name],
+                                [],
+                            )
+                    positive_complete = True
+
+                if not positive_complete:
+                    del independently_rebuilt_counterpart_plan
+                    continue
+                persisted_counterpart = counterpart_reloaded
+                del counterpart_reloaded
+                del compact_protected_records
+                changed_record = next(
+                    record
+                    for record in persisted_counterpart["records"]
+                    if record["commandId"] == "baseline-schema"
+                )
+                original_stdout_digest = changed_record["stdoutSha256"]
+                changed_stdout_digest = (
+                    "0" * 64
+                    if original_stdout_digest != "0" * 64
+                    else "1" * 64
+                )
+                changed_record["stdoutSha256"] = changed_stdout_digest
+                try:
+                    changed_record_data = ci._json_bytes(persisted_counterpart)
+                finally:
+                    changed_record["stdoutSha256"] = original_stdout_digest
+                self.assertLess(
+                    len(changed_record_data),
+                    ci.MAX_COMMAND_RESULTS_JSON_BYTES,
+                )
+                changed_control_complete = False
+                with self.subTest(
+                    r2_profile_direction=direction_label,
+                    case="changed-record-copied-transcript",
+                ):
+                    changed_record_document = ci.strict_json_loads(
+                        changed_record_data,
+                        label=f"{direction_label} changed persisted record",
+                    )
+                    changed_valid_records, changed_position_errors = (
+                        ci._preflight_command_record_positions(
+                            changed_record_document["records"],
+                            independently_rebuilt_counterpart_plan,
+                        )
+                    )
+                    self.assertEqual(changed_position_errors, [])
+                    if changed_valid_records is None:
+                        self.fail(
+                            f"{direction_label} changed record sequence is invalid"
+                        )
+                    changed_actual_classes = (
+                        ci.actual_completed_command_classes(
+                            independently_rebuilt_counterpart_plan,
+                            changed_valid_records,
+                        )
+                    )
+                    self.assertEqual(
+                        changed_actual_classes,
+                        independently_derived[
+                            "actualCompletedCommandClasses"
+                        ],
+                    )
+                    self.assertEqual(
+                        ci.producer_observation_universe_digest(
+                            changed_valid_records
+                        ),
+                        independently_derived[
+                            "producerObservationUniverseDigest"
+                        ],
+                    )
+                    changed_plan_digest = ci.command_plan_digest(
+                        independently_rebuilt_counterpart_plan
+                    )
+                    self.assertEqual(
+                        changed_plan_digest,
+                        independently_derived["commandPlanDigest"],
+                    )
+                    changed_record_derived = dict(independently_derived)
+                    changed_record_derived["producerTranscriptDigest"] = (
+                        ci.producer_transcript_digest(
+                            changed_plan_digest,
+                            changed_valid_records,
+                            changed_actual_classes,
+                        )
+                    )
+                    changed_record_mismatches = {
+                        field_name
+                        for field_name, expected_value in (
+                            changed_record_derived.items()
+                        )
+                        if changed_record_document.get(field_name)
+                        != expected_value
+                    }
+                    reloaded_changed_record = next(
+                        record
+                        for record in changed_record_document["records"]
+                        if record["commandId"] == "baseline-schema"
+                    )
+                    changed_record_errors: list[str] = []
+                    changed_record_hard_failure = ci._validate_command_record(
+                        reloaded_changed_record,
+                        reloaded_changed_record["ordinal"],
+                        changed_record_errors,
+                        expected_record=independently_rebuilt_counterpart_plan[
+                            reloaded_changed_record["ordinal"]
+                        ],
+                    )
+                    self.assertFalse(changed_record_hard_failure)
+                    self.assertEqual(changed_record_errors, [])
+                    self.assertEqual(
+                        changed_record_document["producerTranscriptDigest"],
+                        persisted_counterpart["producerTranscriptDigest"],
+                    )
+                    self.assertNotEqual(
+                        changed_record_derived["producerTranscriptDigest"],
+                        persisted_counterpart["producerTranscriptDigest"],
+                    )
+                    self.assertEqual(
+                        changed_record_mismatches,
+                        {"producerTranscriptDigest"},
+                    )
+                    changed_control_complete = True
+                if not changed_control_complete:
+                    del changed_record_data, changed_record
+                    del persisted_counterpart, independently_derived
+                    del independently_rebuilt_counterpart_plan
+                    continue
+                del changed_record_document, changed_record_derived
+                del changed_record_data, changed_valid_records
+                del reloaded_changed_record
+
+                for mismatch_case, field_name, replacement in (
+                    (
+                        "unrelated-transcript-digest",
+                        "producerTranscriptDigest",
+                        unrelated_digest(
+                            persisted_counterpart["producerTranscriptDigest"]
+                        ),
+                    ),
+                    (
+                        "observation-universe-digest",
+                        "producerObservationUniverseDigest",
+                        unrelated_digest(
+                            persisted_counterpart[
+                                "producerObservationUniverseDigest"
+                            ]
+                        ),
+                    ),
+                    (
+                        "completed-command-classes",
+                        "completedCommandClasses",
+                        [],
+                    ),
+                    (
+                        "expected-plan-authority",
+                        "commandAuthority",
+                        ci._portable_command_plan_value(
+                            profile_producer_plans[
+                                direction_source_profile.name
+                            ]
+                        ),
+                    ),
+                ):
+                    with self.subTest(
+                        r2_profile_direction=direction_label,
+                        case=mismatch_case,
+                    ):
+                        mutated_data = serialize_mutated_claim(
+                            persisted_counterpart,
+                            field_name,
+                            replacement,
+                        )
+                        mutated_document = ci.strict_json_loads(
+                            mutated_data,
+                            label=f"{direction_label} {mismatch_case}",
+                        )
+                        self.assertEqual(
+                            mutated_document["records"],
+                            persisted_counterpart["records"],
+                        )
+                        self.assertEqual(
+                            mutated_document[field_name],
+                            replacement,
+                        )
+                        mismatches = {
+                            claim_name
+                            for claim_name, expected_value in (
+                                independently_derived.items()
+                            )
+                            if mutated_document.get(claim_name)
+                            != expected_value
+                        }
+                        self.assertEqual(mismatches, {field_name})
+                        del mutated_document, mutated_data
+                del changed_record, persisted_counterpart, replacement
+                del independently_derived
+                del independently_rebuilt_counterpart_plan
+
+            security_document = profile_documents[_R2_SECURITY_PROFILE.name]
+            self.assertEqual(
+                len(security_document["records"]),
+                _R2_SECURITY_PROFILE.all_command_count,
+            )
+            self.assertEqual(
+                [record["commandId"] for record in security_document["records"]],
+                [spec["commandId"] for spec in security_all],
+            )
+            self.assertEqual(
+                security_document["commandAuthority"],
+                ci._portable_command_plan_value(security_all),
+            )
+            self.assertEqual(
+                sum(
+                    len(record["targets"])
+                    for record in security_document["records"]
+                ),
+                _R2_SECURITY_PROFILE.target_reference_count,
+            )
+            security_secret_scan = next(
+                record
+                for record in security_document["records"]
+                if record["commandId"] == "tracked-secret-scan"
+            )
+            self.assertEqual(
+                [scan["path"] for scan in security_secret_scan["fileScans"]],
+                list(security_paths),
+            )
+            for command_id in _R2_ADDED_COMMAND_IDS:
+                inserted_record = next(
+                    record
+                    for record in security_document["records"]
+                    if record["commandId"] == command_id
+                )
+                self.assertEqual(len(inserted_record["producerObservations"]), 1)
+                self.assertEqual(
+                    inserted_record["producerObservations"][0]["sourcePath"],
+                    command_id.removeprefix("node-check:"),
+                )
+            self.assertNotIn(
+                "command-results-size-limit",
+                {
+                    record["commandId"]
+                    for record in security_document["records"]
+                },
+            )
+            security_protected_records = [
+                record
+                for record in security_document["records"]
+                if record["executionInputMode"] == "PROTECTED-TARGET-BUNDLE"
+            ]
+            self.assertTrue(security_protected_records)
+            for record in security_protected_records:
+                self.assertEqual(record["executionInputs"], [])
+                for field_name in ci._PROTECTED_BUNDLE_DUPLICATE_ARRAY_FIELDS:
+                    self.assertEqual(
+                        record["protectedTargetBundle"][field_name],
+                        [],
+                    )
+            self.assertEqual(
+                [record["commandId"] for record in document["records"]],
+                [spec["commandId"] for spec in plan],
+            )
+            self.assertIsNone(document["runtimeDependencyClosure"]["vitest"])
+            self.assertEqual(
+                len(document["records"]),
+                source_profile.all_command_count,
+            )
+            persisted_message_origin = next(
+                record
+                for record in document["records"]
+                if record["commandId"]
+                == "frontend-security:messageOriginGuard.test.js"
+            )
+            self.assertEqual(
+                persisted_message_origin["actualExecutionArgv"],
+                expected_message_origin_argv,
+            )
+            self.assertEqual(
+                persisted_message_origin["resolvedExecutablePath"],
+                str(Path(trusted_node).resolve(strict=True)),
+            )
+            self.assertEqual(
+                persisted_message_origin["executable"], Path(trusted_node).name
+            )
+            self.assertNotEqual(persisted_message_origin["executable"], "internal")
+            for field_name in (
+                "resolvedExecutableSize",
+                "resolvedExecutableSha256",
+                "resolvedExecutableFileIdentity",
+            ):
+                self.assertEqual(
+                    persisted_message_origin[field_name],
+                    message_origin_command[field_name],
+                )
+            self.assertEqual(
+                persisted_message_origin["containment"],
+                (
+                    "windows-job-object"
+                    if os.name == "nt"
+                    else "linux-subreaper-pidfd-proc-supervisor"
+                ),
+            )
+            self.assertEqual(
+                persisted_message_origin["processTreeStatus"], "contained-clean"
+            )
+            self.assertEqual(
+                persisted_message_origin["containmentDisposition"], "no-descendants"
+            )
+            self.assertEqual(
+                persisted_message_origin["stdoutBytesObserved"],
+                len(message_origin_stdout_raw),
+            )
+            self.assertIs(persisted_message_origin["dependencyBacked"], False)
+            for field_name in (
+                "runtimeClosureDigest",
+                "dependencyClosureDigest",
+                "nodePath",
+                "resolvedTestRunnerEntrypoint",
+                "resolvedTestRunnerSha256",
+                "closureWatcherActive",
+                "closureMutationState",
+                "runtimeClosureGuard",
+            ):
+                self.assertNotIn(field_name, persisted_message_origin)
+            self.assertEqual(
+                len(persisted_message_origin["producerObservations"]), 1
+            )
+            self.assertEqual(
+                persisted_message_origin["producerObservations"][0]["commandId"],
+                persisted_message_origin["commandId"],
+            )
+            persisted_message_origin_observation = (
+                persisted_message_origin["producerObservations"][0]
+            )
+            self.assertEqual(
+                persisted_message_origin_observation["observationKind"],
+                "process-output-v1",
+            )
+            self.assertEqual(
+                persisted_message_origin_observation["sourceResultId"],
+                f"file:{ci.MESSAGE_ORIGIN_SECURITY_GUARD}",
+            )
+            self.assertEqual(
+                persisted_message_origin_observation["sourcePath"],
+                ci.MESSAGE_ORIGIN_SECURITY_GUARD,
+            )
+            self.assertEqual(
+                persisted_message_origin_observation["sourceOutputDigest"],
+                ci.command_output_digest(persisted_message_origin),
+            )
+            self.assertEqual(
+                persisted_message_origin_observation["rawStructuredFields"],
+                {
+                    "executed": True,
+                    "exitCode": 0,
+                    "stdout": message_origin_stdout.rstrip("\n"),
+                    "stderr": "",
+                    "error": None,
+                },
+            )
+            record_errors: list[str] = []
+            self.assertFalse(
+                ci._validate_command_record(
+                    persisted_message_origin,
+                    message_origin_command["ordinal"],
+                    record_errors,
+                    expected_record=message_origin_command,
+                ),
+                record_errors,
+            )
+            self.assertEqual(record_errors, [])
+            self.assertEqual(
+                document["completedCommandClasses"], sorted(command_classes)
+            )
+            self.assertEqual(
+                document["commandAuthority"], ci._portable_command_plan_value(plan)
+            )
+            self.assertEqual(document["missingCommandIds"], [])
+            self.assertEqual(document["extraCommandIds"], [])
+            self.assertEqual(document["duplicateCommandIds"], [])
+            self.assertNotIn(
+                "command-results-size-limit",
+                {record["commandId"] for record in document["records"]},
+            )
+            self.assertGreaterEqual(document["producerObservationCount"], 670)
+            protected_records = [
+                record
+                for record in document["records"]
+                if record["executionInputMode"] == "PROTECTED-TARGET-BUNDLE"
+            ]
+            self.assertTrue(protected_records)
+            for record in protected_records:
+                expected_target_count = len(record["targets"])
+                self.assertEqual(len(record["targets"]), expected_target_count)
+                self.assertEqual(record["executionInputs"], [])
+                reconstructed_inputs = (
+                    ci._reconstructed_protected_execution_inputs(record)
+                )
+                self.assertEqual(len(reconstructed_inputs), expected_target_count)
+                self.assertEqual(
+                    record["executionInputBundleDigest"],
+                    ci.execution_input_bundle_digest(reconstructed_inputs),
+                )
+                bundle = record["protectedTargetBundle"]
+                for key in ci._PROTECTED_BUNDLE_DUPLICATE_ARRAY_FIELDS:
+                    self.assertEqual(bundle[key], [])
+                self.assertEqual(record["executionInputs"], [])
+                reconstructed_inputs = (
+                    ci._reconstructed_protected_execution_inputs(record)
+                )
+                self.assertEqual(
+                    record["executionInputBundleDigest"],
+                    ci.execution_input_bundle_digest(reconstructed_inputs),
+                )
+                self.assertEqual(
+                    len(bundle["preExecutionIdentities"]),
+                    expected_target_count,
+                )
+            field_units: collections.Counter[str] = collections.Counter()
+            largest_record = max(
+                (
+                    len(ci._json_bytes(record)),
+                    record["commandId"],
+                    record["commandClass"],
+                )
+                for record in document["records"]
+            )
+            for record in document["records"]:
+                for key, value in record.items():
+                    field_units[key] += ci._bounded_json_contribution_units(value)
+            largest_field, largest_field_units = field_units.most_common(1)[0]
+            print(
+                "LIVE_SHAPED_COMMAND_RESULTS "
+                f"BYTES={len(data)} "
+                f"HEADROOM={ci.MAX_COMMAND_RESULTS_JSON_BYTES - len(data)} "
+                f"RECORDS={len(document['records'])} "
+                f"CLASSES={len(document['completedCommandClasses'])} "
+                f"TARGETS={len(target_universe)} "
+                f"TARGET_REFERENCES={target_reference_count} "
+                f"LARGEST_RECORD_BYTES={largest_record[0]} "
+                f"LARGEST_RECORD_ID={largest_record[1]} "
+                f"LARGEST_FIELD={largest_field} "
+                f"LARGEST_FIELD_UNITS={largest_field_units}"
+            )
+
+
+
 
 
 class StaticProducerProtocolTest(unittest.TestCase):
@@ -6945,14 +16522,22 @@ class StaticProducerProtocolTest(unittest.TestCase):
         # Constructor normalization preserves embedded root literals, whereas
         # canonical replay substitution replaces them. The original digest is
         # valid only over the original bytes, even for identical semantic facts.
+        # The prefix deliberately prevents component-bounded path recognition.
+        # Use forward slashes in this embedded literal so a native \f component
+        # cannot become protected JSON-looking text before replay substitution.
         for root in (ci.REPO_ROOT.resolve(), Path(tempfile.gettempdir()).resolve()):
             with self.subTest(original_digest_preimage_root=str(root)):
-                raw_producer = context_record("prefix" + str(root))
+                embedded_root = "prefix" + root.as_posix()
+                raw_producer = context_record(embedded_root)
                 raw_replay = copy.deepcopy(raw_producer)
                 raw_replay["producerObservations"][0]["sourceOutputDigest"] = "sha256:" + "b" * 64
                 refresh_context(raw_replay)
                 canonical_producer = ci._canonical_replay_value(raw_producer)
                 canonical_replay = ci._canonical_replay_value(raw_replay)
+                self.assertEqual(
+                    raw_producer["producerObservations"][0]["rawStructuredFields"]["detail"]["actual"],
+                    embedded_root,
+                )
                 self.assertNotEqual(
                     raw_producer["producerObservations"][0]["rawStructuredFields"],
                     canonical_producer["producerObservations"][0]["rawStructuredFields"],
@@ -7160,6 +16745,9 @@ class StaticExecutionAuthorityTest(unittest.TestCase):
                 }
                 return result, bundle
 
+            trusted_tools = _explicit_local_test_tool_map(
+                *sorted(ci.required_tool_names("static"))
+            )
             with (
                 mock.patch.multiple(ci, REPO_ROOT=repo),
                 mock.patch.object(ci.uuid, "uuid4", return_value=self.INVOCATION_UUID),
@@ -7167,9 +16755,6 @@ class StaticExecutionAuthorityTest(unittest.TestCase):
                 mock.patch.object(ci, "execute_planned_static_suite", side_effect=fake_snapshot),
                 mock.patch.object(ci.FoundationRunner, "run_direct_syntax", autospec=True),
             ):
-                trusted_tools = _explicit_local_test_tool_map(
-                    *sorted(ci.required_tool_names("static"))
-                )
                 runner = ci.FoundationRunner(
                     "static",
                     copy.deepcopy(self.baseline),
@@ -10923,6 +20508,10 @@ print(json.dumps({
 
     def test_synthetic_hosted_profiles_initialize_bind_and_preserve_static_count(self) -> None:
         baseline = ci.strict_json_load_file(ci.BASELINE_PATH)
+        source_profile, immutable_source_paths = _r2_current_source_inventory()
+        expected_static_ids = _r2_expected_command_ids(immutable_source_paths)[
+            "static"
+        ]
         for platform_name, canonical_os in (("Ubuntu", "Linux"), ("Windows", "Windows")):
             with self.subTest(platform=platform_name):
                 fixture = _HostedToolFixture(platform_name)
@@ -10941,7 +20530,18 @@ print(json.dumps({
                         )
                         self.assertEqual(runner.tool_resolution_errors, [])
                         self.assertEqual(set(runner.require_all_tools(phase="CAPTURE")), set(self.REQUIRED))
-                        self.assertEqual(len(runner.command_plan), 677)
+                        self.assertEqual(
+                            tuple(runner.planned_candidate_paths),
+                            immutable_source_paths,
+                        )
+                        self.assertEqual(
+                            [(spec["ordinal"], spec["commandId"]) for spec in runner.command_plan],
+                            list(enumerate(expected_static_ids)),
+                        )
+                        self.assertEqual(
+                            len(runner.command_plan),
+                            source_profile.static_command_count,
+                        )
                         with (
                             mock.patch.object(
                                 ci,
@@ -12091,6 +21691,10 @@ class WindowsGitInstallationAuthorityRegressionTest(unittest.TestCase):
 
     def test_hosted_all_profile_binds_and_static_plan_remains_677_without_execution(self) -> None:
         baseline = ci.strict_json_load_file(ci.BASELINE_PATH)
+        source_profile, immutable_source_paths = _r2_current_source_inventory()
+        expected_static_ids = _r2_expected_command_ids(immutable_source_paths)[
+            "static"
+        ]
         fixture, _git_root = self.hosted_layout(
             git_directory="bin",
             bash_position="bin/bash.exe",
@@ -12146,7 +21750,21 @@ class WindowsGitInstallationAuthorityRegressionTest(unittest.TestCase):
             )
             self.assertTrue(all_runner.command_plan)
             self.assertEqual(all_runner.command_plan_errors, [])
-            self.assertEqual(len(static_runner.command_plan), 677)
+            self.assertEqual(
+                tuple(static_runner.planned_candidate_paths),
+                immutable_source_paths,
+            )
+            self.assertEqual(
+                [
+                    (spec["ordinal"], spec["commandId"])
+                    for spec in static_runner.command_plan
+                ],
+                list(enumerate(expected_static_ids)),
+            )
+            self.assertEqual(
+                len(static_runner.command_plan),
+                source_profile.static_command_count,
+            )
             self.assertEqual(static_runner.command_plan_errors, [])
             bash_spec = copy.deepcopy(next(
                 item
@@ -13445,6 +23063,7 @@ class CI9FrozenReleaseSkipDualSignatureTest(unittest.TestCase):
                     policy,
                     fixture.read_bytes(),
                     targets,
+                    expected_workflow_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"],
                 )
                 self.assertTrue(
                     any("identity differs" in error for error in errors), errors
@@ -13511,6 +23130,10 @@ class CI9FrozenReleaseSkipDualSignatureTest(unittest.TestCase):
         )
 
     def test_static_profile_command_count_remains_exact(self) -> None:
+        source_profile, immutable_source_paths = _r2_current_source_inventory()
+        expected_static_ids = _r2_expected_command_ids(immutable_source_paths)[
+            "static"
+        ]
         runner = ci.FoundationRunner(
             "static",
             self.baseline,
@@ -13521,7 +23144,18 @@ class CI9FrozenReleaseSkipDualSignatureTest(unittest.TestCase):
         try:
             self.assertEqual(runner.command_plan_errors, [])
             self.assertEqual(runner.tool_resolution_errors, [])
-            self.assertEqual(len(runner.command_plan), 677)
+            self.assertEqual(
+                tuple(runner.planned_candidate_paths),
+                immutable_source_paths,
+            )
+            self.assertEqual(
+                [(spec["ordinal"], spec["commandId"]) for spec in runner.command_plan],
+                list(enumerate(expected_static_ids)),
+            )
+            self.assertEqual(
+                len(runner.command_plan),
+                source_profile.static_command_count,
+            )
         finally:
             runner.cleanup_task_resources()
 
@@ -14259,6 +23893,432 @@ class CI5TargetExecutionLeaseTest(unittest.TestCase):
         self.assertEqual(plan["executionInputSha256"], plan["targets"][0]["sha256"])
 
 
+class A9LearnerReplayDiagnosticTest(unittest.TestCase):
+    # Independent schema inventory; production expected constants are not imported.
+    raw_fields = (
+        "executed", "started", "setupFailure", "exitCode", "timeoutStatus",
+        "outputLimitStatus", "executionDurationClass", "containment", "processTreeStatus",
+        "containmentDisposition", "descendantsObserved", "descendantsReaped",
+        "descendantsTerminated", "descendantsSurviving", "processTreeError", "error",
+        "limitReason", "protectedTargetBundle.cleanupState",
+        "protectedTargetBundle.mutationDetected", "stdoutBytesObserved", "stdoutSha256",
+        "stdoutByteLimit", "stderrBytesObserved", "stderrSha256", "stderrByteLimit",
+        "directNodeTestRawStreams.stdout", "directNodeTestRawStreams.stderr",
+        "producerObservationSetDigest", "semanticSourceOutputDigest",
+        "producerObservations", "diagnosticPreview", "parsedFailureSummary",
+    )
+    observation_fields = (
+        "commandOrdinal", "observationOrdinal", "observationKind", "sourceOutputDigest",
+        "producerRecordDigest", "rawStructuredFields", "sourceResultId", "sourcePath",
+        "failurePathAuthority",
+    )
+    canary = "A9_PRIVATE_\U0001f512_\u79d8\u5bc6_C:\\private\\token.env --credential=do-not-print"
+
+    @staticmethod
+    def digest(value):
+        # The existing independent reference encoder fixes canonical identities.
+        return "sha256:" + hashlib.sha256(ci11_reference_frame(value)).hexdigest()
+
+    @staticmethod
+    def context():
+        return ci.ExternallyExpectedVerificationContext(
+            binding_mode="github-actions", expected_profile="all", release_gate_required=False,
+            producer_job_id="windows-compatibility-producer",
+            verifier_job_id="windows-compatibility-validation", runner_os="Windows",
+            run_id="123456789", run_attempt="2", event_name="pull_request",
+            repository="example/fixture", checkout_commit="1" * 40, checkout_tree="2" * 40,
+            baseline_commit="3" * 40, baseline_tree="4" * 40, trust_file_digest="5" * 64,
+            command_plan_digest="6" * 64, producer_invocation_id="7" * 64,
+            fresh_runtime_closure_digest="8" * 64, verifier_invocation_id="9" * 64,
+        )
+
+    def record(self, *, ordinal=23, replay=False):
+        stdout = ("replay:" if replay else "producer:") + self.canary
+        stderr = "stderr:" + self.canary
+        observations = [{
+            "commandId": "learner-focused", "commandOrdinal": ordinal,
+            "observationOrdinal": index, "observationKind": "process-output-v1",
+            "sourceOutputDigest": "sha256:" + ("b" if replay else "a") * 64,
+            "producerRecordDigest": "sha256:" + ("d" if replay else "c") * 64,
+            "rawStructuredFields": {"private": self.canary, "side": "R" if replay else "P"},
+            "sourceResultId": self.canary, "sourcePath": self.canary,
+            "failurePathAuthority": {"private": self.canary},
+        } for index in range(2)]
+        return {
+            "commandId": "learner-focused", "commandClass": "learner-focused",
+            "ordinal": ordinal, "platform": "windows", "executed": True, "started": True,
+            "setupFailure": False, "exitCode": 1, "timeoutStatus": "within-limit",
+            "outputLimitStatus": "within-limit", "executionDurationClass": "bounded",
+            "containment": "windows-job-object", "processTreeStatus": "contained-clean",
+            "containmentDisposition": "natural-exit-reaped" if replay else "forced-terminated",
+            "descendantsObserved": 2 if replay else 1, "descendantsReaped": 2 if replay else 1,
+            "descendantsTerminated": 0 if replay else 1, "descendantsSurviving": 0,
+            "processTreeError": None, "error": None, "limitReason": None,
+            "protectedTargetBundle": {"cleanupState": "closed", "mutationDetected": False},
+            "stdoutBytesObserved": len(stdout.encode("utf-8")),
+            "stdoutSha256": hashlib.sha256(stdout.encode("utf-8")).hexdigest(),
+            "stdoutByteLimit": 1048576, "stderrBytesObserved": len(stderr.encode("utf-8")),
+            "stderrSha256": hashlib.sha256(stderr.encode("utf-8")).hexdigest(),
+            "stderrByteLimit": 1048576, "directNodeTestRawStreams": {"stdout": stdout, "stderr": stderr},
+            "producerObservations": observations, "producerObservationSetDigest": self.digest(observations),
+            "diagnosticPreview": self.canary, "parsedFailureSummary": {"private": self.canary},
+        }
+
+    def diagnostics(self, producer=None, replay=None, *, source_producer=None, source_replay=None,
+                    context=None):
+        producer = self.record() if producer is None else producer
+        replay = self.record(replay=True) if replay is None else replay
+        return ci.replay_transcript_difference_diagnostics(
+            [ci._canonical_transcript_record(producer)],
+            [ci._canonical_transcript_record(replay)],
+            producer_source_records=[producer if source_producer is None else source_producer],
+            replay_source_records=[replay if source_replay is None else source_replay],
+            expected_context=self.context() if context is None else context,
+        )
+
+    def test_exact_paired_schema_direction_and_observed_ordinal(self):
+        for ordinal in (0, 23, 711):
+            with self.subTest(ordinal=ordinal):
+                left, right = self.record(ordinal=ordinal), self.record(ordinal=ordinal, replay=True)
+                before = copy.deepcopy((left, right))
+                diagnostic = self.diagnostics(left, right)[0]
+                detail = diagnostic["learnerFailureDetail"]
+                self.assertEqual(detail["status"], "available")
+                self.assertEqual(detail["ordinal"], ordinal)
+                self.assertEqual(detail["commandId"], "learner-focused")
+                self.assertEqual(detail["commandClass"], "learner-focused")
+                self.assertEqual(detail["commandIdDigest"],
+                                 "sha256:" + hashlib.sha256(b"learner-focused").hexdigest())
+                self.assertEqual(set(detail), {
+                    "schemaVersion", "status", "commandId", "commandClass", "ordinal", "commandIdDigest",
+                    "correlation", "producer", "replay", "changedRawFields",
+                    "changedComparableFields", "firstUnequalObservation",
+                })
+                for side, raw, terminated, disposition in (
+                    ("producer", left, 1, "forced-terminated"), ("replay", right, 0, "natural-exit-reaped"),
+                ):
+                    facts = detail[side]
+                    self.assertEqual(set(facts["raw"]), {*self.raw_fields, "sourceOutputDigest"})
+                    self.assertEqual(facts["rawRecordDigest"], self.digest(raw))
+                    self.assertEqual(facts["comparableRecordDigest"],
+                                     self.digest(ci._canonical_transcript_record(raw)))
+                    self.assertEqual(facts["raw"]["descendantsTerminated"]["value"], terminated)
+                    self.assertEqual(facts["raw"]["containmentDisposition"]["value"], disposition)
+                    self.assertEqual(facts["raw"]["protectedTargetBundle.cleanupState"]["value"], "closed")
+                    self.assertFalse(facts["raw"]["protectedTargetBundle.mutationDetected"]["value"])
+                    self.assertEqual(facts["eligibilityObservations"]["zeroTerminatedDescendants"]["value"],
+                                     terminated == 0)
+                    self.assertEqual(facts["raw"]["producerObservations"]["count"], 2)
+                    self.assertEqual(facts["raw"]["producerObservations"]["canonicalDigest"],
+                                     self.digest(raw["producerObservations"]))
+                self.assertEqual((left, right), before)
+                self.assertIsNone(ci._validated_direct_node_test_semantic_projection(
+                    left, protected_bundle_valid=True))
+                self.assertLessEqual(len(json.dumps(detail, separators=(",", ":")).encode("utf-8")), 16384)
+
+    def test_pairing_rejects_swaps_substitutions_classes_and_ordinals(self):
+        left, right = self.record(), self.record(replay=True)
+        variants = [right, {**left, "stdoutSha256": "e" * 64},
+                    {**left, "ordinal": 688}, {**left, "commandClass": "frontend-security"},
+                    {**left, "commandId": "frontend-security:private.test.js"}]
+        for wrong in variants:
+            with self.subTest(mutation=tuple(key for key in left if left[key] != wrong.get(key))):
+                detail = self.diagnostics(left, right, source_producer=wrong)[0]["learnerFailureDetail"]
+                self.assertEqual(detail, {"schemaVersion": 1, "status": "unavailable",
+                                          "reason": "source-correspondence"})
+                self.assertNotIn("producer", detail)
+        for missing_side in ("producer", "replay"):
+            kwargs = {"producer_source_records": [left], "replay_source_records": [right]}
+            kwargs[missing_side + "_source_records"] = []
+            detail = ci.replay_transcript_difference_diagnostics(
+                [ci._canonical_transcript_record(left)], [ci._canonical_transcript_record(right)],
+                expected_context=self.context(), **kwargs)[0]["learnerFailureDetail"]
+            self.assertEqual(detail["status"], "unavailable")
+        renumbered = self.record(ordinal=24, replay=True)
+        self.assertEqual(self.diagnostics(left, renumbered)[0]["learnerFailureDetail"]["status"], "unavailable")
+
+    def test_raw_stream_and_semantic_stdout_are_separate(self):
+        raw = self.record()
+        canonical = ci._canonical_transcript_record(raw)
+        canonical.pop("directNodeTestRawStreams")
+        canonical.update(stdoutSha256="e" * 64, stdoutBytesObserved=91,
+                         semanticSourceOutputDigest="sha256:" + "f" * 64)
+        # Inspect serialization of an already formed comparison view independently
+        # of source pairing. The public diagnostic rejects this invented pairing.
+        facts = ci._a9_record_facts(raw, canonical)
+        self.assertEqual(facts["raw"]["stdoutSha256"]["value"], raw["stdoutSha256"])
+        self.assertEqual(facts["comparable"]["stdoutSha256"]["value"], "e" * 64)
+        self.assertEqual(facts["comparable"]["stdoutRepresentation"], "direct-node-semantic-v1")
+        self.assertTrue(facts["eligibilityObservations"]["comparableSemanticSourceOutputDigestPresent"])
+        streams = raw["directNodeTestRawStreams"]
+        for name in ("stdout", "stderr"):
+            field = facts["raw"]["directNodeTestRawStreams." + name]
+            self.assertEqual(field["utf8Bytes"], len(streams[name].encode("utf-8")))
+            self.assertEqual(field["sha256"], hashlib.sha256(streams[name].encode("utf-8")).hexdigest())
+            self.assertNotIn(streams[name], json.dumps(facts))
+        self.assertFalse(ci._a9_source_corresponds(raw, canonical))
+        self.assertEqual(ci._a9_record_facts(raw, ci._canonical_transcript_record(raw))
+                         ["comparable"]["stdoutRepresentation"], "canonical-raw-stdout")
+
+    def test_first_unequal_observation_and_changed_field_allowlist(self):
+        left, right = self.record(), self.record(replay=True)
+        right["producerObservations"][0] = copy.deepcopy(left["producerObservations"][0])
+        right["protectedTargetBundle"].update(cleanupState="failed", mutationDetected=True)
+        right[self.canary] = {"unknown": self.canary}
+        detail = self.diagnostics(left, right)[0]["learnerFailureDetail"]
+        unequal = detail["firstUnequalObservation"]
+        self.assertEqual(unequal["index"], 1)
+        for side in ("producer", "replay"):
+            self.assertEqual(set(unequal[side]["comparable"]), set(self.observation_fields))
+            self.assertEqual(unequal[side]["raw"],
+                             {"presence": True, "representation": "same-side-comparable"})
+            self.assertEqual(unequal[side]["comparable"]["observationOrdinal"]["value"], 1)
+            self.assertEqual(unequal[side]["comparable"]["commandOrdinal"]["value"], 23)
+        self.assertEqual(unequal["changedFields"],
+                         ["sourceOutputDigest", "producerRecordDigest", "rawStructuredFields"])
+        self.assertIn("protectedTargetBundle.cleanupState", detail["changedRawFields"])
+        self.assertIn("protectedTargetBundle.mutationDetected", detail["changedRawFields"])
+        self.assertTrue(set(detail["changedRawFields"]) <= set(self.raw_fields))
+        self.assertNotIn(self.canary, json.dumps(detail, ensure_ascii=False))
+
+    def test_absent_null_malformed_and_unsupported_fields_are_explicit(self):
+        scalar_cases = (
+            ("executed", 1), ("exitCode", True), ("exitCode", -1), ("exitCode", 256),
+            ("descendantsObserved", 4097), ("stdoutBytesObserved", 8388608 + 16385),
+            ("stdoutSha256", self.canary), ("stdoutSha256", "A" * 64),
+            ("producerObservationSetDigest", "b" * 64), ("timeoutStatus", [self.canary]),
+            ("containment", {"private": self.canary}), ("executionDurationClass", self.canary),
+        )
+        for key, value in scalar_cases:
+            with self.subTest(key=key, value_type=type(value).__name__):
+                field = ci._a9_field({key: value}, key)
+                self.assertTrue(field["presence"])
+                self.assertEqual(field["status"], "invalid")
+                self.assertNotIn("value", field)
+                self.assertNotIn(self.canary, json.dumps(field, ensure_ascii=False))
+        for key in self.raw_fields:
+            self.assertEqual(ci._a9_field({}, key), {"presence": False})
+        self.assertEqual(ci._a9_field({"exitCode": None}, "exitCode"),
+                         {"presence": True, "type": "null", "status": "null"})
+        for value in (object(), float("nan"), float("inf"), 2 ** 100, "\ud800"):
+            field = ci._a9_metadata(value)
+            self.assertEqual(field["status"], "unavailable")
+            self.assertNotIn("canonicalDigest", field)
+        raw = self.record()
+        del raw["stderrSha256"]
+        raw["error"] = {"unexpected": self.canary}
+        detail = self.diagnostics(raw)[0]["learnerFailureDetail"]
+        self.assertFalse(detail["producer"]["raw"]["stderrSha256"]["presence"])
+        self.assertEqual(detail["producer"]["raw"]["error"]["type"], "object")
+
+    def test_private_canaries_paths_commands_environment_and_unknown_keys_never_emit(self):
+        left, right = self.record(), self.record(replay=True)
+        private = [self.canary, "/home/fixture/.ssh/private-key", "TOKEN=private-env-value",
+                   "node private.js --password=canary"]
+        for field in ("diagnosticPreview", "parsedFailureSummary", "processTreeError", "error", "limitReason"):
+            left[field] = {private[0]: private}
+        for raw in left["producerObservations"]:
+            for field in ("rawStructuredFields", "sourceResultId", "sourcePath", "failurePathAuthority"):
+                raw[field] = {private[0]: private}
+            raw[private[0]] = private
+        left[private[0]] = private
+        diagnostic = self.diagnostics(left, right)[0]
+        detail = diagnostic["learnerFailureDetail"]
+        self.assertEqual(detail["status"], "available")
+        serialized = json.dumps(diagnostic, ensure_ascii=False)
+        for value in private:
+            self.assertNotIn(value, serialized)
+        self.assertEqual(detail["producer"]["raw"]["error"]["canonicalDigest"],
+                         self.digest(left["error"]))
+
+    def test_utf8_ceiling_oversized_streams_collections_and_recursive_values(self):
+        raw = self.record()
+        raw["directNodeTestRawStreams"]["stdout"] = "\U0001f512" * (2097152 + 4097)
+        self.assertEqual(ci._a9_stream(raw, "stdout"),
+                         {"presence": True, "type": "string", "status": "oversized"})
+        raw = self.record()
+        raw["producerObservations"] = [None] * 20001
+        self.assertEqual(self.diagnostics(raw)[0]["learnerFailureDetail"]["status"], "unavailable")
+        recursive = []
+        recursive.append(recursive)
+        self.assertEqual(ci._a9_metadata(recursive)["status"], "unavailable")
+        for size in (16300, 16384, 16385, 50000):
+            value = {"schemaVersion": 1, "status": "available", "fixed": "\U0001f512" * size}
+            bounded = ci._a9_bounded_detail(value)
+            self.assertEqual(bounded, {"schemaVersion": 1, "status": "unavailable",
+                                      "reason": "detail-byte-limit"})
+            self.assertLessEqual(len(json.dumps(bounded).encode("utf-8")), 16384)
+        value = {"schemaVersion": 1, "status": "available", "fixed": "x" * 16000}
+        self.assertEqual(ci._a9_bounded_detail(value), value)
+
+    def test_trusted_correlation_never_uses_producer_claims(self):
+        left, right = self.record(), self.record(replay=True)
+        left["executionBinding"] = {key: self.canary for key in ("runId", "runAttempt", "repository")}
+        left["verifierJobId"] = self.canary
+        detail = self.diagnostics(left, right)[0]["learnerFailureDetail"]
+        correlation = detail["correlation"]
+        expected = {"repository": "example/fixture", "checkoutCommit": "1" * 40,
+                    "checkoutTree": "2" * 40, "runId": "123456789", "runAttempt": "2",
+                    "producerJobId": "windows-compatibility-producer",
+                    "verifierJobId": "windows-compatibility-validation"}
+        for key, value in expected.items():
+            self.assertEqual(correlation[key]["canonicalDigest"], self.digest(value))
+        self.assertEqual(correlation["source"], "externally-expected-verification-context")
+        self.assertEqual(correlation["hostedRunAttemptUrl"]["value"],
+                         "https://github.com/example/fixture/actions/runs/123456789/attempts/2")
+        self.assertEqual(correlation["hostedJobUrl"], {"presence": False, "status": "unavailable"})
+        context = ci.ExternallyExpectedVerificationContext(
+            **{**vars(self.context()), "verifier_job_id": "987654321"})
+        self.assertEqual(ci._a9_trusted_correlation(context)["hostedJobUrl"]["value"],
+                         "https://github.com/example/fixture/actions/runs/123456789/job/987654321")
+        self.assertNotIn(self.canary, json.dumps(correlation, ensure_ascii=False))
+
+    def test_success_other_platforms_and_eight_command_cap_remain_unchanged(self):
+        left, right = self.record(), self.record(replay=True)
+        canonical = ci._canonical_transcript_record(left)
+        with mock.patch.object(ci, "_a9_learner_failure_detail", side_effect=AssertionError("unexpected")) as build:
+            self.assertEqual(ci.replay_transcript_difference_diagnostics(
+                [canonical], [copy.deepcopy(canonical)], producer_source_records=[left],
+                replay_source_records=[left], expected_context=self.context()), [])
+            build.assert_not_called()
+        context = ci.ExternallyExpectedVerificationContext(**{**vars(self.context()), "runner_os": "Linux"})
+        self.assertNotIn("learnerFailureDetail", self.diagnostics(left, right, context=context)[0])
+        producer = [self.record(ordinal=index) for index in range(10)]
+        replay = [self.record(ordinal=index, replay=True) for index in range(10)]
+        diagnostics = ci.replay_transcript_difference_diagnostics(
+            [ci._canonical_transcript_record(r) for r in producer],
+            [ci._canonical_transcript_record(r) for r in replay],
+            producer_source_records=producer, replay_source_records=replay, expected_context=self.context())
+        self.assertEqual(len(diagnostics), 8)
+        self.assertEqual(sum("learnerFailureDetail" in item for item in diagnostics), 1)
+        original = ci.replay_transcript_difference_diagnostics(
+            [canonical], [ci._canonical_transcript_record(right)],
+            producer_source_records=[left], replay_source_records=[right])
+        current = self.diagnostics(left, right)
+        current[0].pop("learnerFailureDetail")
+        self.assertEqual(current, original)
+
+    def test_construction_failure_preserves_original_categories_and_record_digests(self):
+        original = self.diagnostics()[0]
+        before = {key: value for key, value in original.items() if key != "learnerFailureDetail"}
+        for failure in (RuntimeError(self.canary), TypeError(self.canary), RecursionError(self.canary)):
+            with self.subTest(failure=type(failure).__name__):
+                with mock.patch.object(ci, "_a9_learner_failure_detail", side_effect=failure):
+                    actual = self.diagnostics()[0]
+                self.assertEqual(actual.pop("learnerFailureDetail"),
+                                 {"schemaVersion": 1, "status": "unavailable", "reason": "construction-failed"})
+                self.assertEqual(actual, before)
+
+    def test_comparator_failure_details_do_not_change_inputs_digests_or_rejection(self):
+        spec = synthetic_command_spec("learner-focused", "learner-focused", 0,
+                                      command_role="observation-producing", allowed_exits=[0, 1])
+        spec["profile"] = "frontend"
+        record = synthetic_record_from_spec(spec)
+        record.update(self.record(ordinal=0, replay=True))
+        record["producerObservations"] = []
+        runner = SimpleNamespace(
+            profile="frontend", release_gate_required=False, command_plan=[spec],
+            command_results=[record], observations=[], completed_classes=set(),
+            hard_gate_results=[], violations=[], runtime_closure_digest="4" * 64,
+            dependency_closure_digest="6" * 64, dependency_member_count=0,
+        )
+        ci.finalize_evidence_transcript(runner)
+        runner.execution_binding = synthetic_execution_binding("frontend", runner.command_plan_digest)
+        runner.verifier_execution_binding = synthetic_external_context(runner.execution_binding).verifier_binding()
+        initial = ci.verification_replay_transcript(runner)
+        comparison = empty_comparison()
+        documents = {
+            "command-results.json": {
+                **copy.deepcopy(initial), "commandAuthority": copy.deepcopy(runner.command_plan),
+                "records": copy.deepcopy(runner.command_results), "observations": [],
+                "completedCommandClasses": initial["actualCompletedCommandClasses"],
+            },
+            "summary.json": {
+                **{key: copy.deepcopy(initial[key]) for key in (
+                    "profile", "executionBinding", "executionBindingDigest",
+                    "authorizationContextBinding", "authorizationContextBindingDigest")},
+                "knownDebtsObserved": [], "resolvedCandidates": [], "expectedOmissions": [],
+                "releaseOnlySkips": [],
+            },
+        }
+        accepted, accepted_errors = ci._compare_verification_replay_claims(
+            documents, runner, comparison, expected_context=self.context())
+        self.assertEqual(accepted_errors, [])
+        accepted_without, accepted_errors_without = ci._compare_verification_replay_claims(
+            documents, runner, comparison)
+        self.assertEqual((accepted, accepted_errors), (accepted_without, accepted_errors_without))
+        documents["command-results.json"]["records"][0].update(
+            descendantsTerminated=1, containmentDisposition="forced-terminated")
+
+        before = copy.deepcopy((documents, runner.command_results, runner.observations))
+        original_transcript, original_errors = ci._compare_verification_replay_claims(
+            documents, runner, comparison)
+        self.assertIn("verification replay command execution transcript mismatch", original_errors)
+        prefix = "verification replay first command differences: "
+        def without_detail(errors):
+            cleaned = []
+            for error in errors:
+                if error.startswith(prefix):
+                    value = ci.strict_json_loads(error[len(prefix):])
+                    for item in value:
+                        item.pop("learnerFailureDetail", None)
+                    error = prefix + json.dumps(value, sort_keys=True, separators=(",", ":"))
+                cleaned.append(error)
+            return cleaned
+        for fail in (False, True):
+            manager = (mock.patch.object(ci, "_a9_learner_failure_detail", side_effect=RuntimeError(self.canary))
+                       if fail else contextlib.nullcontext())
+            with manager:
+                transcript, errors = ci._compare_verification_replay_claims(
+                    documents, runner, comparison, expected_context=self.context())
+            self.assertEqual(transcript, original_transcript)
+            self.assertEqual(self.digest(transcript), self.digest(original_transcript))
+            self.assertEqual(without_detail(errors), original_errors)
+            self.assertTrue(errors)
+            self.assertEqual((documents, runner.command_results, runner.observations), before)
+            self.assertNotIn(self.canary, "\n".join(errors))
+
+    def test_verifier_failure_exit_and_stderr_preserve_primary_messages(self):
+        expected = self.context()
+        runner = SimpleNamespace(cleanup_task_resources=mock.Mock())
+        base = ["verification replay command execution transcript mismatch"]
+        for extra in ([], ["verification replay first command differences: " + json.dumps(self.diagnostics())]):
+            stderr = io.StringIO()
+            with tempfile.TemporaryDirectory(prefix="a9-exit-") as temp, \
+                 mock.patch.object(ci, "prepare_verification_authority", return_value=(expected, runner)), \
+                 mock.patch.object(ci, "verify_evidence_with_replay", return_value=(base + extra, None)), \
+                 contextlib.redirect_stderr(stderr):
+                status = ci.main([
+                    "--verify-evidence", "--expected-profile", "all",
+                    "--untrusted-evidence-root", temp,
+                ])
+            self.assertEqual(status, 2)
+            self.assertIn("CI foundation evidence verification failed:", stderr.getvalue())
+            self.assertIn("- verification replay command execution transcript mismatch", stderr.getvalue())
+            self.assertNotIn(self.canary, stderr.getvalue())
+
+    def test_real_direct_node_projection_keeps_forced_termination_ineligible(self):
+        # This existing adapter requires the unchanged production Tool Authority
+        # before using a local Node identity. No runtime exception is embedded.
+        fixture = CI6ReplayVerificationTest()
+        _, good, _ = fixture.direct_node_test_fixture(
+            fixture.node_test_reporter_fixture(), platform_name="windows")
+        bad = copy.deepcopy(good)
+        bad.update(descendantsObserved=1, descendantsReaped=1, descendantsTerminated=1,
+                   containmentDisposition="forced-terminated")
+        good_canonical, bad_canonical = ci._canonical_transcript_record(good), ci._canonical_transcript_record(bad)
+        self.assertIn("semanticSourceOutputDigest", good_canonical)
+        self.assertNotIn("semanticSourceOutputDigest", bad_canonical)
+        self.assertIsNone(ci._validated_direct_node_test_semantic_projection(bad, protected_bundle_valid=True))
+        detail = ci.replay_transcript_difference_diagnostics(
+            [bad_canonical], [good_canonical], producer_source_records=[bad],
+            replay_source_records=[good], expected_context=self.context())[0]["learnerFailureDetail"]
+        self.assertEqual(detail["status"], "available")
+        self.assertEqual(detail["producer"]["comparable"]["stdoutRepresentation"], "canonical-raw-stdout")
+        self.assertEqual(detail["replay"]["comparable"]["stdoutRepresentation"], "direct-node-semantic-v1")
+
+
+
 class CI6ReplayVerificationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -14362,9 +24422,11 @@ class CI6ReplayVerificationTest(unittest.TestCase):
                 self.assertEqual(len(comparisons[side][key]), 1, key)
         documents["summary.json"].update({key: comparisons["producer"][value]
                                           for key, value in fields.items()})
-        pair = backend.portable._BoundPair(backend.portable._bind_side(ci, producer),
-            backend.portable._bind_side(ci, replay), producer_records, runner.command_results,
-            runner.command_plan_digest, runner.actual_completed_command_classes)
+        # Bind the synthetic two-target fixtures with explicit v2 protocol authority.
+        with backend.force_protocol_selection(version=2):
+            pair = backend.portable._BoundPair(backend.portable._bind_side(ci, producer),
+                backend.portable._bind_side(ci, replay), producer_records, runner.command_results,
+                runner.command_plan_digest, runner.actual_completed_command_classes)
         result = backend.portable._derive_equal_result(ci, pair)
         self.assertIsNotNone(result)
         views = backend.portable._comparison_views(ci, pair, result)
@@ -16945,7 +27007,7 @@ class CI6ProtectedPolicyInputTest(unittest.TestCase):
         with mock.patch.object(Path, "open", side_effect=AssertionError("live open")), mock.patch.object(
             Path, "read_bytes", side_effect=AssertionError("live read_bytes")
         ), mock.patch.object(Path, "read_text", side_effect=AssertionError("live read_text")):
-            errors = ci.run_workflow_policy(*inputs, self.targets)
+            errors = ci.run_workflow_policy(*inputs, self.targets, expected_workflow_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"])
         self.assertEqual(errors, [])
 
     def test_target_bound_execution_methods_contain_no_live_read_api(self) -> None:
@@ -17959,7 +28021,7 @@ class CI7ExternalAuthorityBindingTest(unittest.TestCase):
                     checks = (
                         ci.validate_baseline_document(baseline),
                         ci.check_governance_language(workflow, policy),
-                        ci.check_workflow_text(workflow),
+                        ci.check_workflow_text(workflow, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]),
                     )
                     self.assertEqual(checks, ([], [], []))
                     runner.command_results = [
@@ -18875,7 +28937,7 @@ class CI7ExternalAuthorityBindingTest(unittest.TestCase):
             ),
             "neutralized-exit": workflow.replace(policy_command, policy_command + " || true", 1),
         }
-        self.assertEqual(ci.check_workflow_text(workflow), [])
+        self.assertEqual(ci.check_workflow_text(workflow, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), [])
         for job, command in ci.FINAL_VERIFIER_COMMANDS.items():
             self.assertEqual(command.split().count("--require-replay-pass"), 1)
             self.assertIn(command, workflow)
@@ -18890,7 +28952,7 @@ class CI7ExternalAuthorityBindingTest(unittest.TestCase):
         for name, candidate in mutations.items():
             with self.subTest(name=name):
                 self.assertNotEqual(candidate, workflow, name)
-                self.assertTrue(ci.check_workflow_text(candidate), name)
+                self.assertTrue(ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), name)
 
         policy = (CI_DIR.parents[2] / "docs/CI_POLICY.md").read_text(encoding="utf-8")
         self.assert_policy_hosted_verifier_commands(policy)
@@ -19019,7 +29081,7 @@ class CI8FreshVerifierTrustDomainTest(unittest.TestCase):
 
     def assert_rejected(self, candidate: str, label: str) -> None:
         self.assertNotEqual(candidate, self.workflow, label)
-        self.assertTrue(ci.check_workflow_text(candidate), label)
+        self.assertTrue(ci.check_workflow_text(candidate, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), label)
 
     def test_fresh_producer_verifier_job_policy_matrix(self) -> None:
         parsed = ci.parse_canonical_workflow_yaml(self.workflow)
@@ -19954,6 +30016,210 @@ class _CI8FixtureLease:
 
     def close(self) -> None:
         self.closed = True
+
+
+class StandaloneReplayDiagnosticTest(unittest.TestCase):
+    @staticmethod
+    def binding():
+        return {
+            "runtime": dict.fromkeys(("platform", "os", "python", "pythonImplementation",
+                                     "node", "npm", "dependencyClosureDigest",
+                                     "dependencyMemberCount"), "same"),
+            "tools": dict.fromkeys(("pythonExecutable", "nodeExecutable",
+                                   "npmEntrypoint", "gitExecutable"), {"sha256": "same"}),
+            "dependencyClosureDigest": "same",
+            "guard": {"active": False, "mutationState": "clean"},
+        }
+
+    def test_runtime_difference_names_never_expose_values(self):
+        original = self.binding()
+        replay = copy.deepcopy(original)
+        replay["runtime"]["os"] = "sensitive-value-must-not-be-rendered"
+        before = copy.deepcopy((original, replay))
+        actual = ci._standalone_packaging_runtime_difference(
+            json.dumps(original).encode(), json.dumps(replay).encode())
+        self.assertEqual(actual, ["runtime.os"])
+        self.assertNotIn(replay["runtime"]["os"], json.dumps(actual))
+        self.assertEqual((original, replay), before)
+        self.assertEqual(ci._standalone_packaging_runtime_difference(
+            json.dumps(original).encode(), json.dumps(original).encode()), [])
+
+    def test_runtime_difference_covers_each_bound_component(self):
+        original = self.binding()
+        paths = [(group, key) for group in ("runtime", "tools") for key in original[group]]
+        paths += [("dependencyClosureDigest",), ("guard",)]
+        for path in paths:
+            replay = copy.deepcopy(original)
+            target = replay
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = "changed"
+            with self.subTest(path=path):
+                self.assertEqual(ci._standalone_packaging_runtime_difference(
+                    json.dumps(original).encode(), json.dumps(replay).encode()), [".".join(path)])
+        duplicate = json.dumps(original)[:-1] + ', "runtime": {}}'
+        nonfinite = json.dumps(original).replace('"os": "same"', '"os": NaN')
+        for invalid in (b"not-json", b"[]", b"{}", b'{"runtime":null}',
+                        duplicate.encode(), nonfinite.encode()):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(ci._standalone_packaging_runtime_difference(
+                    invalid, json.dumps(original).encode()), ["diagnostic-unavailable"])
+
+    def test_diagnostics_cannot_admit_missing_or_invalid_replay_authority(self):
+        for producer in (None, False, object(), SimpleNamespace(),
+                         ci._StandalonePortableProducer(SimpleNamespace(), (), 0)):
+            messages = []
+            with self.subTest(producer=type(producer).__name__), mock.patch.object(
+                ci, "_derive_standalone_packaging_equal_result",
+                side_effect=AssertionError("diagnostics reached the acceptance parser"),
+            ):
+                self.assertIsNone(ci._bind_standalone_portable_replay(producer))
+                self.assertIsNone(ci._bind_standalone_portable_replay(producer, diagnostics=messages))
+                self.assertEqual(len(messages), 1)
+                self.assertIn(messages[0], {"producer-unavailable", "binding-exception:AttributeError"})
+
+
+class StandaloneReplayRuntimeIdentityTest(unittest.TestCase):
+    AZURE = "Linux-7.0.0-1017-azure-x86_64-with-glibc2.39"
+    AWS = "Linux-7.0.0-1014-aws-x86_64-with-glibc2.39"
+
+    @staticmethod
+    def seal(closure, guard, runtime, record):
+        for root in closure["dependencyRoots"]:
+            root["memberCount"] = len(root["members"])
+            root["memberManifestDigest"] = hashlib.sha256(
+                ci._canonical_frame(root["members"])).hexdigest()
+        closure["dependencyMemberCount"] = sum(
+            root["memberCount"] for root in closure["dependencyRoots"])
+        semantic = {key: closure[key] for key in
+                    ("lockfiles", "dependencyRoots", "vitest", "nodePath")}
+        closure["dependencyClosureDigest"] = hashlib.sha256(
+            ci._canonical_frame(semantic)).hexdigest()
+        closure["closureDigest"] = hashlib.sha256(ci._canonical_frame({
+            key: value for key, value in closure.items() if key != "closureDigest"
+        })).hexdigest()
+        runtime.update(runtimeClosureDigest=closure["closureDigest"],
+                       dependencyClosureDigest=closure["dependencyClosureDigest"],
+                       dependencyMemberCount=str(closure["dependencyMemberCount"]))
+
+    @classmethod
+    def fixture(cls, os_identity, platform="ubuntu"):
+        import test_backend_canonical_portable_result as backend
+        source = backend.fixture(platform)
+        closure, guard, runtime = copy.deepcopy(
+            (source.runtime_closure, source.runtime_guard, source.runtime))
+        closure["gitExecutable"] = {
+            **copy.deepcopy(closure["pythonExecutable"]),
+            "role": "git-runtime",
+            "canonicalPath": str(Path(sys.executable).parent / "fixture-git"),
+            "sha256": hashlib.sha256(b"fixture-git").hexdigest(),
+        }
+        runtime["os"] = os_identity
+        python = closure["pythonExecutable"]
+        record = {
+            "platform": platform,
+            "resolvedExecutablePath": python["canonicalPath"],
+            "resolvedExecutableSize": python["size"],
+            "resolvedExecutableSha256": python["sha256"],
+            "executionArgv": [python["canonicalPath"], "-B",
+                              "developer/tests/ci/test_standalone_packaging.py"],
+        }
+        cls.seal(closure, guard, runtime, record)
+        return closure, guard, runtime, record
+
+    def test_cloud_kernel_build_is_portable_without_changing_raw_evidence(self):
+        producer, replay = self.fixture(self.AZURE), self.fixture(self.AWS)
+        before = copy.deepcopy((producer, replay))
+        left = ci._standalone_packaging_runtime_binding(*producer)
+        right = ci._standalone_packaging_runtime_binding(*replay)
+        self.assertEqual(left, right)
+        self.assertEqual((producer, replay), before)
+        self.assertEqual(producer[2]["os"], self.AZURE)
+        self.assertEqual(replay[2]["os"], self.AWS)
+        self.assertEqual(ci._standalone_packaging_runtime_difference(left, right), [])
+
+    def test_kernel_release_architecture_and_libc_remain_exact(self):
+        baseline = ci._standalone_packaging_runtime_binding(*self.fixture(self.AZURE))
+        for identity in (
+            self.AWS.replace("7.0.0", "7.0.1"),
+            self.AWS.replace("7.0.0", "6.17.0"),
+            self.AWS.replace("x86_64", "aarch64"),
+            self.AWS.replace("glibc2.39", "glibc2.40"),
+            self.AWS.replace("glibc2.39", "musl1.2.5"),
+        ):
+            with self.subTest(identity=identity):
+                replay = ci._standalone_packaging_runtime_binding(*self.fixture(identity))
+                self.assertNotEqual(baseline, replay)
+                self.assertEqual(ci._standalone_packaging_runtime_difference(
+                    baseline, replay), ["runtime.os"])
+
+    def test_unrecognized_and_non_ubuntu_os_claims_are_not_normalized(self):
+        for first, second in (
+            (self.AZURE.replace("azure", "generic"), self.AWS.replace("aws", "generic")),
+            (self.AZURE + "-extra", self.AWS + "-extra"),
+            ("Linux-test-one", "Linux-test-two"),
+            ("", self.AZURE),
+        ):
+            with self.subTest(first=first, second=second):
+                left = ci._standalone_packaging_runtime_binding(*self.fixture(first))
+                right = ci._standalone_packaging_runtime_binding(*self.fixture(second))
+                self.assertNotEqual(left, right)
+        for platform in ("ubuntu", "windows"):
+            first = "Windows-10.0.26100"
+            second = "Windows-10.0.26101"
+            with self.subTest(platform=platform):
+                self.assertNotEqual(
+                    ci._standalone_packaging_runtime_binding(*self.fixture(first, platform)),
+                    ci._standalone_packaging_runtime_binding(*self.fixture(second, platform)))
+        self.assertNotEqual(
+            ci._standalone_packaging_runtime_binding(*self.fixture(self.AZURE, "windows")),
+            ci._standalone_packaging_runtime_binding(*self.fixture(self.AWS, "windows")))
+
+    def test_runtime_versions_tool_bytes_and_dependency_closure_remain_exact(self):
+        baseline = ci._standalone_packaging_runtime_binding(*self.fixture(self.AZURE))
+        for field in ("python", "pythonImplementation", "node", "npm"):
+            changed = self.fixture(self.AWS)
+            changed[2][field] += "-changed"
+            with self.subTest(runtime_field=field):
+                self.assertNotEqual(baseline, ci._standalone_packaging_runtime_binding(*changed))
+        for field in ("pythonExecutable", "nodeExecutable", "npmEntrypoint", "gitExecutable"):
+            changed = self.fixture(self.AWS)
+            changed[0][field]["sha256"] = "a" * 64
+            if field == "pythonExecutable":
+                changed[3]["resolvedExecutableSha256"] = "a" * 64
+            self.seal(*changed)
+            with self.subTest(tool=field):
+                self.assertNotEqual(baseline, ci._standalone_packaging_runtime_binding(*changed))
+        changed = self.fixture(self.AWS)
+        changed[0]["dependencyRoots"][0]["members"][0]["sha256"] = "b" * 64
+        self.seal(*changed)
+        self.assertNotEqual(baseline, ci._standalone_packaging_runtime_binding(*changed))
+
+    def test_local_runtime_authority_and_guard_fail_closed(self):
+        mutations = [
+            (0, ("pythonExecutable", "leaseHeld"), False),
+            (0, ("nodeExecutable", "leaseHeld"), False),
+            (0, ("npmEntrypoint", "stableIdentity", "reparsePoint"), True),
+            (0, ("gitExecutable", "size"), 0),
+            (0, ("measurementStatus",), "local-nondependency-npm-unavailable"),
+            (1, ("active",), True),
+            (1, ("activeDuringReplay",), False),
+            (1, ("mutationState",), "changed"),
+            (1, ("queueOverflow",), True),
+            (1, ("mutationEventCount",), 1),
+            (1, ("watcherBackend",), "_ModelMutationWatcher"),
+            (3, ("resolvedExecutableSha256",), "a" * 64),
+            (3, ("executionArgv",), [sys.executable, "-c", "pass"]),
+        ]
+        for part, path, value in mutations:
+            changed = self.fixture(self.AWS)
+            target = changed[part]
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            self.seal(*changed)
+            with self.subTest(part=part, path=path), self.assertRaises(ValueError):
+                ci._standalone_packaging_runtime_binding(*changed)
 
 
 class CI8RuntimeDependencyClosureTest(unittest.TestCase):
@@ -22953,7 +33219,7 @@ class R08OptionBReleaseAuthorityTest(unittest.TestCase):
                 ci.parse_args(argv)
 
         workflow_text = ci.WORKFLOW_PATH.read_text(encoding="utf-8")
-        self.assertEqual(ci.check_workflow_text(workflow_text), [])
+        self.assertEqual(ci.check_workflow_text(workflow_text, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), [])
         self.assertNotIn("--release-authoritative", workflow_text)
         self.assertGreaterEqual(
             workflow_text.count(
@@ -23611,6 +33877,150 @@ class TestInventoryAccountingTest(unittest.TestCase):
         self.assertIn("VERDICT=BLOCKING", stream.getvalue())
 
 
+class DevIntegrationProfileTest(unittest.TestCase):
+    def inventory(self):
+        _, _, paths, objects = _r2_git_head_inventory()
+        self.assertIs(_r2_profile_for_paths(paths), _R2_DEV_PROFILE)
+        _r2_validate_git_object_authority(_R2_DEV_PROFILE, objects)
+        return paths, objects
+
+    def test_complete_exact_dev_inventory(self):
+        paths, objects = self.inventory()
+        self.assertEqual(len(paths), 923)
+        self.assertEqual(_r2_expected_command_ids(paths)["all"][-1], "lockfile-integrity")
+        self.assertEqual(len(_r2_expected_command_ids(paths)["all"]), 707)
+        self.assertEqual(len(_r2_expected_command_ids(paths)["static"]), 679)
+
+    def test_missing_renamed_extra_and_duplicate_paths_reject(self):
+        paths, _ = self.inventory()
+        for changed in (paths[:-1], (*paths, paths[-1]), (*paths, "unregistered"),
+                        (*paths[:-1], "renamed")):
+            with self.subTest(paths=len(changed)), self.assertRaises(AssertionError):
+                _r2_profile_for_paths(tuple(sorted(changed)))
+
+    def test_modified_blob_and_mode_reject(self):
+        _, objects = self.inventory()
+        for path in ("README.md", "backend/test/backend.test.js", ".github/workflows/ci.yml"):
+            mode, kind, oid = objects[path]
+            for entry in ((mode, kind, "f" * 40), ("100755", kind, oid)):
+                with self.subTest(path=path, entry=entry), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_DEV_PROFILE, {**objects, path: entry})
+
+    def test_historical_security_projection_is_exact(self):
+        _, objects = self.inventory()
+        historical = _r2_dev_historical_projection(objects, "security")
+        self.assertEqual(len(historical), 916)
+        _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, historical)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_DEV_PROFILE, historical)
+
+    def test_historical_ci_projection_is_exact(self):
+        _, objects = self.inventory()
+        historical = _r2_dev_historical_projection(objects, "ci")
+        self.assertEqual(len(historical), 920)
+        _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, historical)
+        with self.assertRaises(AssertionError):
+            _r2_dev_historical_projection(objects, "unregistered")
+
+    def test_integrated_workflow_and_git_admission(self):
+        text = ci.WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
+                         "465708c13f8365ccd0d0984e917fdf213dc33094a9e053d9d09b69c1c1aa0cfe")
+        self.assertEqual(text.count("runs-on: ubuntu-24.04"), 5)
+        self.assertEqual(text.count("name: Provision authenticated Ubuntu Git"), 4)
+        self.assertEqual(ci.check_workflow_text(text, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), [])
+        self.assertEqual(ci.check_workflow_text(text.replace("\n", "\r\n"), expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), [])
+        self.assertTrue(ci._a6_git_required(ci.REPO_ROOT, "Linux"))
+
+    def test_integrated_workflow_mutations_reject(self):
+        text = ci.WORKFLOW_PATH.read_text(encoding="utf-8")
+        block = ("      - name: Provision authenticated Ubuntu Git\n"
+                 "        shell: bash\n"
+                 "        run: '" + ci.A6_GIT_PROVISION_COMMAND + "'\n\n")
+        stripped = text.replace(block, "")
+        self.assertEqual(text.count(block), 4)
+        self.assertEqual(stripped, _I79_HISTORICAL_WORKFLOWS["ci"])
+        for changed in (text + "# unregistered\n", stripped,
+                        text.replace("timeout-minutes: 35", "timeout-minutes: 20", 1),
+                        text.replace("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest", 1),
+                        text.replace("contents: read", "contents: write", 1)):
+            with self.subTest(mutation=hashlib.sha256(changed.encode()).hexdigest()):
+                self.assertTrue(ci.check_workflow_text(changed, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]))
+
+    def test_historical_documentation_twenty_minutes_retained(self):
+        text = _I79_HISTORICAL_WORKFLOWS["docs"]
+        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
+                         "57f36338af97d5532c0f961c898b83e3ee5b19eb5eb67ff95c3f8c9cdd41b8c1")
+        self.assertEqual(ci.check_workflow_text(text, expected_context=ci.WORKFLOW_CONTEXTS["documentation-20"]), [])
+        self.assertEqual(ci.check_workflow_text(text.replace("\n", "\r\n"), expected_context=ci.WORKFLOW_CONTEXTS["documentation-20"]), [])
+
+    def test_historical_documentation_timeout_mutation_rejects(self):
+        text = _I79_HISTORICAL_WORKFLOWS["docs"]
+        context = ci.WORKFLOW_CONTEXTS["documentation-20"]
+        mutated = text.replace("timeout-minutes: 20", "timeout-minutes: 35", 1)
+        self.assertEqual(mutated, _I79_HISTORICAL_WORKFLOWS["ci"])
+        self.assertTrue(ci.check_workflow_text(text))
+        for invalid in (None, "documentation-20", {}, frozenset(tuple(context))):
+            with self.subTest(invalid_expected_context=repr(invalid)):
+                self.assertTrue(ci.check_workflow_text(text, expected_context=invalid))
+        for profile in ("integrated-dev-35", "ci-linux24-35", "security-a6-35"):
+            self.assertTrue(ci.check_workflow_text(text, expected_context=ci.WORKFLOW_CONTEXTS[profile]))
+        policy = (ci.REPO_ROOT / "docs/CI_POLICY.md").read_bytes()
+        baseline = ci.BASELINE_PATH.read_bytes()
+        for variant in (text, text.replace("\n", "\r\n"), mutated):
+            inputs = ((".github/workflows/ci.yml", variant.encode()),
+                      ("docs/CI_POLICY.md", policy),
+                      ("developer/tests/ci/phase1-ci-baseline.json", baseline))
+            targets = [{"path": path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                       for path, data in inputs]
+            self.assertEqual(bool(ci.run_workflow_policy(
+                inputs[0][1], policy, baseline, targets, expected_workflow_context=context)), variant == mutated)
+            self.assertTrue(ci.run_workflow_policy(inputs[0][1], policy, baseline, targets))
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / ".github/workflows/ci.yml"
+            workflow.parent.mkdir(parents=True)
+            workflow.write_bytes(mutated.encode())
+            # Default production Git admission stays Dev even if hostile metadata
+            # claims CI. The explicit historical CI fixture remains positive.
+            with mock.patch.dict(os.environ, {"GITHUB_REF": "refs/heads/ci/master",
+                                              "GITHUB_BASE_REF": "ci/master"}):
+                with self.assertRaises(OSError):
+                    ci._a6_git_required(root, "Linux")
+            self.assertFalse(ci._a6_git_required(
+                root, "Linux", expected_context=ci.WORKFLOW_CONTEXTS["ci-linux24-35"]))
+            with self.assertRaises(OSError):
+                ci._a6_git_required(root, "Linux", expected_context=None)
+        for value in ("19", "21", "34", "35", "36"):
+            with self.subTest(timeout=value):
+                self.assertTrue(ci.check_workflow_text(text.replace(
+                    "timeout-minutes: 20", "timeout-minutes: " + value, 1), expected_context=ci.WORKFLOW_CONTEXTS["documentation-20"]))
+
+    def test_integrated_portable_tuple_and_historical_retention(self):
+        import test_backend_canonical_portable_result as backend
+        backend.assert_dev_protocol_contract(self)
+
+    def test_dev_object_profile_cannot_be_selected_by_count_or_environment(self):
+        paths, objects = self.inventory()
+        with mock.patch.dict(os.environ, {"R2_EXPECTED_PROFILE": "security-candidate"}):
+            self.assertIs(_r2_profile_for_paths(paths), _R2_DEV_PROFILE)
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, objects)
+
+    def test_test_sentinel_does_not_allow_mode_or_execution_byte_drift(self):
+        _, objects = self.inventory()
+        path = _R2_AUTHORIZED_MUTABLE_PATH
+        mode, kind, oid = objects[path]
+        _r2_validate_git_object_authority(_R2_DEV_PROFILE, {**objects, path: (mode, kind, "f" * 40)})
+        with self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_DEV_PROFILE, {**objects, path: ("100755", kind, oid)})
+        data = (ci.REPO_ROOT / path).read_bytes()
+        attributes = dict.fromkeys(_R2_CHECKOUT_ATTRIBUTES, "unspecified")
+        _r2_bind_checkout_content(path, objects[path], data, attributes=attributes, autocrlf="false")
+        with self.assertRaises(AssertionError):
+            _r2_bind_checkout_content(path, objects[path], data + b"\n", attributes=attributes, autocrlf="false")
+
+
 def run_with_receipt(argv: list[str]) -> int:
     """Opt-in local full-suite reuse; hosted and selected-test runs stay unchanged."""
     import argparse
@@ -23657,8 +34067,9 @@ def run_with_receipt(argv: list[str]) -> int:
 
     result = unittest.main(module=__name__, argv=[sys.argv[0]], verbosity=2,
                            testRunner=InventoryTextTestRunner, exit=False).result
-    complete = (result.wasSuccessful() and result.testsRun == 476
-                and len(result.inventory_ids) == 476
+    # I1 proposes this exact discovered inventory; external V1/A1 acceptance is required.
+    complete = (result.wasSuccessful() and result.testsRun == 558
+                and len(result.inventory_ids) == 558
                 and set(result.inventory_ids) == result.executed_test_ids == result.successful_test_ids)
     if before is not None and complete:
         try:
