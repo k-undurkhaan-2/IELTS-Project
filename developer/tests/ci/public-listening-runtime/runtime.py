@@ -90,6 +90,26 @@ def assert_revoked_response(method, status, headers, data, sentinel):
     assert data == (expected if method == "GET" else b"")
 
 
+def assert_dev_integration_lineage(commit, authority):
+    """Keep the signed aggregate as the anchor for signed, linear CI repairs."""
+    anchor = "39b56ba81455b1fe89df928804ae7d6df45aa537"
+    seen = set()
+    for _ in range(33):
+        sha = commit["sha"]
+        assert re.fullmatch(r"[0-9a-f]{40}", sha) and sha not in seen
+        seen.add(sha)
+        verification = commit["commit"]["verification"]
+        assert verification["verified"] and verification["reason"] == "valid"
+        parents = [item["sha"] for item in commit["parents"]]
+        if sha == anchor:
+            assert parents == authority["ordered_parents"]
+            return
+        assert len(parents) == 1 and re.fullmatch(r"[0-9a-f]{40}", parents[0])
+        commit = public_api(f"repos/{REPO}/commits/{parents[0]}")
+        assert commit["sha"] == parents[0]
+    raise AssertionError("Dev integration ancestry exceeds the repair bound")
+
+
 def dev_integration_admission():
     """Require external acceptance and authenticated PR facts before runtime work."""
     authority = AUTH["dev_integration"]
@@ -133,7 +153,7 @@ def dev_integration_admission():
     assert commit["sha"] == head and commit["commit"]["verification"]["verified"]
     assert commit["commit"]["verification"]["reason"] == "valid"
     assert commit["commit"]["tree"]["sha"] == accepted["tree_sha"]
-    assert [item["sha"] for item in commit["parents"]] == authority["ordered_parents"]
+    assert_dev_integration_lineage(commit, authority)
     return {"mode": authority["mode"], "pr_number": number, "head": head,
             "base": authority["base_commit"], "tree": accepted["tree_sha"],
             "acceptance": accepted, "pr": pr, "refs": refs,

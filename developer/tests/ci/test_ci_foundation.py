@@ -524,7 +524,7 @@ _R2_RUNTIME_CONTENT = {
 
 
 # Issue #79 I1: exact proposed Dev fixture identities; independent V1 acceptance is external.
-_R2_DEV_MANIFEST_SHA256 = "cad3807ebe5fac189e166ce2864d82550624eb1c640160960fa4e5a48ead8621"
+_R2_DEV_MANIFEST_SHA256 = "c8dce607c9c98b582a5ca55ce59a64ee13160e174b7963fec43f7ddc282635ab"
 _R2_DEV_CONTENT_AUTHORITY = {
     "ListeningPractice/vip special/js/bundles/browse.bundle.js": {
         "gitBlob": "3d2a33305b19b0e0035498a98d6c9d0d89013557",
@@ -672,9 +672,9 @@ _R2_DEV_CONTENT_AUTHORITY = {
         "sha256": "465708c13f8365ccd0d0984e917fdf213dc33094a9e053d9d09b69c1c1aa0cfe"
     },
     ".github/workflows/issue79-runtime-verification.yml": {
-        "gitBlob": "b387220c0f577c5495636fa645054825d998a4ae",
-        "size": 9621,
-        "sha256": "004cda3ce35538166dad3804d4ce9c2a7b1389aed2448e77fc21d258c3d5bd03"
+        "gitBlob": "ca60424189d4c6e2e920c25d5cfc4fd54f1b9af6",
+        "size": 10061,
+        "sha256": "8ce939a3f5426b54cb3804ff4770ffac742250969de680df0502c3a6d1580161"
     },
     "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md": {
         "gitBlob": "fe294dc0291207407f5ee3469e1245808ee832d6",
@@ -692,9 +692,9 @@ _R2_DEV_CONTENT_AUTHORITY = {
         "sha256": "deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6"
     },
     "developer/tests/ci/public-listening-runtime/runtime.py": {
-        "gitBlob": "c81b45ee01f75fe00c67b2631c7ac20446712660",
-        "size": 98834,
-        "sha256": "3af379e276c0551cd09b0ccb18743461419299d302524d2deb6f2ddad15bdc22"
+        "gitBlob": "04b34cf30a9a6751e27c0a0fc7877e410bfe2b32",
+        "size": 99722,
+        "sha256": "ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6"
     },
     "developer/tests/ci/run_ci_foundation.py": {
         "gitBlob": "ebb7f6ca89a552f93058b86b18264e306548c05d",
@@ -2674,6 +2674,7 @@ def _r2_profile_for_paths(candidate_paths: object) -> _R2SourceInventoryProfile:
 def _r2_bounded_git(
     repo_root: Path,
     *arguments: str,
+    stdin_data: bytes | None = None,
 ) -> ci.CommandCapture:
     policy, tools = _resolved_local_test_authority("git")
     source_environment = _explicit_local_test_environment()
@@ -2703,10 +2704,75 @@ def _r2_bounded_git(
         include_preview=False,
         max_stdout_bytes=ci.MAX_STATIC_MACHINE_STDOUT_BYTES,
         max_stderr_bytes=ci.MAX_STDERR_BYTES,
+        stdin_data=stdin_data,
     )
     if not capture.execution_passed() or capture.stderr_raw not in {b"", None}:
         raise AssertionError("trusted Git could not enumerate the immutable HEAD tree")
     return capture
+
+
+def _r2_historical_fixture_blob(relative, entry, identity):
+    """Read a frozen Security fixture even in a depth-one integrated checkout."""
+    if (
+        relative not in (*_R2_A6_CONTENT_DELTA, *_R2_A8_SECURITY_CONTENT_DELTA)
+        or identity != _R2_DEV_SECURITY_CONTENT.get(relative)
+        or entry != ("100644", "blob", identity["gitBlob"])
+    ):
+        raise AssertionError("unregistered historical fixture")
+    oid = identity["gitBlob"]
+    present = _r2_bounded_git(
+        ci.REPO_ROOT, "cat-file", "--batch-check",
+        stdin_data=(oid + "\n").encode("ascii"),
+    ).stdout_raw
+    if present == f"{oid} blob {identity['size']}\n".encode("ascii"):
+        content = _r2_bounded_git(ci.REPO_ROOT, "cat-file", "blob", oid).stdout_raw
+    elif present == f"{oid} missing\n".encode("ascii"):
+        # Only a well-framed missing object can request the fixed public source.
+        # Network, Git, containment and integrity failures never select a fallback.
+        policy, tools = _resolved_local_test_authority("python")
+        environment = ci.child_process_environment(
+            tools, source_environment=_explicit_local_test_environment(),
+            repo_root=ci.REPO_ROOT, policy=policy,
+        )
+        worker = """
+import http.client, ssl, sys
+oid, size = sys.argv[1], int(sys.argv[2])
+connection = http.client.HTTPSConnection(
+    "api.github.com", timeout=5, context=ssl.create_default_context())
+try:
+    connection.request("GET", "/repos/k-undurkhaan-2/IELTS-Project/git/blobs/" + oid,
+                       headers={"Accept": "application/vnd.github.raw+json",
+                                "Accept-Encoding": "identity",
+                                "User-Agent": "IELTS-Project-historical-fixture"})
+    response = connection.getresponse()
+    if response.status != 200 or response.getheader("Content-Encoding", "identity") != "identity":
+        sys.exit("historical fixture response rejected")
+    content = response.read(size + 1)
+    if len(content) != size:
+        sys.exit("historical fixture length differs")
+    sys.stdout.buffer.write(content)
+finally:
+    connection.close()
+"""
+        capture = ci.execute_command(
+            "r2-historical-fixture", "test-source-authority",
+            (tools["python"], "-I", "-B", "-c", worker, oid, str(identity["size"])),
+            timeout=20, cwd=ci.REPO_ROOT, env=environment, include_preview=False,
+            max_stdout_bytes=identity["size"], max_stderr_bytes=4_096,
+        )
+        if not capture.execution_passed() or capture.stderr_raw != b"":
+            raise AssertionError("historical fixture acquisition failed")
+        content = capture.stdout_raw
+    else:
+        raise AssertionError("historical fixture object framing differs")
+    if (
+        type(content) is not bytes
+        or len(content) != identity["size"]
+        or hashlib.sha256(content).hexdigest() != identity["sha256"]
+        or hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\0" + content).hexdigest() != oid
+    ):
+        raise AssertionError("historical fixture content differs")
+    return content
 
 
 def _r2_git_head_inventory(
@@ -8331,7 +8397,8 @@ class AuthenticatedGitA6SourceAdmissionTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         _, _, paths, cls.head_entries = _r2_git_head_inventory()
-        if _r2_profile_for_paths(paths) is _R2_DEV_PROFILE:
+        cls.integrated = _r2_profile_for_paths(paths) is _R2_DEV_PROFILE
+        if cls.integrated:
             cls.head_entries = _r2_dev_historical_projection(cls.head_entries, "security")
         cls.entries = _r2_a9_validation_object_inventory(
             _r2_profile_for_paths(tuple(sorted(cls.head_entries))), cls.head_entries,
@@ -8349,7 +8416,12 @@ class AuthenticatedGitA6SourceAdmissionTest(unittest.TestCase):
             mode, kind, oid = cls.entries[relative]
             if (mode, kind) != ("100644", "blob"):
                 raise AssertionError("historical fixture mode/type differs")
-            content = (_r2_bounded_git(ci.REPO_ROOT, "cat-file", "blob", oid).stdout_raw or b"")
+            if cls.integrated:
+                content = _r2_historical_fixture_blob(
+                    relative, (mode, kind, oid), _R2_DEV_SECURITY_CONTENT[relative],
+                )
+            else:
+                content = (_r2_bounded_git(ci.REPO_ROOT, "cat-file", "blob", oid).stdout_raw or b"")
             if hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest() != oid:
                 raise AssertionError("historical fixture blob differs")
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -8370,6 +8442,45 @@ class AuthenticatedGitA6SourceAdmissionTest(unittest.TestCase):
         return self._overlay(entries, {**_R2_ORDINARY_CONTENT_AUTHORITY, **_R2_A4_1_ORDINARY_CONTENT_DELTA})
 
     def test_exact_a6_candidate_and_separate_a5_authorities(self) -> None:
+        relative = ".github/workflows/ci.yml"
+        identity = _R2_DEV_SECURITY_CONTENT[relative]
+        entry = ("100644", "blob", identity["gitBlob"])
+        content = self.fixture_path(relative).read_bytes()
+        missing = SimpleNamespace(stdout_raw=(identity["gitBlob"] + " missing\n").encode())
+        capture = A6BoundedHistoricalBlobAcquisitionTest._capture(content)
+        with mock.patch(__name__ + "._r2_bounded_git", return_value=missing) as git, \
+                mock.patch.object(ci, "execute_command", return_value=capture) as acquire:
+            self.assertEqual(_r2_historical_fixture_blob(relative, entry, identity), content)
+            self.assertEqual(git.call_args.args[1:], ("cat-file", "--batch-check"))
+            self.assertEqual(acquire.call_args.kwargs["max_stdout_bytes"], identity["size"])
+            self.assertEqual(acquire.call_args.kwargs["timeout"], 20)
+            for changed in (content[:-1], content + b"\n", b"x" * len(content)):
+                with self.subTest(historical_bytes=len(changed)), self.assertRaises(AssertionError):
+                    acquire.return_value = A6BoundedHistoricalBlobAcquisitionTest._capture(changed)
+                    _r2_historical_fixture_blob(relative, entry, identity)
+            for changed in ({"exit_code": 1}, {"timed_out": True}, {"output_limited": True},
+                            {"process_tree_status": "setup-failed"}, {"stderr_raw": b"failure"}):
+                with self.subTest(historical_capture=changed), self.assertRaises(AssertionError):
+                    acquire.return_value = A6BoundedHistoricalBlobAcquisitionTest._capture(content, **changed)
+                    _r2_historical_fixture_blob(relative, entry, identity)
+        for framing in (b"", b"wrong missing\n", missing.stdout_raw + b"extra\n",
+                        missing.stdout_raw.replace(b"\n", b"\r\n")):
+            with self.subTest(historical_framing=framing), \
+                    mock.patch(__name__ + "._r2_bounded_git", return_value=SimpleNamespace(stdout_raw=framing)), \
+                    mock.patch.object(ci, "execute_command") as acquire:
+                with self.assertRaises(AssertionError):
+                    _r2_historical_fixture_blob(relative, entry, identity)
+                acquire.assert_not_called()
+        with mock.patch(__name__ + "._r2_bounded_git", side_effect=AssertionError("Git failed")), \
+                mock.patch.object(ci, "execute_command") as acquire:
+            with self.assertRaisesRegex(AssertionError, "Git failed"):
+                _r2_historical_fixture_blob(relative, entry, identity)
+            acquire.assert_not_called()
+        for path, source, expected in (("unregistered", entry, identity),
+                                       (relative, ("100755", "blob", entry[2]), identity),
+                                       (relative, entry, {**identity, "size": identity["size"] + 1})):
+            with self.subTest(historical_path=path, source=source), self.assertRaises(AssertionError):
+                _r2_historical_fixture_blob(path, source, expected)
         base = self._ordinary_a4()
         a6 = self._overlay(base, _R2_A6_CONTENT_DELTA)
         selected = _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, a6)
@@ -34006,6 +34117,55 @@ class DevIntegrationProfileTest(unittest.TestCase):
             self.assertIs(_r2_profile_for_paths(paths), _R2_DEV_PROFILE)
         with self.assertRaises(AssertionError):
             _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, objects)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "issue79_runtime_lineage", ci.REPO_ROOT / "developer/tests/ci/public-listening-runtime/runtime.py",
+        )
+        runtime = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runtime)
+        authority = runtime.AUTH["dev_integration"]
+        anchor = {
+            "sha": "39b56ba81455b1fe89df928804ae7d6df45aa537",
+            "parents": [{"sha": sha} for sha in authority["ordered_parents"]],
+            "commit": {"verification": {"verified": True, "reason": "valid"}},
+        }
+        repair = {**copy.deepcopy(anchor), "sha": "a" * 40,
+                  "parents": [{"sha": anchor["sha"]}]}
+        with mock.patch.object(runtime, "public_api", return_value=anchor) as api:
+            runtime.assert_dev_integration_lineage(anchor, authority)
+            api.assert_not_called()
+            runtime.assert_dev_integration_lineage(repair, authority)
+            api.assert_called_once_with(f"repos/{runtime.REPO}/commits/{anchor['sha']}")
+        for label, changed in (
+            ("unsigned", {**repair, "commit": {"verification": {"verified": False, "reason": "unsigned"}}}),
+            ("wrong signature reason", {**repair, "commit": {"verification": {"verified": True, "reason": "invalid"}}}),
+            ("unrelated merge", {**repair, "parents": anchor["parents"]}),
+            ("root", {**repair, "parents": []}),
+            ("malformed parent", {**repair, "parents": [{"sha": "invalid"}]}),
+            ("wrong aggregate parents", {**anchor, "parents": list(reversed(anchor["parents"]))}),
+        ):
+            with self.subTest(lineage=label), mock.patch.object(runtime, "public_api") as api:
+                with self.assertRaises(AssertionError):
+                    runtime.assert_dev_integration_lineage(changed, authority)
+                api.assert_not_called()
+        cycle = {**repair, "parents": [{"sha": repair["sha"]}]}
+        for candidate, response in ((repair, repair), (cycle, cycle)):
+            with self.subTest(lineage="substitution or cycle"), \
+                    mock.patch.object(runtime, "public_api", return_value=response), self.assertRaises(AssertionError):
+                runtime.assert_dev_integration_lineage(candidate, authority)
+        unsigned_anchor = {**anchor, "commit": {"verification": {"verified": False, "reason": "unsigned"}}}
+        with mock.patch.object(runtime, "public_api", return_value=unsigned_anchor), self.assertRaises(AssertionError):
+            runtime.assert_dev_integration_lineage(repair, authority)
+        chain = {anchor["sha"]: anchor}
+        parent = anchor["sha"]
+        for index in range(1, 34):
+            sha = f"{index:040x}"
+            chain[sha] = {**copy.deepcopy(repair), "sha": sha, "parents": [{"sha": parent}]}
+            parent = sha
+        with mock.patch.object(runtime, "public_api", side_effect=lambda endpoint: chain[endpoint.rsplit("/", 1)[1]]):
+            runtime.assert_dev_integration_lineage(chain[f"{32:040x}"], authority)
+            with self.assertRaisesRegex(AssertionError, "repair bound"):
+                runtime.assert_dev_integration_lineage(chain[f"{33:040x}"], authority)
 
     def test_test_sentinel_does_not_allow_mode_or_execution_byte_drift(self):
         _, objects = self.inventory()

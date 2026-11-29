@@ -57,7 +57,10 @@ jobs:
           I79_CONTROL_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
           import hashlib, json, os, pathlib, re
-          accepted = json.loads(os.environ["I79_DEV_ACCEPTANCE"])
+          raw_acceptance = os.environ.get("I79_DEV_ACCEPTANCE", "")
+          if not raw_acceptance.strip():
+              raise SystemExit("Missing ISSUE79_DEV_ACCEPTANCE_JSON: independent acceptance of this exact PR head is required.")
+          accepted = json.loads(raw_acceptance)
           assert accepted["schema"] == "ieltmps.issue79.dev-integration-external-acceptance.v1"
           assert accepted["maintainer_technical_acceptance"] == "GRANTED"
           assert accepted["scope_version"] == "Issue79-Dev-Integration-D0-Rebinding-R1"
@@ -70,7 +73,7 @@ jobs:
       - name: Verify frozen runtime control sources
         shell: bash
         run: |
-          printf '%s\n' '3af379e276c0551cd09b0ccb18743461419299d302524d2deb6f2ddad15bdc22  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+          printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
       - name: Produce isolated runtime evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -129,7 +132,10 @@ jobs:
           I79_CONTROL_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
           import hashlib, json, os, pathlib, re
-          accepted = json.loads(os.environ["I79_DEV_ACCEPTANCE"])
+          raw_acceptance = os.environ.get("I79_DEV_ACCEPTANCE", "")
+          if not raw_acceptance.strip():
+              raise SystemExit("Missing ISSUE79_DEV_ACCEPTANCE_JSON: independent acceptance of this exact PR head is required.")
+          accepted = json.loads(raw_acceptance)
           assert accepted["schema"] == "ieltmps.issue79.dev-integration-external-acceptance.v1"
           assert accepted["maintainer_technical_acceptance"] == "GRANTED"
           assert accepted["scope_version"] == "Issue79-Dev-Integration-D0-Rebinding-R1"
@@ -142,7 +148,7 @@ jobs:
       - name: Verify frozen runtime control sources
         shell: bash
         run: |
-          printf '%s\n' '3af379e276c0551cd09b0ccb18743461419299d302524d2deb6f2ddad15bdc22  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+          printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
       - name: Acquire producer evidence by immutable artifact ID
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
