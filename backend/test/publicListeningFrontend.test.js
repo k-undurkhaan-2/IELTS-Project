@@ -208,6 +208,7 @@ function loadSyntheticArtifact(fixture) {
 function createSyntheticStaticRoot(t) {
     const staticRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ielts-public-listening-static-'));
     writeFile(staticRoot, 'index.html', '<!doctype html><title>Synthetic App</title>');
+    writeFile(staticRoot, 'ListeningPractice/vip special/index.html', 'UNVERIFIED-MOUNT-SHELL-BYTES');
     writeFile(staticRoot, 'assets/generated/listening-exams/listening-practice-unified.html', [
         '<!doctype html><html data-listening-wrapper="true"><head><title>Synthetic Wrapper</title></head>',
         '<body><div id="listening-wrapper-root" data-exam-id="" data-source-url="" data-base-href=""></div>',
@@ -427,6 +428,36 @@ async function assertGeneratedAliasesRejected(t, client, requestPath) {
     }
     if (failures.length) t.diagnostic(JSON.stringify(failures));
     assert.deepEqual(failures, [], 'generated dependency aliases must reject before static fallback');
+}
+
+async function assertPublicPrefixAliasesRejected(client) {
+    for (const [prefix, status] of [
+        ['/ListeningPractice/./vip%20special/', 404],
+        ['/./ListeningPractice/vip%20special/', 404],
+        ['/ListeningPractice/%2e/vip%20special/', 404],
+        ['/ListeningPractice/%252e/vip%20special/', 404],
+        ['/ListeningPractice/%25252e/vip%20special/', 404],
+        ['/ListeningPractice/temporary/../vip%20special/', 404],
+        ['/ListeningPractice/temporary/%2e%2e/vip%20special/', 404],
+        ['/temporary/../ListeningPractice/vip%20special/', 404],
+        ['/ListeningPractice//./vip%20special/', 404],
+        ['/ListeningPractice/.%2Fvip%20special/', 404],
+        ['/ListeningPractice\\.\\vip%20special/', 400],
+        ['/LISTENINGPRACTICE/./VIP%20SPECIAL/', 404],
+        ['/ListeningPractice/./vip%2520special/', 404],
+        ['/ListeningPractice/./vip%20speciality/', 404]
+    ]) {
+        for (const relativePath of ['index.html', 'not-listed.js', 'ListeningPractice/P2/private/private.html']) {
+            for (const method of ['GET', 'HEAD']) {
+                const alias = `${prefix}${relativePath}`;
+                const result = await client.rawRequest(method, alias);
+                assert.equal(result.response.status, status, `${method} ${alias}`);
+                assert.equal(result.response.headers.get('cache-control'), 'no-store', alias);
+                assert.doesNotMatch(result.text, LISTENING_FIXTURE_BYTES);
+                assert.doesNotMatch(result.text, /UNVERIFIED-MOUNT-SHELL-BYTES|PRIVATE-FALLBACK-MUST-NOT-BE-SERVED/);
+            }
+        }
+    }
 }
 
 test('nested private Listening routes reject roots and ancestors outside the top-level mount', async (t) => {
@@ -669,6 +700,7 @@ test('authenticated A2 public routes enforce allowlists, CSP separation and priv
     const frontend = loadSyntheticArtifact(fixture);
     const staticRoot = createSyntheticStaticRoot(t);
     const { client, authSessionStore } = await createAuthenticatedFixtureClient(t, frontend, staticRoot);
+    await assertPublicPrefixAliasesRejected(client);
 
     const accessMatrix = [
         { path: '/ListeningPractice/vip%20special/', forbidden: /PUBLIC-SHELL-BYTES/ },
@@ -703,6 +735,12 @@ test('authenticated A2 public routes enforce allowlists, CSP separation and priv
     const explicitIndex = await client.request('GET', '/ListeningPractice/vip%20special/index.html');
     assert.equal(explicitIndex.response.status, 200);
     assert.match(explicitIndex.text, /PUBLIC-SHELL-BYTES/);
+    assert.doesNotMatch(explicitIndex.text, /UNVERIFIED-MOUNT-SHELL-BYTES/);
+    const headIndex = await client.rawRequest('HEAD', '/ListeningPractice/vip%20special/index.html');
+    assert.equal(headIndex.response.status, 200);
+    assert.equal(headIndex.text, '');
+    assert.equal(headIndex.response.headers.get('content-security-policy'), ACCEPTED_A2_PUBLIC_SHELL_CSP);
+    await assertPublicPrefixAliasesRejected(client);
 
     const stylesheet = await client.request('GET', '/ListeningPractice/vip%20special/css/main.css');
     assert.equal(stylesheet.response.status, 200);
@@ -743,6 +781,10 @@ test('authenticated A2 public routes enforce allowlists, CSP separation and priv
         legacyLowercasePrivate.response.headers.get('content-security-policy'),
         EXPECTED_RAW_PRIVATE_LISTENING_CSP
     );
+    const privateDotRoute = await client.rawRequest('GET', '/ListeningPractice/P1/./legacy.html');
+    assert.equal(privateDotRoute.response.status, 200);
+    assert.match(privateDotRoute.text, /LEGACY-LOWERCASE-PRIVATE-BYTES/);
+    assert.equal(privateDotRoute.response.headers.get('content-security-policy'), EXPECTED_RAW_PRIVATE_LISTENING_CSP);
 
     const wrapper = await client.request('GET', '/practice/listening/listening-p2-private');
     assert.equal(wrapper.response.status, 200);
@@ -788,6 +830,7 @@ test('authenticated A2 public routes enforce allowlists, CSP separation and priv
         assert.equal(afterRevoke.response.status, 401, protectedPath);
         assert.doesNotMatch(afterRevoke.text, forbidden);
     }
+    await assertPublicPrefixAliasesRejected(client);
 });
 
 test('production readiness fails closed and production rejects fixture or root overrides', { concurrency: false }, async (t) => {
@@ -908,6 +951,7 @@ test('production readiness fails closed and production rejects fixture or root o
         for (const dependency of [TEST_MANIFEST_PATH, TEST_INDEX_PATH]) {
             await t.test(`${label}: ${dependency}`, (t) => assertGeneratedAliasesRejected(t, client, `/${dependency}`));
         }
+        await assertPublicPrefixAliasesRejected(client);
         const unrelated = await client.rawRequest('GET', '/assets/./unrelated.js');
         assert.equal(unrelated.response.status, 200);
         assert.equal(unrelated.text, 'UNRELATED-PUBLIC-BYTES');

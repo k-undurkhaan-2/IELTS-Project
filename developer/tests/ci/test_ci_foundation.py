@@ -524,7 +524,7 @@ _R2_RUNTIME_CONTENT = {
 
 
 # Issue #79 I1: exact proposed Dev fixture identities; independent V1 acceptance is external.
-_R2_DEV_MANIFEST_SHA256 = "c8dce607c9c98b582a5ca55ce59a64ee13160e174b7963fec43f7ddc282635ab"
+_R2_DEV_MANIFEST_SHA256 = "d6e38eefdac8e1017eed851656f37a0f51c810168c8589a1bc1ed26ab2072883"
 _R2_DEV_CONTENT_AUTHORITY = {
     "ListeningPractice/vip special/js/bundles/browse.bundle.js": {
         "gitBlob": "3d2a33305b19b0e0035498a98d6c9d0d89013557",
@@ -627,14 +627,14 @@ _R2_DEV_CONTENT_AUTHORITY = {
         "sha256": "7e2a3c01fef143e952d2e5eada139ed79461a959721004d2bb6ac9cfca417513"
     },
     "backend/src/publicListeningFrontend.js": {
-        "gitBlob": "e4b5d6a67eff5e8de5718fa4ef744405c7829eb9",
-        "size": 36102,
-        "sha256": "92ded411a1cc6de6d4bbfabe6294652ba5ed8d361c2b9c52edd8a71a22e4ce60"
+        "gitBlob": "5ef1006b1dd89d64767f5797e2064249ef54d564",
+        "size": 36079,
+        "sha256": "055328d9fe8df7621bc95198f0cf39597f966dc3d7d26752635b2a7f0bdc6a25"
     },
     "backend/test/publicListeningFrontend.test.js": {
-        "gitBlob": "475f2785d853213b1e7eeb5c8f1f0955267dae98",
-        "size": 43973,
-        "sha256": "9b8917b372ee78fdab1f59659762d06d0fd5d6af9cd9f2bfc9021f8b83b0e695"
+        "gitBlob": "fc2e746b1ecba59480716ccde298c1e8e9d1771f",
+        "size": 46634,
+        "sha256": "3b125e71c8299e0a4096791c51360c224e8f63ff548578c21218079aeed11079"
     },
     ".gitignore": {
         "gitBlob": "f4e40f628fa1ef3c5c7ff4dd3cde512a8aee72e7",
@@ -677,24 +677,24 @@ _R2_DEV_CONTENT_AUTHORITY = {
         "sha256": "8ce939a3f5426b54cb3804ff4770ffac742250969de680df0502c3a6d1580161"
     },
     "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md": {
-        "gitBlob": "fe294dc0291207407f5ee3469e1245808ee832d6",
-        "size": 71875,
-        "sha256": "8c32c917a12336b7780efb186784f9423254d139bf8f67ceb7d185ce31ced814"
+        "gitBlob": "f06953e4ade2c3cb7fc27024b14f6a0cdf5526a0",
+        "size": 72907,
+        "sha256": "c60dfcbec3a420e57ca78dd456cba34b96a85f26118bb4c8b563e262f3bb2833"
     },
     "developer/tests/ci/backend_canonical_portable_result.py": {
-        "gitBlob": "2a73288f6e4a7f2be8731cb5152c8591829983d5",
+        "gitBlob": "f13810162d6983b3b183b65cfb0c037d56ad6e79",
         "size": 78092,
-        "sha256": "3ab7b216f90edfb31f7b4559af636e5390b291055c6016b9ab310dbde669d086"
+        "sha256": "4c5852c4d50af2f7100255e62eb600e481778ddd715512e2a0357a461ee1f643"
     },
     "developer/tests/ci/public-listening-runtime/authority.json": {
-        "gitBlob": "2c52f03b790115a2ae3c3e9ae0e08ce4e9342105",
-        "size": 16798,
-        "sha256": "deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6"
+        "gitBlob": "bf8430551366099b41cfe1308c92f387bd5d8cf9",
+        "size": 17533,
+        "sha256": "6954fbdaf351ae2b2ed7f3c29863260cf8cf926966ce8f5642c428765d0e65ed"
     },
     "developer/tests/ci/public-listening-runtime/runtime.py": {
-        "gitBlob": "04b34cf30a9a6751e27c0a0fc7877e410bfe2b32",
-        "size": 99722,
-        "sha256": "ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6"
+        "gitBlob": "d2a758952b0d7387612e2d57b60e28a0a76c1563",
+        "size": 101181,
+        "sha256": "a089656e931734d38d32402e79317bd0e9aed71fadfb1c3ee18ac4e3cb468da7"
     },
     "developer/tests/ci/run_ci_foundation.py": {
         "gitBlob": "ebb7f6ca89a552f93058b86b18264e306548c05d",
@@ -702,9 +702,9 @@ _R2_DEV_CONTENT_AUTHORITY = {
         "sha256": "499769a33657c08a7e2129caebde4e420b79103014cb18a8f420252ad7cc186d"
     },
     "developer/tests/ci/test_backend_canonical_portable_result.py": {
-        "gitBlob": "8be8f5ffa991e8b9ba67174db479880e6b7fd864",
-        "size": 227100,
-        "sha256": "36c1d2f96b97dcf81cfc093fa51c4bb6d4f261eea37994e5695510370d05a76f"
+        "gitBlob": "b44b85ed59e455a69a825d3951f234d2bebc91fe",
+        "size": 228167,
+        "sha256": "7a081519996d52c6b8254e34e5cc00844492ff22488a003dba549b73f43dc632"
     },
     "developer/tests/ci/test_governance_state.py": {
         "gitBlob": "a299b9e54602cd4b7a199cadc622652aa102ded5",
@@ -786,7 +786,10 @@ _R2_DEV_SECURITY_OBJECTS = {'.github/workflows/ci.yml': ('100644', 'blob', 'de66
  'js/bundles/session.bundle.js': ('100644', 'blob', '29501002245459b6349281b0ff2196a2a72d93f1'),
  'js/runtime/reviewHighlightDictionary.js': ('100644', 'blob', 'f721f58fb20c060861c1ecfc8080d9370c6f92a3'),
  'js/runtime/unifiedReadingPage.js': ('100644', 'blob', '744c79902e10cc259106c430c85757ce25fcf600'),
- 'js/utils/answerMatchCore.js': ('100644', 'blob', 'b034c8eca32ef11db5242bcd13945768ce94c2f0')}
+ 'js/utils/answerMatchCore.js': ('100644', 'blob', 'b034c8eca32ef11db5242bcd13945768ce94c2f0'),
+ 'backend/src/publicListeningFrontend.js': ('100644', 'blob', 'e4b5d6a67eff5e8de5718fa4ef744405c7829eb9'),
+ 'backend/test/publicListeningFrontend.test.js': ('100644', 'blob', '475f2785d853213b1e7eeb5c8f1f0955267dae98'),
+}
 _R2_DEV_SECURITY_CONTENT = {'.github/workflows/ci.yml': {'gitBlob': 'de665cbbd178bb7e25a312e6e5bac987e8132c32',
                               'sha256': '233461e15af069c501074aa091fafb4fdb22dd8d8a80e431e1fd2a29ab798666',
                               'size': 16725},
@@ -882,7 +885,10 @@ _R2_DEV_SECURITY_CONTENT = {'.github/workflows/ci.yml': {'gitBlob': 'de665cbbd17
                                       'size': 197467},
  'js/utils/answerMatchCore.js': {'gitBlob': 'b034c8eca32ef11db5242bcd13945768ce94c2f0',
                                  'sha256': 'd996e137fbd80e69b536501a4940778c7f326512be0f55831d64e667065bffcf',
-                                 'size': 6450}}
+                                 'size': 6450},
+ 'backend/src/publicListeningFrontend.js': {'gitBlob': 'e4b5d6a67eff5e8de5718fa4ef744405c7829eb9', 'size': 36102, 'sha256': '92ded411a1cc6de6d4bbfabe6294652ba5ed8d361c2b9c52edd8a71a22e4ce60'},
+ 'backend/test/publicListeningFrontend.test.js': {'gitBlob': '475f2785d853213b1e7eeb5c8f1f0955267dae98', 'size': 43973, 'sha256': '9b8917b372ee78fdab1f59659762d06d0fd5d6af9cd9f2bfc9021f8b83b0e695'},
+}
 _R2_DEV_CI_REMOVALS = ('backend/src/publicListeningFrontend.js', 'backend/test/publicListeningFrontend.test.js', 'docs/BRANCH_GOVERNANCE.md')
 _R2_DEV_CI_OBJECTS = {'.dockerignore': ('100644', 'blob', 'e2e156be6cf46a4dd20185d08391452f142f13a9'),
  '.github/workflows/ci.yml': ('100644', 'blob', '986592e06b067bdeeaf6997d39e7e7f333f8826d'),
@@ -2775,6 +2781,33 @@ finally:
     return content
 
 
+def _r2_dev_prospective_anchor(identity, branch, prospective_tree):
+    if not re.fullmatch(r"[0-9a-f]{40}", prospective_tree):
+        raise AssertionError("I1/P2 prospective tree identity is malformed")
+    if tuple(identity) not in (
+        ("554f375527b95d9081bc2ded08d92478d40f74d5", "4e837e2f763005840ed0948fb1470f66f38d78c3"),
+        ("48d388ec01020e98742a26399e57ee7a996653c1", "b640a2445659ec82060c1477cd997dae1982d7ee"),
+    ):
+        raise AssertionError("I1/P2 prospective tree requires an exact authorized predecessor")
+    if branch != b"refs/heads/codex/issue-79-dev-integration-v1":
+        raise AssertionError("I1/P2 prospective tree uses an unauthorized branch")
+
+
+def _r2_dev_candidate_index(raw_index, object_entries):
+    if not raw_index or not raw_index.endswith(b"\0"):
+        raise AssertionError("I1/P2 candidate index framing differs")
+    index_objects = {}
+    for record in raw_index[:-1].split(b"\0"):
+        metadata, relative = record.split(b"\t", 1)
+        mode, oid, stage = metadata.decode("ascii").split(" ")
+        relative = relative.decode("utf-8", errors="strict")
+        if stage != "0" or relative in index_objects:
+            raise AssertionError("I1/P2 candidate index contains conflicts or duplicates")
+        index_objects[relative] = (mode, "blob", oid)
+    if index_objects != object_entries:
+        raise AssertionError("I1/P2 external tree differs from the actual candidate index")
+
+
 def _r2_git_head_inventory(
     repo_root: Path = ci.REPO_ROOT,
 ) -> tuple[str, str, tuple[str, ...], dict[str, tuple[str, str, str]]]:
@@ -2795,13 +2828,8 @@ def _r2_git_head_inventory(
         raise AssertionError("trusted Git returned malformed R2 object identities")
     prospective_tree = os.environ.get("IELTMPS_I79_CANDIDATE_TREE")
     if prospective_tree is not None:
-        if (not re.fullmatch(r"[0-9a-f]{40}", prospective_tree)
-                or identity_lines != ["554f375527b95d9081bc2ded08d92478d40f74d5",
-                                      "4e837e2f763005840ed0948fb1470f66f38d78c3"]):
-            raise AssertionError("I1 prospective tree requires the exact unchanged Dev base")
         branch = (_r2_bounded_git(repo_root, "symbolic-ref", "HEAD").stdout_raw or b"").strip()
-        if branch != b"refs/heads/codex/issue-79-dev-integration-v1":
-            raise AssertionError("I1 prospective tree uses an unauthorized branch")
+        _r2_dev_prospective_anchor(identity_lines, branch, prospective_tree)
         verified = (_r2_bounded_git(repo_root, "rev-parse", "--verify", prospective_tree + "^{tree}").stdout_raw or b"").strip()
         if verified != prospective_tree.encode("ascii"):
             raise AssertionError("I1 prospective tree is not an exact tree object")
@@ -2851,19 +2879,10 @@ def _r2_git_head_inventory(
     _r2_inventory_identity(paths)
     if prospective_tree is not None:
         raw_index = (_r2_bounded_git(repo_root, "ls-files", "--stage", "-z").stdout_raw or b"")
-        if not raw_index.endswith(b"\0"):
-            raise AssertionError("I1 candidate index framing differs")
-        index_objects = {}
-        for record in raw_index[:-1].split(b"\0"):
-            metadata, relative = record.split(b"\t", 1)
-            mode, oid, stage = metadata.decode("ascii").split(" ")
-            relative = relative.decode("utf-8", errors="strict")
-            if stage != "0" or relative in index_objects:
-                raise AssertionError("I1 candidate index contains conflicts or duplicates")
-            index_objects[relative] = (mode, "blob", oid)
-        if index_objects != object_entries:
-            raise AssertionError("I1 external tree differs from the actual candidate index")
+        _r2_dev_candidate_index(raw_index, object_entries)
         _r2_validate_git_object_authority(_R2_DEV_PROFILE, object_entries)
+        if identity_lines[0] == "48d388ec01020e98742a26399e57ee7a996653c1":
+            _r2_checkout_execution_authority(_R2_DEV_PROFILE, object_entries, repo_root)
     return identity_lines[0], identity_lines[1], paths, object_entries
 
 
@@ -2879,7 +2898,9 @@ def _r2_validate_commit_authority(
         or not re.fullmatch(r"[0-9a-f]{40}", head_tree)
     ):
         raise AssertionError("R2 Git source identity is malformed")
-    if profile is _R2_DEV_PROFILE and head_commit == profile.authority_commit:
+    if profile is _R2_DEV_PROFILE and head_commit in (
+        profile.authority_commit, "48d388ec01020e98742a26399e57ee7a996653c1",
+    ):
         proposed = os.environ.get("IELTMPS_I79_CANDIDATE_TREE")
         if not proposed or head_tree != proposed or not re.fullmatch(r"[0-9a-f]{40}", proposed):
             raise AssertionError("uncommitted Dev fixture requires the externally frozen candidate tree")
@@ -3030,7 +3051,11 @@ def _r2_fixture_content_authorities(
         historical = _r2_dev_historical_projection(object_entries, "security")
         ordinary, security = _r2_fixture_content_authorities(_R2_SECURITY_PROFILE, historical)
         # Exact input blobs are historical fixtures; actual checkout binding is separate.
-        return ({**_R2_DEV_SECURITY_CONTENT, **ordinary},
+        ordinary_historical = {
+            path: content for path, content in _R2_DEV_SECURITY_CONTENT.items()
+            if path not in _R2_ADDED_JAVASCRIPT_PATHS
+        }
+        return ({**ordinary_historical, **ordinary},
                 {**_R2_DEV_SECURITY_CONTENT, **security})
     ordinary = _R2_ORDINARY_CONTENT_AUTHORITY
     security = _R2_SECURITY_CONTENT_DELTA
@@ -3198,7 +3223,7 @@ def _r2_checkout_execution_authority(
         if not stat.S_ISREG(path.stat().st_mode):
             raise AssertionError(f"R2 checkout target is not a regular file: {relative}")
         checkout = path.read_bytes()
-        if relative == _R2_AUTHORIZED_MUTABLE_PATH:
+        if relative == _R2_AUTHORIZED_MUTABLE_PATH and profile is not _R2_DEV_PROFILE:
             # Preserve the sole existing source-object sentinel. CI trust and
             # the command plan separately bind the exact executing test bytes.
             result[relative] = {
@@ -34002,6 +34027,23 @@ class DevIntegrationProfileTest(unittest.TestCase):
         self.assertEqual(len(_r2_expected_command_ids(paths)["all"]), 707)
         self.assertEqual(len(_r2_expected_command_ids(paths)["static"]), 679)
 
+        raw = b"".join(f"{mode} {oid} 0\t{path}\0".encode()
+                       for path, (mode, _kind, oid) in sorted(objects.items()))
+        _r2_dev_candidate_index(raw, objects)
+        records = raw[:-1].split(b"\0")
+        for label, changed in (
+            ("missing", b"\0".join(records[:-1]) + b"\0"),
+            ("duplicate", raw + records[0] + b"\0"),
+            ("extra", raw + b"100644 " + b"f" * 40 + b" 0\tunregistered\0"),
+            ("renamed", raw.replace(b"\tREADME.md\0", b"\trenamed.md\0")),
+            ("blob", raw.replace(records[0].split()[1], b"f" * 40, 1)),
+            ("mode", raw.replace(b"100644 ", b"100755 ", 1)),
+            ("conflict", raw.replace(b" 0\t", b" 1\t", 1)),
+            ("unterminated", raw[:-1]),
+        ):
+            with self.subTest(candidate_index=label), self.assertRaises(AssertionError):
+                _r2_dev_candidate_index(changed, objects)
+
     def test_missing_renamed_extra_and_duplicate_paths_reject(self):
         paths, _ = self.inventory()
         for changed in (paths[:-1], (*paths, paths[-1]), (*paths, "unregistered"),
@@ -34011,9 +34053,10 @@ class DevIntegrationProfileTest(unittest.TestCase):
 
     def test_modified_blob_and_mode_reject(self):
         _, objects = self.inventory()
-        for path in ("README.md", "backend/test/backend.test.js", ".github/workflows/ci.yml"):
+        for path in ("README.md", "backend/test/backend.test.js", ".github/workflows/ci.yml",
+                     "backend/src/publicListeningFrontend.js", "backend/test/publicListeningFrontend.test.js"):
             mode, kind, oid = objects[path]
-            for entry in ((mode, kind, "f" * 40), ("100755", kind, oid)):
+            for entry in ((mode, kind, "f" * 40), ("100755", kind, oid), (mode, "commit", oid)):
                 with self.subTest(path=path, entry=entry), self.assertRaises(AssertionError):
                     _r2_validate_git_object_authority(_R2_DEV_PROFILE, {**objects, path: entry})
 
@@ -34022,6 +34065,28 @@ class DevIntegrationProfileTest(unittest.TestCase):
         historical = _r2_dev_historical_projection(objects, "security")
         self.assertEqual(len(historical), 916)
         _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, historical)
+        ordinary_content, security_content = _r2_fixture_content_authorities(
+            _R2_DEV_PROFILE, objects)
+        self.assertFalse(set(ordinary_content) & set(_R2_ADDED_JAVASCRIPT_PATHS))
+        ordinary_objects = {path: entry for path, entry in historical.items()
+                            if path not in _R2_ADDED_JAVASCRIPT_PATHS}
+        ordinary_objects.update({
+            path: (*historical[path][:2], content["gitBlob"])
+            for path, content in ordinary_content.items()
+        })
+        self.assertEqual(len(ordinary_objects), 914)
+        _r2_validate_git_object_authority(_R2_ORDINARY_PROFILE, ordinary_objects)
+        for path in ("backend/src/publicListeningFrontend.js", "backend/test/publicListeningFrontend.test.js"):
+            self.assertNotIn(path, ordinary_content)
+            self.assertEqual(security_content[path], _R2_DEV_SECURITY_CONTENT[path])
+            with self.subTest(ordinary_security_only_path=path), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(
+                    _R2_ORDINARY_PROFILE, {**ordinary_objects, path: historical[path]})
+            self.assertEqual(historical[path], _R2_DEV_SECURITY_OBJECTS[path])
+            with self.subTest(historical_source=path), self.assertRaises(AssertionError):
+                _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, {**historical, path: objects[path]})
+            with mock.patch.dict(_R2_DEV_SECURITY_OBJECTS, {path: objects[path]}), self.assertRaises(AssertionError):
+                _r2_dev_historical_projection(objects, "security")
         with self.assertRaises(AssertionError):
             _r2_validate_git_object_authority(_R2_DEV_PROFILE, historical)
 
@@ -34030,6 +34095,9 @@ class DevIntegrationProfileTest(unittest.TestCase):
         historical = _r2_dev_historical_projection(objects, "ci")
         self.assertEqual(len(historical), 920)
         _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, historical)
+        path = "developer/tests/ci/public-listening-runtime/runtime.py"
+        with mock.patch.dict(_R2_DEV_CI_OBJECTS, {path: objects[path]}), self.assertRaises(AssertionError):
+            _r2_dev_historical_projection(objects, "ci")
         with self.assertRaises(AssertionError):
             _r2_dev_historical_projection(objects, "unregistered")
 
@@ -34042,6 +34110,26 @@ class DevIntegrationProfileTest(unittest.TestCase):
         self.assertEqual(ci.check_workflow_text(text, expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), [])
         self.assertEqual(ci.check_workflow_text(text.replace("\n", "\r\n"), expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), [])
         self.assertTrue(ci._a6_git_required(ci.REPO_ROOT, "Linux"))
+        _head, tree, _paths, _objects = _r2_git_head_inventory()
+        branch = b"refs/heads/codex/issue-79-dev-integration-v1"
+        anchors = (
+            ("554f375527b95d9081bc2ded08d92478d40f74d5", "4e837e2f763005840ed0948fb1470f66f38d78c3"),
+            ("48d388ec01020e98742a26399e57ee7a996653c1", "b640a2445659ec82060c1477cd997dae1982d7ee"),
+        )
+        for anchor in anchors:
+            _r2_dev_prospective_anchor(anchor, branch, tree)
+            for changed in (("f" * 40, anchor[1]), (anchor[0], "f" * 40)):
+                with self.subTest(predecessor=changed), self.assertRaises(AssertionError):
+                    _r2_dev_prospective_anchor(changed, branch, tree)
+            for unauthorized in (b"refs/heads/main", b"refs/heads/other", b"HEAD", branch + b"-other"):
+                with self.subTest(branch=unauthorized), self.assertRaises(AssertionError):
+                    _r2_dev_prospective_anchor(anchor, unauthorized, tree)
+        # Actual trusted Git, not a mocked candidate object, rejects these selections.
+        for unauthorized in ("invalid", "f" * 40, anchors[1][1]):
+            with self.subTest(prospective_tree=unauthorized), \
+                    mock.patch.dict(os.environ, {"IELTMPS_I79_CANDIDATE_TREE": unauthorized}), \
+                    self.assertRaises(AssertionError):
+                _r2_git_head_inventory()
 
     def test_integrated_workflow_mutations_reject(self):
         text = ci.WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -34124,6 +34212,32 @@ class DevIntegrationProfileTest(unittest.TestCase):
         runtime = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runtime)
         authority = runtime.AUTH["dev_integration"]
+        self.assertEqual(len(authority["exact_selections"]), 25)
+        self.assertEqual(len(authority["coordinated_paths"]), 13)
+        self.assertEqual(len({item["path"] for item in authority["exact_selections"]}
+                             | set(authority["coordinated_paths"])), 38)
+        expected_repairs = {
+            "backend/src/publicListeningFrontend.js": ("e4b5d6a67eff5e8de5718fa4ef744405c7829eb9", "5ef1006b1dd89d64767f5797e2064249ef54d564"),
+            "backend/test/publicListeningFrontend.test.js": ("475f2785d853213b1e7eeb5c8f1f0955267dae98", "fc2e746b1ecba59480716ccde298c1e8e9d1771f"),
+        }
+        repairs = authority["p2_repair"]["sources"]
+        self.assertEqual({x["path"]: (x["security_source_blob"], x["git_blob"]) for x in repairs},
+                         expected_repairs)
+        inventory = {}
+        for path in expected_repairs:
+            data = (ci.REPO_ROOT / path).read_bytes().replace(b"\r\n", b"\n")
+            inventory[path] = {"path": path, "mode": "100644", "git_blob": objects[path][2],
+                               "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        runtime.assert_dev_repaired_sources(inventory)
+        for path, (original, _repaired) in expected_repairs.items():
+            for field, wrong in (("git_blob", original), ("sha256", "f" * 64),
+                                 ("bytes", inventory[path]["bytes"] + 1), ("mode", "100755")):
+                changed = copy.deepcopy(inventory)
+                changed[path][field] = wrong
+                with self.subTest(runtime_source=(path, field)), self.assertRaises(AssertionError):
+                    runtime.assert_dev_repaired_sources(changed)
+            with self.subTest(missing_repair=path), self.assertRaises(KeyError):
+                runtime.assert_dev_repaired_sources({k: v for k, v in inventory.items() if k != path})
         anchor = {
             "sha": "39b56ba81455b1fe89df928804ae7d6df45aa537",
             "parents": [{"sha": sha} for sha in authority["ordered_parents"]],
@@ -34179,6 +34293,18 @@ class DevIntegrationProfileTest(unittest.TestCase):
         _r2_bind_checkout_content(path, objects[path], data, attributes=attributes, autocrlf="false")
         with self.assertRaises(AssertionError):
             _r2_bind_checkout_content(path, objects[path], data + b"\n", attributes=attributes, autocrlf="false")
+        self.assertEqual(_R2_AUTHORIZED_MUTABLE_PATH, "developer/tests/ci/test_ci_foundation.py")
+        self.assertEqual(_R2_MUTABLE_OBJECT_SENTINEL, "AUTHORIZED-TEST-CONTENT")
+        with self.assertRaises(AssertionError):
+            _r2_checkout_execution_authority(_R2_DEV_PROFILE,
+                {**objects, path: (mode, kind, "f" * 40)})
+        with mock.patch(__name__ + "._R2_AUTHORIZED_MUTABLE_PATH", "README.md"), self.assertRaises(AssertionError):
+            _r2_validate_git_object_authority(_R2_DEV_PROFILE, objects)
+        for product in ("backend/src/publicListeningFrontend.js", "backend/test/publicListeningFrontend.test.js"):
+            content = (ci.REPO_ROOT / product).read_bytes()
+            with self.subTest(execution_bytes=product), self.assertRaises(AssertionError):
+                _r2_bind_checkout_content(product, objects[product], content + b"\n",
+                    attributes=attributes, autocrlf="true", source_content=_R2_DEV_CONTENT_AUTHORITY[product])
 
 
 def run_with_receipt(argv: list[str]) -> int:

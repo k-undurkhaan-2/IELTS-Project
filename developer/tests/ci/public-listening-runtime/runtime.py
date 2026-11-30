@@ -110,6 +110,17 @@ def assert_dev_integration_lineage(commit, authority):
     raise AssertionError("Dev integration ancestry exceeds the repair bound")
 
 
+def assert_dev_repaired_sources(by_path):
+    """Bind both repaired sources; external full-inventory acceptance remains required."""
+    repairs = AUTH["dev_integration"]["p2_repair"]["sources"]
+    assert len(repairs) == 2 and {item["path"] for item in repairs} == {
+        "backend/src/publicListeningFrontend.js", "backend/test/publicListeningFrontend.test.js",
+    }
+    for expected in repairs:
+        actual = by_path[expected["path"]]
+        assert actual == {key: expected[key] for key in ("path", "mode", "git_blob", "bytes", "sha256")}
+
+
 def dev_integration_admission():
     """Require external acceptance and authenticated PR facts before runtime work."""
     authority = AUTH["dev_integration"]
@@ -473,6 +484,10 @@ const {chromium} = require(process.argv[1]);
                 actual = by_path[selected["path"]]
                 assert actual["mode"] == selected["source_mode"]
                 assert actual["git_blob"] == selected["accepted_source_blob"]
+            assert len(authority["exact_selections"]) == 25 and len(authority["coordinated_paths"]) == 13
+            assert_dev_repaired_sources(by_path)
+            for repaired in authority["p2_repair"]["sources"]:
+                assert self.git("rev-parse", AUTH["security"] + ":" + repaired["path"]).decode().strip() == repaired["security_source_blob"]
             changed_paths = {item["path"] for item in authority["exact_selections"]} | set(authority["coordinated_paths"])
             base_tree = self.git("ls-tree", "-r", "-z", self.dev["base"])
             protected = 0
@@ -1181,7 +1196,7 @@ const {chromium} = require(process.argv[1]);
             stage_and_image_placement=True, browser_network_verified=True)
 
     def private_boundaries(self):
-        # Run the exact accepted A4 regressions in the same immutable image.
+        # Run the exact mode-bound regressions in the same immutable image.
         # Its fail-closed cases require an absent production artifact; this
         # separate test container shadows that directory, never the live app.
         name = self.prefix + "-accepted-regressions"
@@ -1208,9 +1223,16 @@ const {chromium} = require(process.argv[1]);
         observed = re.findall(r"^# Subtest: (.+)$", raw.decode(), re.M)
         assert observed == expected
         assert re.search(rb"^# tests 23$", raw, re.M) and re.search(rb"^# pass 23$", raw, re.M)
+        test_source = next(item for item in self.source_inventory
+                           if item["path"] == "backend/test/publicListeningFrontend.test.js")
+        expected_blob = (next(item["git_blob"] for item in AUTH["dev_integration"]["p2_repair"]["sources"]
+                              if item["path"] == test_source["path"]) if self.dev
+                         else "475f2785d853213b1e7eeb5c8f1f0955267dae98")
+        assert test_source["git_blob"] == expected_blob
+        assert file_digest(self.candidate / test_source["path"]) == test_source["sha256"]
         self.write("accepted-regression-inventory.json", {"expected_top_level": expected,
             "observed_top_level": observed, "expected_total_including_nested": 23,
-            "test_source_git_blob": "475f2785d853213b1e7eeb5c8f1f0955267dae98"})
+            "test_source_git_blob": test_source["git_blob"]})
         assert {p.relative_to(self.fixtures).as_posix(): file_digest(p)
             for p in self.fixtures.rglob("*") if p.is_file() and not p.is_symlink()} == self.fixture_hashes
         self.write("fixture-integrity.json", {"before_and_after": self.fixture_hashes, "status": "PASS"})

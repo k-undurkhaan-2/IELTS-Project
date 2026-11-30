@@ -318,16 +318,6 @@
         "accepted_source_blob": "c18e0b98772b80a218dc34d79b8bfc2508cffcbc"
       },
       {
-        "path": "backend/src/publicListeningFrontend.js",
-        "source_mode": "100644",
-        "accepted_source_blob": "e4b5d6a67eff5e8de5718fa4ef744405c7829eb9"
-      },
-      {
-        "path": "backend/test/publicListeningFrontend.test.js",
-        "source_mode": "100644",
-        "accepted_source_blob": "475f2785d853213b1e7eeb5c8f1f0955267dae98"
-      },
-      {
         "path": ".gitignore",
         "source_mode": "100644",
         "accepted_source_blob": "f4e40f628fa1ef3c5c7ff4dd3cde512a8aee72e7"
@@ -356,7 +346,9 @@
     "coordinated_paths": [
       ".github/workflows/ci.yml",
       ".github/workflows/issue79-runtime-verification.yml",
+      "backend/src/publicListeningFrontend.js",
       "backend/test/backend.test.js",
+      "backend/test/publicListeningFrontend.test.js",
       "developer/tests/ci/ISSUE13_BACKEND_PORTABLE_RESULT.md",
       "developer/tests/ci/backend_canonical_portable_result.py",
       "developer/tests/ci/public-listening-runtime/authority.json",
@@ -385,6 +377,29 @@
       ],
       "inventory_serialization": "UTF-8 compact JSON list sorted by path; records have path, mode, git_blob, bytes, sha256; object keys sorted; ensure_ascii=false",
       "authority": "Independent V1/A1 review and subsequent exact signed commit binding; candidate checksums do not grant acceptance"
+    },
+    "p2_repair": {
+      "scope_amendment_comment": 7272870559,
+      "scope_amendment_sha256": "76b8014519df9ac1a7f951b7b6ced75758d8881aec4fb779fb17df9a7b96c970",
+      "predecessor_head": "48d388ec01020e98742a26399e57ee7a996653c1",
+      "sources": [
+        {
+          "path": "backend/src/publicListeningFrontend.js",
+          "mode": "100644",
+          "git_blob": "5ef1006b1dd89d64767f5797e2064249ef54d564",
+          "bytes": 36079,
+          "sha256": "055328d9fe8df7621bc95198f0cf39597f966dc3d7d26752635b2a7f0bdc6a25",
+          "security_source_blob": "e4b5d6a67eff5e8de5718fa4ef744405c7829eb9"
+        },
+        {
+          "path": "backend/test/publicListeningFrontend.test.js",
+          "mode": "100644",
+          "git_blob": "fc2e746b1ecba59480716ccde298c1e8e9d1771f",
+          "bytes": 46634,
+          "sha256": "3b125e71c8299e0a4096791c51360c224e8f63ff548578c21218079aeed11079",
+          "security_source_blob": "475f2785d853213b1e7eeb5c8f1f0955267dae98"
+        }
+      ]
     }
   }
 }

@@ -951,7 +951,7 @@ Require the exact 150+16 hierarchy and diagnostic placements. Reject missing, du
 Both complete streams must parse before either identity is computed. Preserve the held-module outer path, independent source/package/tool/runtime/input authority, exact observations, repeated snapshots, context checks, containment and cleanup. Rejection retains raw differences and produces no detached portable acceptance. Attach a result only after all outer checks and complete producer/replay value equality. Preserve ordinary static/all counts 677/705, Security 679/707, and the fixed 33,554,432-byte command-results ceiling.
 
 
-## Issue #79 integrated Dev profile (construction proposal)
+## Issue #79 integrated Dev profile (exact P2 repaired source binding)
 
 `ieltmps-backend-canonical-portable-result-dev-integration-v1` is a separate
 version-5 binding for the exact 923-path Dev composition. Historical V2, its
@@ -971,15 +971,24 @@ unknown sources, duplicates, missing paths and same-count replacements reject.
 | LF | `backend/Dockerfile` | 1222 | `be87830d91db221b19de4a67c67b953ba6ee111c29372e87c7e6397415d1c825` |
 | LF | `backend/package.json` | 736 | `64b7da71131e3012c15ca83dc9e434286763e5caa4deed5a1df27d59ff34ad4c` |
 | LF | `backend/src/app.js` | 82196 | `7e2a3c01fef143e952d2e5eada139ed79461a959721004d2bb6ac9cfca417513` |
-| LF | `backend/src/publicListeningFrontend.js` | 36102 | `92ded411a1cc6de6d4bbfabe6294652ba5ed8d361c2b9c52edd8a71a22e4ce60` |
+| LF | `backend/src/publicListeningFrontend.js` | 36079 | `055328d9fe8df7621bc95198f0cf39597f966dc3d7d26752635b2a7f0bdc6a25` |
 | LF | `backend/test/backend.test.js` | 412276 | `71af3d8e1b9e0a7f15823157c685ff99c6f2699a7f6cd3703e8872811f8ef09e` |
-| LF | `backend/test/publicListeningFrontend.test.js` | 43973 | `9b8917b372ee78fdab1f59659762d06d0fd5d6af9cd9f2bfc9021f8b83b0e695` |
+| LF | `backend/test/publicListeningFrontend.test.js` | 46634 | `3b125e71c8299e0a4096791c51360c224e8f63ff548578c21218079aeed11079` |
 | CRLF | `backend/Dockerfile` | 1258 | `6a65d29fe167a6d9ef2364e1e3297257953ae31cbc82512ea4c103c6b145aebd` |
 | CRLF | `backend/package.json` | 763 | `2a4f5fc9c2587ff92598f83e9516212ced6304d5c4bceecf0797084423c7bdf7` |
 | CRLF | `backend/src/app.js` | 84259 | `889321f101eea48610cb82adadd3f9b80b6c9b648ff5689facb5445a9006033b` |
-| CRLF | `backend/src/publicListeningFrontend.js` | 36976 | `e609251b1665512646ac805987cbc1442de455e6b688c2414a68268db8fe9a04` |
+| CRLF | `backend/src/publicListeningFrontend.js` | 36953 | `09e22e68f9c1d45db721811e7ac89eec0f240aee4bc2d3f71076ace4892f4bd7` |
 | CRLF | `backend/test/backend.test.js` | 420819 | `31bacfee116106ec9d30eae2079b3d83dfdbff31a2b8c47379cc9250cfa5f614` |
-| CRLF | `backend/test/publicListeningFrontend.test.js` | 44909 | `9c3bc27da8d0391d6e5e4b8cbcd942a95ca2850591f9e1db2029fba93feb4096` |
+| CRLF | `backend/test/publicListeningFrontend.test.js` | 47614 | `c25a9ac3461fbf1bd22151b90086efef6a8b127386747c41208d661ff2fdc07a` |
+
+The exact repaired totals are 579,143 LF bytes and 591,666 CRLF bytes.
+[Scope Amendment R2](https://github.com/k-undurkhaan-2/IELTS-Project/issues/79#issuecomment-7272870559)
+reconciles only the two frozen product identities. The predecessor V5 totals
+576,505/588,984 and its prior qualification remain historical evidence; that
+tuple and every predecessor/repaired mixture reject for the current profile.
+The implementation blob is `5ef1006b1dd89d64767f5797e2064249ef54d564`; the regression
+blob is `fc2e746b1ecba59480716ccde298c1e8e9d1771f`. Original Security source provenance
+remains separate and historical V2/V3/V4 authorities are unchanged.
 
 The composed backend test retains the accepted Security test declarations and
 Dev's negative private-image-root guard. The proposed parser therefore reuses
@@ -988,8 +997,8 @@ completions, 167 duration spans and 168 retained segments. Its hierarchy digest
 remains `55d5faeaf78bdd5ef3968cae114ea479a088eef64550f2db716b6b23840ded9d`.
 Only the protocol version, domain, complete path profile and six-source tuple
 are new. A changed hierarchy or count requires a separate authorized disposition.
-Construction preserves these declarations; execution-based qualification has
-not occurred and belongs to the separately authorized validation node.
+The repaired candidate requires its own actual canonical execution and complete
+local qualification; predecessor qualification does not transfer to these bytes.
 
 The existing held-module verifier still independently rebuilds command, npm
 lifecycle, tool/runtime, protected-input and CI trust-file authority from the
@@ -998,6 +1007,10 @@ execute completely, pass containment and cleanup, and agree after strict full
 stream parsing. A source descriptor, candidate-owned digest or reported test
 count does not independently accept the candidate. The complete constructed
 tree, executing trust-file digest and ordered foundation inventory are frozen
-externally and require independent V1/A1 acceptance. The local I1 branch remains
-at its Dev base with an uncommitted index/tree; no candidate commit identity is
-embedded in this profile.
+externally and require independent V1/A1 acceptance. The original I1 admission stays anchored to its Dev base. The bounded P2
+prospective admission additionally requires predecessor
+`48d388ec01020e98742a26399e57ee7a996653c1`, predecessor tree
+`b640a2445659ec82060c1477cd997dae1982d7ee`, the exact authorized branch,
+matching complete candidate index/tree and execution bytes. The sole Foundation
+sentinel remains unchanged; its actual executing blob is separately bound. No
+future commit identity or acceptance grant is embedded in this profile.

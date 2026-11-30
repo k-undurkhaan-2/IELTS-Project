@@ -800,7 +800,7 @@ function classifyPublicListeningRequest(requestUrl) {
     const decoded = decodePathVariants(rawPath);
     const normalizedVariants = decoded.variants.flatMap((variant) => {
         const normalized = variant.replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
-        // Normalize only to detect dependency intent; acceptance still requires the exact raw path.
+        // Normalize only to detect route intent; acceptance still requires the exact raw path.
         return [normalized, path.posix.normalize(normalized)];
     });
     const generatedMatch = PUBLIC_LISTENING_GENERATED_DEPENDENCIES.find((entry) => {
@@ -820,8 +820,8 @@ function classifyPublicListeningRequest(requestUrl) {
         return { kind: 'reject', status: 404, reason: 'generated dependency path alias' };
     }
 
-    const publicIntent = decoded.variants.some((variant) => {
-        return /^\/+listeningpractice\/+vip/i.test(variant.replace(/\\/g, '/'));
+    const publicIntent = normalizedVariants.some((variant) => {
+        return /^\/+listeningpractice\/+vip/i.test(variant);
     });
     if (!publicIntent) {
         return null;
