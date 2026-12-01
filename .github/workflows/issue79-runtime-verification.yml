@@ -73,7 +73,18 @@ jobs:
       - name: Verify frozen runtime control sources
         shell: bash
         run: |
-          printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+          case "${I79_RUNTIME_MODE:-}" in
+            historical)
+              printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            dev-integration-v1)
+              printf '%s\n' 'a089656e931734d38d32402e79317bd0e9aed71fadfb1c3ee18ac4e3cb468da7  developer/tests/ci/public-listening-runtime/runtime.py' '6954fbdaf351ae2b2ed7f3c29863260cf8cf926966ce8f5642c428765d0e65ed  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            *)
+              printf '%s\n' 'Missing or unknown I79_RUNTIME_MODE.' >&2
+              exit 1
+              ;;
+          esac
       - name: Produce isolated runtime evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -148,7 +159,18 @@ jobs:
       - name: Verify frozen runtime control sources
         shell: bash
         run: |
-          printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+          case "${I79_RUNTIME_MODE:-}" in
+            historical)
+              printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            dev-integration-v1)
+              printf '%s\n' 'a089656e931734d38d32402e79317bd0e9aed71fadfb1c3ee18ac4e3cb468da7  developer/tests/ci/public-listening-runtime/runtime.py' '6954fbdaf351ae2b2ed7f3c29863260cf8cf926966ce8f5642c428765d0e65ed  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            *)
+              printf '%s\n' 'Missing or unknown I79_RUNTIME_MODE.' >&2
+              exit 1
+              ;;
+          esac
       - name: Acquire producer evidence by immutable artifact ID
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
