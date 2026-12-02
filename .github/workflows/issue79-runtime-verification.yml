@@ -1,0 +1,208 @@
+name: Issue 79 isolated runtime verification
+
+on:
+  pull_request:
+    branches: [ci/master, dev/current-mainline]
+    paths:
+      - .github/workflows/issue79-runtime-verification.yml
+      - developer/tests/ci/public-listening-runtime/**
+      - .github/workflows/ci.yml
+      - backend/**
+      - developer/tests/ci/**
+      - js/**
+      - ListeningPractice/**
+      - .gitignore
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  I79_RUNTIME_MODE: ${{ github.event.pull_request.base.ref == 'dev/current-mainline' && 'dev-integration-v1' || 'historical' }}
+  I79_DEV_ACCEPTANCE: ${{ vars.ISSUE79_DEV_ACCEPTANCE_JSON }}
+
+concurrency:
+  group: issue79-runtime-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  runtime-producer:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.pull_request.base.ref == 'ci/master' &&
+        github.event.pull_request.head.ref == 'codex/issue-79-ci-runtime-verification-v1' &&
+        github.event.pull_request.base.sha == 'd1f5bccc5acab9691e919b7a6be9201f39ccae1c') ||
+       (github.event.pull_request.base.ref == 'dev/current-mainline' &&
+        github.event.pull_request.head.ref == 'codex/issue-79-dev-integration-v1' &&
+        github.event.pull_request.base.sha == '554f375527b95d9081bc2ded08d92478d40f74d5'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    outputs:
+      evidence-id: ${{ steps.producer-artifact.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12.10'
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24.20.0'
+      - name: Check independent Dev acceptance before running control code
+        if: ${{ env.I79_RUNTIME_MODE == 'dev-integration-v1' }}
+        shell: python
+        env:
+          I79_CONTROL_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          import hashlib, json, os, pathlib, re
+          raw_acceptance = os.environ.get("I79_DEV_ACCEPTANCE", "")
+          if not raw_acceptance.strip():
+              raise SystemExit("Missing ISSUE79_DEV_ACCEPTANCE_JSON: independent acceptance of this exact PR head is required.")
+          accepted = json.loads(raw_acceptance)
+          assert accepted["schema"] == "ieltmps.issue79.dev-integration-external-acceptance.v1"
+          assert accepted["maintainer_technical_acceptance"] == "GRANTED"
+          assert accepted["scope_version"] == "Issue79-Dev-Integration-D0-Rebinding-R1"
+          assert accepted["head_sha"] == os.environ["I79_CONTROL_COMMIT"]
+          paths = {".github/workflows/issue79-runtime-verification.yml", "developer/tests/ci/public-listening-runtime/authority.json", "developer/tests/ci/public-listening-runtime/runtime.py"}
+          assert set(accepted["control_sha256"]) == paths
+          for relative, expected in accepted["control_sha256"].items():
+              assert re.fullmatch(r"[0-9a-f]{64}", expected)
+              assert hashlib.sha256(pathlib.Path(relative).read_bytes()).hexdigest() == expected
+      - name: Verify frozen runtime control sources
+        shell: bash
+        run: |
+          case "${I79_RUNTIME_MODE:-}" in
+            historical)
+              printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            dev-integration-v1)
+              printf '%s\n' 'a089656e931734d38d32402e79317bd0e9aed71fadfb1c3ee18ac4e3cb468da7  developer/tests/ci/public-listening-runtime/runtime.py' '6954fbdaf351ae2b2ed7f3c29863260cf8cf926966ce8f5642c428765d0e65ed  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            *)
+              printf '%s\n' 'Missing or unknown I79_RUNTIME_MODE.' >&2
+              exit 1
+              ;;
+          esac
+      - name: Produce isolated runtime evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          I79_CONTROL_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: python -I developer/tests/ci/public-listening-runtime/runtime.py producer --mode "$I79_RUNTIME_MODE"
+      - name: Retain complete producer evidence
+        id: producer-artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: issue79-runtime-producer-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/i79-runtime-${{ github.run_id }}-${{ github.run_attempt }}-producer/evidence
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - name: Remove owned files after evidence retention
+        if: ${{ always() && steps.producer-artifact.outcome == 'success' }}
+        shell: python
+        run: |
+          import os, pathlib, shutil
+          root = pathlib.Path(os.environ['RUNNER_TEMP']).resolve()
+          owned = root / ('i79-runtime-' + os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT'] + '-producer')
+          assert owned.resolve().parent == root and not owned.is_symlink()
+          shutil.rmtree(owned)
+          assert not owned.exists()
+          print('Owned producer files removed after successful evidence upload.')
+
+  runtime-verifier:
+    needs: runtime-producer
+    if: >-
+      always() && needs.runtime-producer.result == 'success' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.pull_request.base.ref == 'ci/master' &&
+        github.event.pull_request.head.ref == 'codex/issue-79-ci-runtime-verification-v1' &&
+        github.event.pull_request.base.sha == 'd1f5bccc5acab9691e919b7a6be9201f39ccae1c') ||
+       (github.event.pull_request.base.ref == 'dev/current-mainline' &&
+        github.event.pull_request.head.ref == 'codex/issue-79-dev-integration-v1' &&
+        github.event.pull_request.base.sha == '554f375527b95d9081bc2ded08d92478d40f74d5'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12.10'
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24.20.0'
+      - name: Check independent Dev acceptance before running control code
+        if: ${{ env.I79_RUNTIME_MODE == 'dev-integration-v1' }}
+        shell: python
+        env:
+          I79_CONTROL_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          import hashlib, json, os, pathlib, re
+          raw_acceptance = os.environ.get("I79_DEV_ACCEPTANCE", "")
+          if not raw_acceptance.strip():
+              raise SystemExit("Missing ISSUE79_DEV_ACCEPTANCE_JSON: independent acceptance of this exact PR head is required.")
+          accepted = json.loads(raw_acceptance)
+          assert accepted["schema"] == "ieltmps.issue79.dev-integration-external-acceptance.v1"
+          assert accepted["maintainer_technical_acceptance"] == "GRANTED"
+          assert accepted["scope_version"] == "Issue79-Dev-Integration-D0-Rebinding-R1"
+          assert accepted["head_sha"] == os.environ["I79_CONTROL_COMMIT"]
+          paths = {".github/workflows/issue79-runtime-verification.yml", "developer/tests/ci/public-listening-runtime/authority.json", "developer/tests/ci/public-listening-runtime/runtime.py"}
+          assert set(accepted["control_sha256"]) == paths
+          for relative, expected in accepted["control_sha256"].items():
+              assert re.fullmatch(r"[0-9a-f]{64}", expected)
+              assert hashlib.sha256(pathlib.Path(relative).read_bytes()).hexdigest() == expected
+      - name: Verify frozen runtime control sources
+        shell: bash
+        run: |
+          case "${I79_RUNTIME_MODE:-}" in
+            historical)
+              printf '%s\n' 'ffef2ebcbec0ad7a38f6bcbb28710adad4e11fb8bf1cf753c23fd2c10e4317b6  developer/tests/ci/public-listening-runtime/runtime.py' 'deb4f8c1ce7afd1c99ac01589bd760c1a29c920d9ba8da9f8f2dccd24f0ce3f6  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            dev-integration-v1)
+              printf '%s\n' 'a089656e931734d38d32402e79317bd0e9aed71fadfb1c3ee18ac4e3cb468da7  developer/tests/ci/public-listening-runtime/runtime.py' '6954fbdaf351ae2b2ed7f3c29863260cf8cf926966ce8f5642c428765d0e65ed  developer/tests/ci/public-listening-runtime/authority.json' | sha256sum --check --strict
+              ;;
+            *)
+              printf '%s\n' 'Missing or unknown I79_RUNTIME_MODE.' >&2
+              exit 1
+              ;;
+          esac
+      - name: Acquire producer evidence by immutable artifact ID
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.runtime-producer.outputs.evidence-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/i79-runtime-producer-input
+      - name: Independently reconstruct and verify runtime evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          I79_CONTROL_COMMIT: ${{ github.event.pull_request.head.sha }}
+          I79_PRODUCER_ARTIFACT_ID: ${{ needs.runtime-producer.outputs.evidence-id }}
+        run: python -I developer/tests/ci/public-listening-runtime/runtime.py verifier --mode "$I79_RUNTIME_MODE" --producer "$RUNNER_TEMP/i79-runtime-producer-input"
+      - name: Retain complete verifier evidence
+        id: verifier-artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: issue79-runtime-verifier-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/i79-runtime-${{ github.run_id }}-${{ github.run_attempt }}-verifier/evidence
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - name: Remove owned files after evidence retention
+        if: ${{ always() && steps.verifier-artifact.outcome == 'success' }}
+        shell: python
+        run: |
+          import os, pathlib, shutil
+          root = pathlib.Path(os.environ['RUNNER_TEMP']).resolve()
+          for name in ['i79-runtime-' + os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT'] + '-verifier', 'i79-runtime-producer-input']:
+              owned = root / name
+              assert owned.resolve().parent == root and not owned.is_symlink()
+              if owned.exists():
+                  shutil.rmtree(owned)
+              assert not owned.exists()
+          print('Owned verifier files removed after successful evidence upload.')
