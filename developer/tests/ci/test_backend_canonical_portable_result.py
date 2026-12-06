@@ -54,6 +54,17 @@ RUNTIME_ADDED_PATHS = (
     "developer/tests/ci/public-listening-runtime/authority.json",
     "developer/tests/ci/public-listening-runtime/runtime.py",
 )
+# Fixed BG authority, independently reproduced from the signed C1 tree.
+BG_PATH_PROFILE = (927, 41147, "108e2fc40562a3d98174b6260bb1b012e98c4dd2cda121ed36515b7bfa4d2050")
+BG_ADDED_PATHS = (
+    "developer/branch_governance/eligibility_core.py",
+    "developer/branch_governance/evidence_reader.py",
+    "developer/branch_governance/main_to_domain.py",
+    "developer/branch_governance/dev_to_preview.py",
+    "developer/tests/ci/test_bg_eligibility_core.py",
+    "developer/tests/ci/test_bg_main_to_domain.py",
+    "developer/tests/ci/test_bg_dev_to_preview.py",
+)
 V3_ADDED_PATHS = (
     "backend/src/publicListeningFrontend.js",
     "backend/test/publicListeningFrontend.test.js",
@@ -302,8 +313,15 @@ def protocol_paths(version):
     source_profile = independent_path_profile(paths)
     if len(paths) != len(set(paths)) or source_profile not in (
         V2_PATH_PROFILE, V3_PATH_PROFILE, STAGING_PATH_PROFILE, RUNTIME_PATH_PROFILE,
+        BG_PATH_PROFILE,
     ):
         raise AssertionError(("unexpected-live-path-profile", source_profile))
+    if source_profile == BG_PATH_PROFILE:
+        # Historical fixture projection only; the actual candidate retains 927 paths.
+        paths = [path for path in paths if path not in BG_ADDED_PATHS]
+        source_profile = independent_path_profile(paths)
+        if source_profile != RUNTIME_PATH_PROFILE:
+            raise AssertionError("BG projection must retain the exact runtime inventory")
     if source_profile == RUNTIME_PATH_PROFILE:
         paths = [path for path in paths if path not in RUNTIME_ADDED_PATHS]
         source_profile = independent_path_profile(paths)
@@ -2064,8 +2082,16 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         ordinary, security = tuple(ordinary), tuple(security)
         staging = tuple(sorted((*ordinary, *STAGING_ADDED_PATHS)))
         self.assertEqual(independent_path_profile(staging), STAGING_PATH_PROFILE)
-        inventories = {2: ordinary, 3: security, "staging": staging}
-        for live_version in (2, 3, "staging", 2):
+        runtime = tuple(sorted((*staging, *RUNTIME_ADDED_PATHS)))
+        bg = tuple(sorted((*runtime, *BG_ADDED_PATHS)))
+        self.assertEqual(independent_path_profile(runtime), RUNTIME_PATH_PROFILE)
+        self.assertEqual(independent_path_profile(bg), BG_PATH_PROFILE)
+        self.assertEqual(set(bg) - set(runtime), set(BG_ADDED_PATHS))
+        self.assertEqual(protocol_paths(2), ordinary)
+        self.assertEqual(protocol_paths(3), security)
+        inventories = {2: ordinary, 3: security, "staging": staging,
+                       "runtime": runtime, "bg": bg}
+        for live_version in (2, 3, "staging", "runtime", "bg", 2):
             with mock.patch.object(ci, "deterministic_candidate_paths",
                                    return_value=(list(inventories[live_version]), [])):
                 for requested in (2, 3):
@@ -2087,6 +2113,9 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         self.assertEqual(errors, [])
         ordinary, security = fixtures._r2_counterpart_inventories(live_paths)
         ordinary, security = tuple(ordinary), tuple(security)
+        runtime = tuple(sorted((*ordinary, *STAGING_ADDED_PATHS, *RUNTIME_ADDED_PATHS)))
+        bg = tuple(sorted((*runtime, *BG_ADDED_PATHS)))
+        self.assertEqual(independent_path_profile(bg), BG_PATH_PROFILE)
         # Warm every former cache key before presenting an unauthorized live source.
         for version in (2, 3):
             for variant in ("LF", "CRLF"):
@@ -2105,7 +2134,24 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
             "staging-renamed": [*ordinary, *STAGING_ADDED_PATHS[:-1], STAGING_ADDED_PATHS[-1][:-1] + "!"],
             "staging-duplicate": [*ordinary, *STAGING_ADDED_PATHS, STAGING_ADDED_PATHS[0]],
             "staging-security-mixed": [*security, *STAGING_ADDED_PATHS],
+            "bg-missing": list(bg[:-1]),
+            "bg-extra": [*bg, "backend/unapproved-extension.js"],
+            "bg-duplicate": [*bg, BG_ADDED_PATHS[0]],
+            "bg-duplicate-substitution": [bg[1], *bg[1:]],
+            "bg-same-count-and-length": [bg[0][:-1] + "!", *bg[1:]],
+            "bg-ordinary-mixed": [*ordinary, *BG_ADDED_PATHS],
+            "bg-staging-mixed": [*ordinary, *STAGING_ADDED_PATHS, *BG_ADDED_PATHS],
+            "bg-security-mixed": [*bg, *V3_ADDED_PATHS],
         }
+        for index, path in enumerate(BG_ADDED_PATHS):
+            corrupted[f"bg-partial-removal-{index}"] = [p for p in bg if p != path]
+            corrupted[f"bg-renamed-{index}"] = [path[:-1] + "!" if p == path else p for p in bg]
+        for count in range(1, len(BG_ADDED_PATHS)):
+            corrupted[f"bg-partial-addition-{count}"] = [*runtime, *BG_ADDED_PATHS[:count]]
+        self.assertEqual(independent_path_profile(corrupted["bg-same-count-and-length"])[:2],
+                         BG_PATH_PROFILE[:2])
+        self.assertNotEqual(independent_path_profile(corrupted["bg-same-count-and-length"])[2],
+                            BG_PATH_PROFILE[2])
         original_selector = portable._select_protocol
         original_loader = ci._frozen_backend_portable_verifier
         for label, paths in corrupted.items():
@@ -2123,6 +2169,10 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         with mock.patch.object(ci, "deterministic_candidate_paths",
                                return_value=(list(ordinary), ["inventory read failed"])), \
              self.assertRaisesRegex(AssertionError, "inventory read failed"):
+            forced_selector_targets()
+        with mock.patch.object(ci, "deterministic_candidate_paths",
+                               return_value=(list(bg), ["BG inventory read failed"])), \
+             self.assertRaisesRegex(AssertionError, "BG inventory read failed"):
             forced_selector_targets()
         targets = forced_selector_targets(3)
         targets[0]["path"] = "backend/unauthorized.js"
@@ -2143,6 +2193,23 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         staging = tuple(sorted((*ordinary, *STAGING_ADDED_PATHS)))
         for version in (2, 3):
             with mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(staging), [])), \
+                 mock.patch(__name__ + ".STAGING_ADDED_PATHS", STAGING_ADDED_PATHS[:-1]), \
+                 self.assertRaisesRegex(AssertionError, "unexpected-target-path-profile"):
+                forced_selector_targets(version)
+        runtime = tuple(sorted((*staging, *RUNTIME_ADDED_PATHS)))
+        bg = tuple(sorted((*runtime, *BG_ADDED_PATHS)))
+        for version in (2, 3):
+            for projection in (BG_ADDED_PATHS[:-1], (*BG_ADDED_PATHS, ordinary[0])):
+                with self.subTest(version=version, projection=projection), \
+                     mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(bg), [])), \
+                     mock.patch(__name__ + ".BG_ADDED_PATHS", projection), \
+                     self.assertRaisesRegex(AssertionError, "BG projection must retain the exact runtime inventory"):
+                    forced_selector_targets(version)
+            with mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(bg), [])), \
+                 mock.patch(__name__ + ".RUNTIME_ADDED_PATHS", RUNTIME_ADDED_PATHS[:-1]), \
+                 self.assertRaisesRegex(AssertionError, "runtime projection must retain the exact staging inventory"):
+                forced_selector_targets(version)
+            with mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(bg), [])), \
                  mock.patch(__name__ + ".STAGING_ADDED_PATHS", STAGING_ADDED_PATHS[:-1]), \
                  self.assertRaisesRegex(AssertionError, "unexpected-target-path-profile"):
                 forced_selector_targets(version)

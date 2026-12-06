@@ -562,8 +562,16 @@ _R2_BG_CONTENT = {
         'size': 14984,
         'sha256': '40c690a6fd19f73ad8e2fab544a543d4ce4bc183a543a793f7a4eeddc489accb',
     },
+    # The frozen S17 fixture overlays this exact J identity as well as the seven additions.
+    'developer/tests/ci/test_backend_canonical_portable_result.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': 'c074edc5c6b4fb6a46fd5b2de204f1e95a1a3725',
+        'size': 176420,
+        'sha256': 'daf7e24375031200fd297e8880070da65fc8c31a17a3047eca9fc66d78d91333',
+    },
 }
-_R2_BG_MANIFEST = 'ab34d07d0e296b4e3fe0170fa7fb37b0ca6524d799e121910f69585061431c84'
+_R2_BG_MANIFEST = '9f44575b4e01601638a805020c3c157acfc76181280197dc2973fbe4ee3a2357'
 _R2_BG_PROFILE = replace(
     _R2_RUNTIME_PROFILE,
     name="bg08-bg10-read-only-eligibility-v1",
@@ -1029,7 +1037,9 @@ def _r2_validate_git_object_authority(
 def _r2_validate_bg_content(contents: Mapping[str, bytes]) -> None:
     if set(contents) != set(_R2_BG_PATHS):
         raise AssertionError("BG candidate content path set is not exact")
-    for relative, expected in _R2_BG_CONTENT.items():
+    # This existing API authenticates exactly the seven added files.
+    for relative in _R2_BG_PATHS:
+        expected = _R2_BG_CONTENT[relative]
         data = contents[relative]
         if not isinstance(data, bytes):
             raise AssertionError("BG candidate content must be raw canonical bytes")
@@ -1039,11 +1049,25 @@ def _r2_validate_bg_content(contents: Mapping[str, bytes]) -> None:
             raise AssertionError("BG candidate content identity does not match")
 
 
+def _r2_validate_bg_backend_fixture(data: bytes) -> None:
+    expected = _R2_BG_CONTENT["developer/tests/ci/test_backend_canonical_portable_result.py"]
+    if not isinstance(data, bytes):
+        raise AssertionError("BG backend fixture content must be raw canonical bytes")
+    blob = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+    if (len(data), hashlib.sha256(data).hexdigest(), blob) != (
+            expected["size"], expected["sha256"], expected["gitBlob"]):
+        raise AssertionError("BG backend fixture content identity does not match")
+
+
 def _r2_bg_runtime_counterpart(paths, object_entries):
     if _r2_profile_for_paths(paths) is not _R2_BG_PROFILE:
         raise AssertionError("BG counterpart requires the exact BG candidate")
     _r2_validate_git_object_authority(_R2_BG_PROFILE, object_entries)
     counterpart = {path: entry for path, entry in object_entries.items() if path not in _R2_BG_PATHS}
+    # Only after authenticating the complete repaired BG tree, restore the fixed
+    # historical J object in this metadata-only Runtime fixture projection.
+    backend_fixture = "developer/tests/ci/test_backend_canonical_portable_result.py"
+    counterpart[backend_fixture] = ("100644", "blob", _R2_RUNTIME_CONTENT[backend_fixture]["gitBlob"])
     counterpart_paths = tuple(sorted(counterpart))
     _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, counterpart)
     return counterpart_paths, counterpart
@@ -1085,6 +1109,10 @@ def _r2_current_source_inventory(
             path: (repo_root / path).read_bytes().replace(b"\r\n", b"\n")
             for path in _R2_BG_PATHS
         })
+        _r2_validate_bg_backend_fixture(
+            (repo_root / "developer/tests/ci/test_backend_canonical_portable_result.py")
+            .read_bytes().replace(b"\r\n", b"\n")
+        )
     return profile, tree_paths
 
 
@@ -5745,7 +5773,29 @@ class StagingSourceInventoryTest(unittest.TestCase):
     def test_exact_runtime_paths_control_blobs_and_rejections(self) -> None:
         _, _, paths, objects = _r2_git_head_inventory()
         if _r2_profile_for_paths(paths) is _R2_BG_PROFILE:
+            backend_fixture = "developer/tests/ci/test_backend_canonical_portable_result.py"
+            expected = _R2_BG_CONTENT[backend_fixture]
+            self.assertEqual(objects[backend_fixture],
+                             (expected["mode"], expected["type"], expected["gitBlob"]))
+            original_objects = dict(objects)
+            data = (ci.REPO_ROOT / backend_fixture).read_bytes().replace(b"\r\n", b"\n")
+            _r2_validate_bg_backend_fixture(data)
+            for changed in (data[:-1], data + b"x", data[:-1] + b"!"):
+                with self.subTest(backend_fixture_bytes=len(changed)), self.assertRaises(AssertionError):
+                    _r2_validate_bg_backend_fixture(changed)
+            for value in (
+                ("100644", "blob", _R2_RUNTIME_CONTENT[backend_fixture]["gitBlob"]),
+                ("100644", "blob", "f" * 40),
+                ("100755", "blob", expected["gitBlob"]),
+            ):
+                with self.subTest(backend_fixture_identity=value), self.assertRaises(AssertionError):
+                    _r2_bg_runtime_counterpart(paths, {**objects, backend_fixture: value})
             paths, objects = _r2_bg_runtime_counterpart(paths, objects)
+            self.assertEqual(objects[backend_fixture],
+                             ("100644", "blob", _R2_RUNTIME_CONTENT[backend_fixture]["gitBlob"]))
+            self.assertEqual({p: v for p, v in objects.items() if p != backend_fixture},
+                             {p: v for p, v in original_objects.items()
+                              if p not in (*_R2_BG_PATHS, backend_fixture)})
         self.assertIs(_r2_profile_for_paths(paths), _R2_RUNTIME_PROFILE)
         _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, objects)
         ordinary, _ = _r2_counterpart_inventories(paths)
