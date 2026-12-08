@@ -22,6 +22,11 @@ SCOPE_SHA256 = "addf829e4640c756a8e2adff2ff4139e1247a72dec9804b69dcda6a9daa25d86
 MAINTAINER_ID = 270059736
 EVENT_A = "BG07_OBSERVE_A_V1"
 EVENT_B = "BG07_OBSERVE_B_V1"
+REQUEST_FIELDS = (
+    "schema", "contract_version", "event", "transaction_id", "request_id",
+    "repository_id", "controller_acceptance", "candidate_sha", "destinations",
+    "before_oids", "source_acceptance", "evidence_refs", "authorization",
+)
 DESTINATIONS_A = ("docs/master", "ui/master", "ci/master", "security/server-security")
 DESTINATIONS_B = ("deploy/preview",)
 EXECUTABLE_PATHS = tuple("developer/branch_governance/" + name + ".py" for name in (
@@ -208,6 +213,8 @@ def strict_json(raw: bytes, *, maximum: int = MAX_REQUEST_BYTES) -> Any:
 
 
 def document(value: Any) -> Any:
+    if isinstance(value, ObservationRequest):
+        return {name: document(getattr(value, name)) for name in REQUEST_FIELDS}
     if dataclasses.is_dataclass(value):
         return {field.name: document(getattr(value, field.name))
                 for field in dataclasses.fields(value)}
@@ -388,7 +395,10 @@ class ObservationRequest:
     before_oids: tuple[tuple[str, str], ...]
     source_acceptance: SourceAcceptance
     evidence_refs: tuple[EvidenceRef, ...]
-    authorization: None
+
+    @property
+    def authorization(self) -> None:
+        return None
 
     @property
     def path(self) -> str:
@@ -409,8 +419,7 @@ def request_document(request: ObservationRequest) -> dict:
 
 
 def parse_request(raw: bytes, expected_event: str) -> ObservationRequest:
-    data = closed(strict_json(raw), tuple(field.name for field in dataclasses.fields(ObservationRequest)),
-                  "request")
+    data = closed(strict_json(raw), REQUEST_FIELDS, "request")
     if expected_event not in (EVENT_A, EVENT_B) or data["event"] != expected_event:
         invalid("request: observation event required")
     if data["schema"] != "ieltmps.bg.request.v1" or data["contract_version"] != "v1":
@@ -427,6 +436,7 @@ def parse_request(raw: bytes, expected_event: str) -> ObservationRequest:
     before = tuple((target, oid(data["before_oids"][target])) for target in destinations)
     if data["authorization"] is not None:
         invalid("request: observation authorization must be null")
+    del data["authorization"]
     controller = closed(data["controller_acceptance"], ("authority", "release"), "controller_acceptance")
     controller = ControllerAcceptance(parse_authority(controller["authority"]),
                                       parse_release(controller["release"]))
