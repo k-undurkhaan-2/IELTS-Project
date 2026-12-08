@@ -1014,10 +1014,12 @@ def _freshness(request: ObservationRequest, snapshot: EvidenceSnapshot, destinat
             or snapshot.completed_at > snapshot.expires_at):
         failures.append(Reason(Result.STOP_STALE_OID, "observation lifetime exceeded or inconsistent"))
     needed = {"source", "ref:" + destination, "authority", "controller", "capability"}
+    if not identity_only:
+        needed.update(("future_permission", "exact_before"))
     rereads = tuple(item for item in snapshot.revalidations if item.destination in (None, destination)
                     and (not identity_only or item.identity in needed))
     identities = {item.identity for item in rereads}
-    if not {"source", "ref:" + destination, "authority", "controller", "capability"}.issubset(identities):
+    if not needed.issubset(identities):
         failures.append(Reason(Result.STOP_MISSING_EVIDENCE, "required final identity reread unavailable"))
     for item in rereads:
         if item.final_sha256 is None or item.observed_at is None:
@@ -1080,7 +1082,8 @@ def evaluate_common(request: ObservationRequest, snapshot: EvidenceSnapshot,
                                      request.candidate_sha, policy.divergence_classification)
         rules = tuple(item for item in snapshot.rules if item.destination in (destination, request.source_ref))
         complete = dict(snapshot.rules_complete).get(destination) is True
-        required = policy.required_checks + tuple(check for rule in rules for check in rule.checks)
+        required = policy.required_checks + tuple(check for rule in rules if rule.enforcement == "active"
+                                                  for check in rule.checks)
         checks = evaluate_checks(request, snapshot, required)
         if not complete or not rules or any(not item.complete for item in rules):
             protection = failed(Result.STOP_MISSING_EVIDENCE, "complete protection union unavailable", unknown=True)

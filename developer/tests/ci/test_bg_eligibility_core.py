@@ -606,7 +606,8 @@ def fixture(event=c.EVENT_A, *, no_op=()):
     rereads = tuple(c.Revalidation(name, "1" * 64, "1" * 64, NOW, destination)
         for name, destination in (
             ("source", None), ("authority", None), ("controller", None), ("capability", None),
-            *(("ref:" + target, target) for target in request.destinations)))
+            *(("ref:" + target, target) for target in request.destinations),
+            *((role, target) for target in request.destinations for role in ("future_permission", "exact_before"))))
     snapshot = c.EvidenceSnapshot(binding, NOW, NOW, NOW, NOW + timedelta(seconds=300),
         c.RefFact(request.source_ref, CANDIDATE, TREE, NOW), refs, source_acceptance, ancestry,
         tuple(checks), True, rules, tuple((target, True) for target in request.destinations),
@@ -685,8 +686,8 @@ class NativeAuthorities:
         self.comments.setdefault(issue, []).append(routes[e.endpoint("comment", identifier)])
         return ref
 
-    def accepted(self, ref, role, bindings, identifier):
-        readback = self.add(identifier, ref.issue_number,
+    def accepted(self, ref, role, bindings, identifier, *, readback_issue=None):
+        readback = self.add(identifier, ref.issue_number if readback_issue is None else readback_issue,
                             "PUBLICATION_READBACK_CLOSED " + ref.sha256)
         item = {"reference": c.document(ref), "role": role, "status": "ACCEPTED",
                 "publication_readback": "CLOSED", "readback_authority": c.document(readback),
@@ -730,13 +731,13 @@ class NativeAuthorities:
         return routes
 
 
-def bootstrap_fixture(event=c.EVENT_A, *, role_changes=None, extra_config=None):
+def bootstrap_fixture(event=c.EVENT_A, *, role_changes=None, extra_config=None, no_op=()):
     """Only local release/environment admission is stubbed by callers.
 
     Repository, capability, remote executable bytes, release/request authority,
     resolution/readback and complete inventories use the production readers.
     """
-    request, snapshot = fixture(event)
+    request, snapshot = fixture(event, no_op=no_op)
     native = NativeAuthorities()
     cap = native.add(9001, 903, "Accepted confined synthetic observer")
     client, _ = reader({})
@@ -745,6 +746,14 @@ def bootstrap_fixture(event=c.EVENT_A, *, role_changes=None, extra_config=None):
     cap_bindings = {"token_sha256": credential.token_sha256, "principal_id": credential.principal_id,
                     "repository_ids": [c.REPOSITORY_ID], "permissions": dict(credential.permissions)}
     native.accepted(cap, "capability", cap_bindings, 9002)
+    permission = native.add(9601, 906, "Accepted synthetic independent future permission")
+    mechanism = native.add(9701, 907, "Accepted synthetic independent exact-before mechanism")
+    native.accepted(permission, "future_permission",
+                    {"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}, 9602,
+                    readback_issue=916)
+    native.accepted(mechanism, "exact_before",
+                    {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False}, 9702,
+                    readback_issue=917)
     config = {"schema": "ieltmps.bg.context.v1", "repository_id": c.REPOSITORY_ID, "host": e.API_HOST,
         "release_root": str(ROOT), "report_root": str(ROOT.parent), "invocation_identity": "synthetic-invocation",
         "environment": {}, "capability": {**cap_bindings, "expires_at": c.timestamp(credential.expires_at),
@@ -752,8 +761,8 @@ def bootstrap_fixture(event=c.EVENT_A, *, role_changes=None, extra_config=None):
             "no_inherited_write": True}, "authority_records": native.frozen_resolutions(),
         "source_records": [], "check_records": [], "obligation_records": [], "dependency_records": [],
         "policy_refs": [], "accepted_rule_digests": [], "administration_evidence": None,
-        "future_permission": {"state": "UNAVAILABLE", "authority": None},
-        "exact_before": {"state": "UNAVAILABLE", "authority": None}, **(extra_config or {})}
+        "future_permission": {"state": "ESTABLISHED", "authority": c.document(permission)},
+        "exact_before": {"state": "DOCUMENTED", "authority": c.document(mechanism)}, **(extra_config or {})}
     config["authority_records"] = native.frozen_resolutions() + (extra_config or {}).get("authority_records", [])
     files = tuple(c.ExecutableIdentity(path, c.git_blob((ROOT / path).read_bytes()),
         len((ROOT / path).read_bytes()), c.digest_bytes((ROOT / path).read_bytes())) for path in c.EXECUTABLE_PATHS)
@@ -787,7 +796,7 @@ def bootstrap_fixture(event=c.EVENT_A, *, role_changes=None, extra_config=None):
     for item in files:
         routes[e.endpoint("blob", item.git_blob)] = {"sha": item.git_blob, "encoding": "base64",
             "content": base64.b64encode((ROOT / item.path).read_bytes()).decode()}
-    for ref, oid in [(request.source_ref, CANDIDATE), *((name, BEFORE) for name in request.destinations)]:
+    for ref, oid in [(request.source_ref, CANDIDATE), *((name, request.before(name)) for name in request.destinations)]:
         routes[e.endpoint("ref", ref)] = {"ref": ref if ref.startswith("refs/") else "refs/heads/" + ref,
                                          "object": {"type": "commit", "sha": oid}}
     routes[e.endpoint("commit", CANDIDATE)] = {"sha": CANDIDATE, "tree": {"sha": TREE}, "parents": [{"sha": BEFORE}]}
@@ -802,10 +811,7 @@ def collect_bootstrap(fixture_data, *, ref_reader=None, before_collect=None):
     with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
             mock.patch.object(e, "_local_release", return_value=ROOT):
         binding = e.authenticate_context(e.parse_context(c.canonical(context)), request, client)
-        # The tests below isolate acquisition and exact identity, with separately
-        # supplied compatible future-boundary fixtures; no writer is installed.
-        binding = replace(binding, future_permission_boundary=c.passed("synthetic separate boundary"),
-                          exact_before_mechanism=c.passed("synthetic separate mechanism"))
+        # Independent future-boundary fixtures authenticate through the real readers.
         if before_collect:
             before_collect(client, spy)
         def rules(target, _config, _reader):
@@ -818,6 +824,237 @@ def collect_bootstrap(fixture_data, *, ref_reader=None, before_collect=None):
                 mock.patch.object(e, "_read_rules", side_effect=rules), \
                 mock.patch.object(e, "_read_ref", side_effect=ref_reader or original_ref_reader):
             return e.collect_observation(request, binding, client, client.clock)
+
+
+def native_check_fixture(mode="current", *, current_attempt=2):
+    """F04 native jobs and independent engineering authorities; no reader substitutes."""
+    request, snapshot = fixture()
+    native, checks, statuses, claims = NativeAuthorities(), [], [], []
+    jobs = {number: [] for number in range(1, current_attempt + 1)}
+    run_url = "https://api.github.com" + e.endpoint("run", 123)
+    run = {"id": 123, "url": run_url, "workflow_id": 328374776, "head_sha": CANDIDATE,
+           "run_number": 3, "run_attempt": current_attempt, "check_suite_id": 44,
+           "event": "push", "repository": {"id": c.REPOSITORY_ID}}
+    raw = b"accepted workflow\n"
+    content = c.ContentRef(c.REPOSITORY_ID, CANDIDATE, ".github/workflows/ci.yml",
+                          c.git_blob(raw), len(raw), c.digest_bytes(raw))
+    def add(identifier, context, app, original, *, claimed=None, status="completed", conclusion="success",
+            inherited=False, legacy=False):
+        external = app != 15368
+        url = "https://api.github.com" + e.PREFIX + "/check-runs/" + str(identifier)
+        if legacy:
+            statuses.append({"id": identifier, "context": context, "state": conclusion,
+                             "target_url": "https://api.github.com" + e.PREFIX + "/statuses/" + str(identifier)})
+        else:
+            checks.append({"id": identifier, "name": context, "app": {"id": app}, "head_sha": CANDIDATE,
+                "check_suite": {"id": 44 if not external else 45}, "status": status, "conclusion": conclusion,
+                "url": url, "html_url": "https://github.com/" + c.REPOSITORY + "/runs/" + str(identifier)})
+        bindings = {"native_id": identifier, "candidate_sha": CANDIDATE, "app_id": app, "context": context,
+            "run_id": None if external else 123, "run_attempt": None if external else (original if claimed is None else claimed),
+            "event": "NOT_APPLICABLE_EXTERNAL_APP" if external else "push",
+            "workflow_id": None if external else 328374776, "workflow_path": None if external else content.path,
+            "executing_commit": None if external else content.commit_sha,
+            "executing_blob": None if external else content.git_blob}
+        ref = native.add(10000 + identifier, 908, "Accepted exact synthetic check " + str(identifier))
+        native.accepted(ref, "check", bindings, 20000 + identifier)
+        provider = None
+        if legacy:
+            provider = native.add(30000 + identifier, 908, "Accepted legacy App provenance " + str(identifier))
+            native.accepted(provider, "legacy_app", {"native_id": identifier, "app_id": app,
+                "candidate_sha": CANDIDATE, "context": context, "native_rule_accepts": True}, 40000 + identifier)
+        claims.append({"kind": "status" if legacy else "check", "native_id": identifier,
+            "candidate_sha": CANDIDATE, "app_id": app, "context": context, "authority": c.document(ref),
+            "artifacts": [c.document(content)], "workflow_content": None if external else c.document(content),
+            "workflow_id": bindings["workflow_id"], "run_id": bindings["run_id"],
+            "run_attempt": bindings["run_attempt"], "event": bindings["event"],
+            "legacy_app_provenance": c.document(provider) if provider else None})
+        if not external:
+            job = {"id": identifier + 5000, "url": "https://api.github.com" + e.PREFIX + "/actions/jobs/" + str(identifier + 5000),
+                   "run_url": run_url, "run_id": 123, "run_attempt": original, "head_sha": CANDIDATE,
+                   "check_run_url": url, "name": context, "status": status, "conclusion": conclusion}
+            jobs[original].append(job)
+            if inherited and original != current_attempt:
+                jobs[current_attempt].append(copy.deepcopy(job))
+    for index, (context, app) in enumerate(c.C8):
+        inherited = index == 0 and mode in ("partial_inherited", "partial_misclaimed", "mixed_attempts")
+        add(2000 + index, context, app, 1 if inherited else current_attempt,
+            claimed=current_attempt if mode == "partial_misclaimed" and inherited else None,
+            inherited=inherited, status="in_progress" if index == 0 and mode == "old_pending" else "completed",
+            conclusion=None if index == 0 and mode == "old_pending" else (
+                "failure" if index == 0 and mode == "old_failure" else "success"),
+            legacy=app != 15368 and mode.startswith("legacy"))
+    if mode in ("retained_old", "old_failure", "old_pending", "historical_only"):
+        add(1900, c.ACTIONS_CONTEXTS[0], 15368, 1)
+    if mode == "duplicate_current":
+        add(2100, c.ACTIONS_CONTEXTS[0], 15368, current_attempt)
+    if mode == "historical_only":
+        checks[:] = [item for item in checks if item["id"] != 2000]
+        jobs[current_attempt][:] = [item for item in jobs[current_attempt] if item["id"] != 7000]
+    routes = {
+        e.endpoint("checks", CANDIDATE, page=1): {"total_count": len(checks), "check_runs": checks},
+        e.endpoint("statuses", CANDIDATE, page=1): statuses,
+        e.endpoint("runs", CANDIDATE, page=1): {"total_count": 1, "workflow_runs": [run]},
+        e.endpoint("run", 123): run,
+        e.endpoint("workflow", 328374776): {"id": 328374776, "path": content.path, "state": "active"},
+        e.endpoint("commit", CANDIDATE): {"sha": CANDIDATE, "tree": {"sha": TREE}},
+        e.endpoint("tree", TREE): {"sha": TREE, "truncated": False, "tree": [{"path": ".github", "type": "tree", "sha": "4" * 40}]},
+        e.endpoint("tree", "4" * 40): {"sha": "4" * 40, "truncated": False, "tree": [{"path": "workflows", "type": "tree", "sha": "5" * 40}]},
+        e.endpoint("tree", "5" * 40): {"sha": "5" * 40, "truncated": False, "tree": [{"path": "ci.yml", "type": "blob", "sha": content.git_blob}]},
+        e.endpoint("blob", content.git_blob): {"sha": content.git_blob, "encoding": "base64", "content": base64.b64encode(raw).decode()},
+    }
+    for number, batch in jobs.items():
+        routes[e.endpoint("attempt", 123, number)] = {**run, "run_attempt": number}
+        routes[e.endpoint("jobs", 123, number, page=1)] = {"total_count": len(batch), "jobs": batch}
+    routes.update(native.routes())
+    config = {"check_records": claims, "authority_records": native.frozen_resolutions()}
+    if mode == "legacy_unattributed":
+        claims[-1]["legacy_app_provenance"] = None
+    client, spy = reader(routes)
+    return request, snapshot, config, client, spy
+
+
+def independent_authority_fixture(event=c.EVENT_A, *, unavailable=(), no_op=()):
+    """F05 permission/readback 904/914 and mechanism/readback 905/915 are independent."""
+    native = NativeAuthorities()
+    permission = native.add(9401, 904, "Accepted independent synthetic permission")
+    mechanism = native.add(9501, 905, "Accepted independent synthetic exact-before")
+    native.accepted(permission, "future_permission",
+                    {"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}, 9402,
+                    readback_issue=914)
+    native.accepted(mechanism, "exact_before",
+                    {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False}, 9502,
+                    readback_issue=915)
+    source = native.add(1002, 87, "Accepted exact synthetic authority.")
+    native.accepted(source, "source", {"candidate_sha": CANDIDATE, "candidate_tree": TREE,
+        "source_ref": "refs/heads/main" if event == c.EVENT_A else "refs/heads/dev/current-mainline"}, 1005)
+    config = {"future_permission": {"state": "UNAVAILABLE", "authority": None} if "future_permission" in unavailable
+              else {"state": "ESTABLISHED", "authority": c.document(permission)},
+        "exact_before": {"state": "UNAVAILABLE", "authority": None} if "exact_before" in unavailable
+              else {"state": "DOCUMENTED", "authority": c.document(mechanism)},
+        "authority_records": native.frozen_resolutions(),
+        "source_records": [{"authority": c.document(source), "candidate_sha": CANDIDATE, "candidate_tree": TREE,
+            "provenance": [c.document(source)], "validation": [c.document(source)], "additional_validation": []}]}
+    data = bootstrap_fixture(event, extra_config=config, no_op=no_op)
+    data[4].routes.update(native.routes())
+    return (*data, native)
+
+
+def change_independent_authority(data, role, variant):
+    _, _, context, client, spy, _, native = data
+    issue, identifier, readback_issue, readback_id = ((904, 9401, 914, 9402) if role == "future_permission"
+                                                    else (905, 9501, 915, 9502))
+    if variant == "revoked":
+        native.add(9900 + issue, issue, "REVOKED " + context["configuration"][role]["authority"]["sha256"])
+        spy.routes.update(native.routes())
+    elif variant in ("authority_edit", "readback_edit"):
+        item = native.comments[issue if variant == "authority_edit" else readback_issue][0]
+        item["body"] += " EDITED"
+        spy.routes.update(native.routes())
+    elif variant == "readback_inventory":
+        native.add(9900 + readback_issue, readback_issue, "Later independent readback Issue inventory entry")
+        spy.routes.update(native.routes())
+    elif variant == "issue_body":
+        native.issues[readback_issue]["body"] += " changed"
+        spy.routes.update(native.routes())
+    elif variant == "incomplete_count":
+        spy.routes[e.endpoint("issue", readback_issue)]["comments"] += 1
+    else:
+        resource, number, status = {
+            "authority_missing": ("comment", identifier, 404), "authority_denied": ("issue", issue, 403),
+            "readback_missing": ("comment", readback_id, 404), "readback_denied": ("issue", readback_issue, 403),
+            "api_error": ("comment", readback_id, 500)}[variant]
+        spy.routes[e.endpoint(resource, number)] = e.Response(status, (), b"{}")
+
+
+def collect_independent_authority(data, *, change=None, phase=None, authenticated=None, delay=1):
+    request, base, context, client, spy, _, _ = data
+    original_transport, source_reads = client._transport, 0
+    def transport(path, headers):
+        nonlocal source_reads
+        if path == e.endpoint("ref", request.source_ref):
+            source_reads += 1
+            if phase == "final" and source_reads == 2:
+                change()
+        return original_transport(path, headers)
+    client._transport = transport
+    with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+            mock.patch.object(e, "_local_release", return_value=ROOT):
+        if phase == "authentication":
+            change()
+        binding = authenticated or e.authenticate_context(e.parse_context(c.canonical(context)), request, client)
+        original_binding = binding
+        client.clock.value += timedelta(seconds=delay)
+        if phase == "collection":
+            change()
+        def rules(target, _config, _reader):
+            return ((replace(base.rules[0], destination=target),), "1" * 64)
+        with mock.patch.object(e, "_read_checks", return_value=base.checks), \
+                mock.patch.object(e, "_read_obligations", return_value=base.obligations), \
+                mock.patch.object(e, "_read_dependencies", return_value=base.dependencies), \
+                mock.patch.object(e, "_read_rules", side_effect=rules):
+            observed = e.collect_observation(request, binding, client, client.clock)
+    return original_binding, observed, evaluate(request, observed)
+
+
+def native_protection_fixture(mode):
+    """F06 actual protection acquisition with separately frozen synthetic acceptance."""
+    request, snapshot = fixture()
+    target = request.destinations[0]
+    def rule(identifier, enforcement="active", context="Final result", source="Repository"):
+        return {"id": identifier, "target": "branch", "source_type": source, "enforcement": enforcement,
+            "conditions": {"ref_name": {"include": ["refs/heads/" + target], "exclude": []}},
+            "rules": [{"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True,
+                "required_status_checks": [{"context": context, "integration_id": 15368}]}}],
+            "bypass_actors": [], "current_user_can_bypass": "never"}
+    rows, previous, legacy, protected = [rule(1)], None, None, True
+    if mode in ("extra_evaluate", "extra_disabled", "inactive_only", "engineering_inactive"):
+        rows.append(rule(2, "evaluate" if mode == "extra_evaluate" else "disabled",
+                         c.ACTIONS_CONTEXTS[0] if mode == "engineering_inactive" else "Experimental inactive check"))
+    if mode in ("required_disabled", "required_evaluate", "drift", "absent", "protected_absence"):
+        previous = copy.deepcopy(rows)
+    if mode.startswith("required_"):
+        rows[0]["enforcement"] = "disabled" if mode == "required_disabled" else "evaluate"
+    if mode == "drift":
+        rows[0]["rules"][0]["parameters"]["strict_required_status_checks_policy"] = False
+    if mode == "unknown":
+        rows[0]["enforcement"] = "UNKNOWN_ENFORCEMENT"
+    if mode == "incomplete":
+        del rows[0]["bypass_actors"]
+    if mode == "inherited_classic":
+        rows.append(rule(2, context=c.ACTIONS_CONTEXTS[0], source="Organization"))
+        legacy = {"required_status_checks": {"strict": True, "contexts": ["GitGuardian Security Checks"],
+            "checks": [{"context": "GitGuardian Security Checks", "app_id": 46505}]},
+            "required_pull_request_reviews": None, "lock_branch": {"enabled": False}, "restrictions": None}
+    if mode in ("absent", "protected_absence"):
+        rows, protected = [], mode == "protected_absence"
+    if mode == "inactive_only":
+        rows = rows[1:]
+    if mode == "bypass":
+        rows[0]["current_user_can_bypass"] = "always"
+    if mode == "unknown_rule":
+        rows[0]["rules"].append({"type": "unknown_future_rule"})
+    def routes_for(rules, branch_protected):
+        result = {e.endpoint("repository"): {"id": c.REPOSITORY_ID, "default_branch": "main"},
+            e.endpoint("rulesets", page=1): [{"id": row["id"]} for row in rules],
+            e.endpoint("branch", target): {"name": target, "protected": branch_protected},
+            e.endpoint("protection", target): legacy if legacy is not None else e.Response(404, (), b"{}"),
+            e.endpoint("branch_rules", target, page=1): [{"type": item["type"], "ruleset_id": row["id"],
+                "parameters": item.get("parameters", {})} for row in rules if row["enforcement"] == "active"
+                for item in row["rules"]]}
+        result.update({e.endpoint("ruleset", row["id"]): row for row in rules})
+        return result
+    accepted_client, _ = reader(routes_for(previous if previous is not None else rows,
+                                          True if previous is not None else protected))
+    payload = e._rules_payload(target, accepted_client)
+    config = {"administration_evidence": None, "accepted_rule_digests": [
+        {"destination": target, "sha256": c.digest_bytes(c.canonical(payload))}]}
+    routes = routes_for(rows, protected)
+    if mode == "inaccessible":
+        routes[e.endpoint("ruleset", 1)] = e.Response(403, (), b"{}")
+    if mode == "engineering_inactive":
+        snapshot = replace(snapshot, checks=snapshot.checks[1:])
+    client, spy = reader(routes)
+    return request, snapshot, config, client, spy
 
 
 def create_store(root, request):
@@ -979,6 +1216,37 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
             self.assert_error(c.Result.STOP_AUTHORITY_CONFLICT,
                               lambda: e.authenticate_authority(replace(ref, **{field: value}), client))
 
+        for role in ("future_permission", "exact_before"):
+            with self.subTest(scenario="F05-05/same-pass-different-inventory", role=role):
+                data = independent_authority_fixture()
+                request, _, context, client, _, _, _ = data
+                with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+                        mock.patch.object(e, "_local_release", return_value=ROOT):
+                    binding = e.authenticate_context(e.parse_context(c.canonical(context)), request, client)
+                initial = next(item for item in binding.configuration_evidence
+                               if item.kind == "INDEPENDENT_ROLE_STATE" and item.native_association == role)
+                change_independent_authority(data, role, "readback_inventory")
+                function = e._permission_verdict if role == "future_permission" else e._mechanism_verdict
+                current = function(context["configuration"][role], context["configuration"], client)
+                self.assertEqual(c.document(current), c.strict_json(initial.raw)["verdict"])
+                self.assertNotEqual(initial.sha256, client.records[-1].sha256)
+                _, observed, report = collect_independent_authority(data, authenticated=binding)
+                self.assertTrue(any(item.code == c.Result.STOP_STALE_OID and item.endpoint == role for item in observed.failures))
+                self.assertNotEqual(report.primary_result, c.Result.ELIGIBLE)
+                self.assert_observation(report)
+            with self.subTest(scenario="F05-05/same-pass-different-reference", role=role):
+                native = NativeAuthorities()
+                ref = native.add(9801, 918, "Another accepted independent role")
+                bindings = ({"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}
+                            if role == "future_permission" else
+                            {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False})
+                native.accepted(ref, role, bindings, 9802, readback_issue=919)
+                other_client, _ = reader(native.routes())
+                verdict = function({"state": "ESTABLISHED" if role == "future_permission" else "DOCUMENTED",
+                                    "authority": c.document(ref)}, {"authority_records": native.frozen_resolutions()}, other_client)
+                self.assertEqual(verdict, current)
+                self.assertNotEqual(other_client.records[-1].sha256, initial.sha256)
+
     def test_S03_pending_revoked_and_conflicting_resolution(self):
         ref, routes = authority_routes()
         issue = routes[e.endpoint("issue", 87)]
@@ -999,6 +1267,20 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
         report = evaluate(request, replace(snapshot, binding=bad))
         self.assertEqual(report.primary_result, c.Result.STOP_AUTHORITY_CONFLICT)
         self.assert_observation(report)
+
+        for role, field in (("future_permission", "permission_boundary"), ("exact_before", "exact_before_mechanism")):
+            with self.subTest(scenario="F05-02/revoked-before-collection", role=role):
+                data = independent_authority_fixture()
+                original, observed, report = collect_independent_authority(data,
+                    change=lambda: change_independent_authority(data, role, "revoked"), phase="collection")
+                self.assertEqual(getattr(original, "future_permission_boundary" if role == "future_permission"
+                                         else "exact_before_mechanism").state, c.Predicate.PASS)
+                self.assertTrue(any(item.endpoint == role and item.code == c.Result.STOP_STALE_OID for item in observed.failures))
+                self.assertEqual(report.primary_result, c.Result.STOP_MISSING_EVIDENCE)
+                for row in report.destinations:
+                    self.assertNotEqual(getattr(row, field).state, c.Predicate.PASS)
+                    self.assertIn(c.Result.STOP_STALE_OID, [item.code for item in getattr(row, field).failures])
+                self.assert_observation(report)
 
 
     def test_S04_missing_noncommit_refs_graph_and_pagination(self):
@@ -1060,6 +1342,38 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
             binding=replace(snapshot.binding, request_sha256=c.digest_bytes(c.canonical(data))))
         self.assertEqual(evaluate(old_request, old_snapshot).primary_result, c.Result.ELIGIBLE)
 
+        data = independent_authority_fixture()
+        original, observed, _ = collect_independent_authority(data)
+        for role in ("future_permission", "exact_before"):
+            for variant in ("missing_group", "digest_drift", "missing_final"):
+                with self.subTest(scenario="F05-06/required-role-reread", role=role, variant=variant):
+                    rereads = tuple(item for item in observed.revalidations if not (variant == "missing_group" and item.identity == role))
+                    if variant != "missing_group":
+                        rereads = tuple(replace(item, final_sha256=None if variant == "missing_final" else "f" * 64)
+                                        if item.identity == role else item for item in rereads)
+                    report = evaluate(data[0], replace(observed, revalidations=rereads))
+                    self.assertEqual(report.primary_result, c.Result.STOP_STALE_OID if variant == "digest_drift"
+                                     else c.Result.STOP_MISSING_EVIDENCE)
+            for seconds, expected in ((30, c.Result.ELIGIBLE), (30.000001, c.Result.STOP_STALE_OID)):
+                with self.subTest(scenario="F05-06/final-thirty-second-boundary", role=role, seconds=seconds):
+                    end = observed.completed_at + timedelta(seconds=seconds)
+                    rereads = tuple(replace(item, observed_at=observed.completed_at if item.identity == role else end)
+                                    for item in observed.revalidations)
+                    self.assertEqual(evaluate(data[0], replace(observed, completed_at=end, revalidations=rereads)).primary_result, expected)
+        for seconds, expected in ((300, c.Result.ELIGIBLE), (300.000001, c.Result.STOP_STALE_OID)):
+            with self.subTest(scenario="F05-06/oldest-read-expiry", seconds=seconds):
+                end = observed.oldest_live_read + timedelta(seconds=seconds)
+                rereads = tuple(replace(item, observed_at=end) for item in observed.revalidations)
+                changed = replace(observed, completed_at=end, revalidations=rereads)
+                self.assertEqual(evaluate(data[0], changed).primary_result, expected)
+                self.assertEqual(changed.binding.authenticated_at, original.authenticated_at)
+        with self.subTest(scenario="F05-06/no-authentication-age-renewal"):
+            data = independent_authority_fixture()
+            original, observed, report = collect_independent_authority(data, delay=301)
+            self.assertEqual(observed.oldest_live_read, original.authenticated_at)
+            self.assertIn(c.Result.STOP_STALE_OID, [item.code for item in observed.failures])
+            self.assertNotEqual(report.primary_result, c.Result.ELIGIBLE)
+
     def test_S06_wrong_native_bindings_and_attempts(self):
         request, snapshot = fixture()
         mutations = [
@@ -1089,6 +1403,20 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
             report = evaluate(request, replace(snapshot, checks=(old, newer, *snapshot.checks[1:])))
             self.assertEqual(report.primary_result, c.Result.STOP_REQUIRED_CHECK)
             self.assert_observation(report)
+
+        for label, mode in (("F04-03/old-success-current-failure", "old_failure"),
+                            ("F04-04/old-success-current-in-progress", "old_pending"),
+                            ("F04-09/mixed-original-attempts", "mixed_attempts"),
+                            ("F04-09/no-historical-success-fallback", "historical_only")):
+            with self.subTest(scenario=label):
+                req, base, config, client, _ = native_check_fixture(mode)
+                facts = e._read_checks(req, config, client)
+                report = evaluate(req, replace(base, checks=facts))
+                self.assertEqual(report.primary_result, c.Result.STOP_REQUIRED_CHECK)
+                historical = [item for item in facts if item.run_attempt == 1]
+                self.assertTrue(historical)
+                self.assertTrue(all(item.superseded for item in historical))
+                self.assert_observation(report)
 
     def test_S07_native_and_engineering_are_independent(self):
         request, snapshot = fixture()
@@ -1166,6 +1494,29 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
             self.assertTrue(row.observations)
         self.assert_observation(report)
 
+        for event in (c.EVENT_A, c.EVENT_B):
+            targets = c.DESTINATIONS_A if event == c.EVENT_A else c.DESTINATIONS_B
+            for role in ("future_permission", "exact_before"):
+                with self.subTest(scenario="F05-08/authenticated-all-no-op", event=event, role=role):
+                    data = independent_authority_fixture(event, no_op=targets)
+                    _, observed, report = collect_independent_authority(data,
+                        change=lambda: change_independent_authority(data, role, "revoked"), phase="collection")
+                    self.assertEqual(report.primary_result, c.Result.NO_OP)
+                    self.assertFalse(any(item.identity in ("future_permission", "exact_before") for item in observed.revalidations))
+                    self.assertFalse(any(item.endpoint.startswith(role) for item in observed.failures))
+                    self.assert_observation(report)
+        for role in ("future_permission", "exact_before"):
+            with self.subTest(scenario="F05-08/mixed-no-op-update-isolation", role=role):
+                target = c.DESTINATIONS_A[0]
+                data = independent_authority_fixture(no_op=(target,))
+                _, observed, report = collect_independent_authority(data,
+                    change=lambda: change_independent_authority(data, role, "revoked"), phase="collection")
+                self.assertEqual(report.destinations[0].primary_result, c.Result.NO_OP)
+                self.assertTrue(all(row.primary_result == c.Result.STOP_MISSING_EVIDENCE for row in report.destinations[1:]))
+                self.assertTrue(all(item.destination != target for item in observed.failures if item.endpoint.startswith(role)))
+                self.assertTrue(all(item.destination != target for item in observed.revalidations if item.identity == role))
+                self.assert_observation(report)
+
     def test_S09_equal_supplied_strings_cannot_hide_invalid_authority_or_staleness(self):
         request, snapshot = fixture(no_op=c.DESTINATIONS_A)
         for changed, expected in (
@@ -1206,6 +1557,20 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
         self.assertIn(c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE, [reason.code for reason in report.reasons])
         self.assertNotIn(c.Result.STOP_AUTHORIZATION_MISSING, [reason.code for reason in report.reasons])
         self.assert_observation(report)
+
+        for unavailable, expected in ((("future_permission",), c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE),
+                (("exact_before",), c.Result.STOP_EXACT_BEFORE_GUARANTEE_UNAVAILABLE),
+                (("future_permission", "exact_before"), c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE)):
+            with self.subTest(scenario="F05-07/explicit-unavailable-remains-separate", unavailable=unavailable):
+                data = independent_authority_fixture(unavailable=unavailable)
+                _, observed, report = collect_independent_authority(data)
+                self.assertEqual(report.technical_result, c.Result.ELIGIBLE)
+                self.assertEqual(report.primary_result, expected)
+                self.assertFalse(observed.failures)
+                self.assertTrue(all(row.freshness.state == c.Predicate.PASS for row in report.destinations))
+                self.assertEqual(report.operation_authorization, c.Authorization.NOT_REQUESTED)
+                self.assertEqual(report.execution_admission, c.Admission.NOT_REQUESTED)
+                self.assert_observation(report)
 
 
     def test_S12_raw_serialization_sealing_and_exclusive_persistence(self):
@@ -1362,6 +1727,68 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
         client, _ = reader(routes)
         self.assert_error(c.Result.STOP_STALE_OID, lambda: e._read_rules(destination, changed_config, client))
 
+        for label, mode, expected_check in (
+                ("F06-01/active-accepted-protection", "active", c.Predicate.PASS),
+                ("F06-02/active-plus-evaluate", "extra_evaluate", c.Predicate.PASS),
+                ("F06-03/active-plus-disabled", "extra_disabled", c.Predicate.PASS),
+                ("F06-04/required-protection-disabled", "required_disabled", c.Predicate.PASS),
+                ("F06-05/required-protection-evaluate", "required_evaluate", c.Predicate.PASS),
+                ("F06-06/unknown-enforcement", "unknown", c.Predicate.PASS),
+                ("F06-07/inaccessible-protection", "inaccessible", c.Predicate.PASS),
+                ("F06-07/incomplete-protection", "incomplete", c.Predicate.PASS),
+                ("F06-08/accepted-digest-drift", "drift", c.Predicate.PASS),
+                ("F06-09/inherited-and-classic-active", "inherited_classic", c.Predicate.PASS),
+                ("F06-10/required-protection-absent", "absent", c.Predicate.PASS),
+                ("F06-10/protected-unknown-classic-absence", "protected_absence", c.Predicate.PASS),
+                ("F06-10/inactive-only-is-not-safe-empty", "inactive_only", c.Predicate.PASS),
+                ("F06-11/engineering-obligation-survives", "engineering_inactive", c.Predicate.FAIL),
+                ("F06-12/observer-bypass-stop", "bypass", c.Predicate.PASS),
+                ("F06-12/unknown-rule-stop", "unknown_rule", c.Predicate.PASS)):
+            with self.subTest(scenario=label):
+                request, base, config, client, spy = native_protection_fixture(mode)
+                target = request.destinations[0]
+                try:
+                    facts, digest = e._read_rules(target, config, client)
+                except c.DecisionError as exc:
+                    self.assertIn(mode, ("required_disabled", "required_evaluate", "inaccessible", "incomplete", "drift", "absent", "protected_absence"))
+                    expected = c.Result.STOP_MISSING_EVIDENCE if mode in ("inaccessible", "incomplete", "protected_absence") else c.Result.STOP_STALE_OID
+                    self.assertEqual(exc.code, expected)
+                    facts = ()
+                    observed = replace(base, rules=tuple(item for item in base.rules if item.destination != target),
+                        rules_complete=tuple((name, name != target) for name in request.destinations),
+                        failures=(c.ReadFailure(exc.code, exc.reason, "rules:" + target, target, exc.evidence_refs),))
+                else:
+                    observed = replace(base, rules=(*facts, *(item for item in base.rules if item.destination != target)))
+                    self.assertEqual(digest, config["accepted_rule_digests"][0]["sha256"])
+                with mock.patch.object(c, "evaluate_checks", wraps=c.evaluate_checks) as check_evaluator:
+                    report = evaluate(request, observed)
+                required = check_evaluator.call_args_list[0].args[2]
+                row = report.destinations[0]
+                self.assertEqual(row.check_qualification.state, expected_check)
+                self.assertNotIn(c.RequiredCheck("Experimental inactive check", 15368), required)
+                if mode in ("extra_evaluate", "extra_disabled", "inactive_only"):
+                    self.assertTrue(any(rule.enforcement in ("evaluate", "disabled") and
+                        c.RequiredCheck("Experimental inactive check", 15368) in rule.checks for rule in report.protection_evidence))
+                    self.assertNotEqual(row.protection_compatibility.state, c.Predicate.PASS)
+                    self.assertNotEqual(row.primary_result, c.Result.ELIGIBLE)
+                if mode == "engineering_inactive":
+                    self.assertIn(c.RequiredCheck(c.ACTIONS_CONTEXTS[0], 15368), required)
+                    self.assertIn(c.Result.STOP_REQUIRED_CHECK, [reason.code for reason in row.reasons])
+                if mode in ("active", "inherited_classic"):
+                    self.assertEqual(row.primary_result, c.Result.ELIGIBLE)
+                elif mode == "bypass":
+                    self.assertEqual(row.primary_result, c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE)
+                    self.assertTrue(any(rule.observer_can_bypass for rule in report.protection_evidence))
+                else:
+                    self.assertEqual(row.primary_result, c.Result.STOP_MISSING_EVIDENCE)
+                if mode in ("required_disabled", "required_evaluate", "drift", "absent"):
+                    self.assertIn(c.Result.STOP_STALE_OID, [reason.code for reason in row.reasons])
+                if mode == "inherited_classic":
+                    self.assertEqual({rule.source for rule in facts}, {"Repository", "Organization", "LEGACY_BRANCH_PROTECTION"})
+                    self.assertIn(c.RequiredCheck("GitGuardian Security Checks", 46505), required)
+                self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+                self.assert_observation(report)
+
     def test_S15_external_administration_requires_current_complete_read_only_provenance(self):
         request, _ = fixture()
         raw = c.canonical({"repository_id": c.REPOSITORY_ID, "observed_at": c.timestamp(NOW),
@@ -1416,6 +1843,26 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
                               lambda: e.credential_from_context(config, FakeClock()))
         self.assert_error(c.Result.STOP_AUTHORITY_CONFLICT,
             lambda: e._local_release({"configuration": {"unaccepted": True}}, request))
+
+        for event in (c.EVENT_A, c.EVENT_B):
+            for role, field in (("future_permission", "permission_boundary"), ("exact_before", "exact_before_mechanism")):
+                with self.subTest(scenario="F05-09/A-B-current-verdict-and-public-wire", event=event, role=role):
+                    data = independent_authority_fixture(event)
+                    original_request = c.canonical(c.request_document(data[0]))
+                    _, observed, report = collect_independent_authority(data,
+                        change=lambda: change_independent_authority(data, role, "authority_edit"), phase="final")
+                    self.assertEqual(report.primary_result, c.Result.STOP_AUTHORITY_CONFLICT)
+                    self.assertEqual(report.path, "A" if event == c.EVENT_A else "B")
+                    self.assertTrue(all(getattr(row, field).state == c.Predicate.FAIL for row in report.destinations))
+                    wire = c.strict_json(c.serialize_report(report), maximum=16 * 1024 * 1024)
+                    self.assertEqual(wire["schema"], "ieltmps.bg.result.v1")
+                    self.assertFalse(wire["request_sent"])
+                    self.assertEqual(wire["operation_authorization"], "NOT_REQUESTED")
+                    self.assertEqual(wire["execution_admission"], "NOT_REQUESTED")
+                    self.assertNotIn("role_authorities", wire)
+                    self.assertIsNone(c.request_document(data[0])["authorization"])
+                    self.assertEqual(original_request, c.canonical(c.request_document(data[0])))
+                    self.assert_observation(report)
 
     def test_S17_exact_candidate_inventory_and_rejections(self):
         h = importlib.import_module("developer.tests.ci.test_ci_foundation")
@@ -1625,6 +2072,29 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
             self.assertIn(e.endpoint("comments", issue, page=1), spy.calls)
         self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
 
+        with self.subTest(scenario="F05-01/stable-independent-authority-identities"):
+            data = independent_authority_fixture()
+            original, observed, report = collect_independent_authority(data)
+            self.assertEqual(report.primary_result, c.Result.ELIGIBLE)
+            self.assertEqual(observed.binding.authenticated_at, original.authenticated_at)
+            self.assertEqual(observed.binding.configuration_evidence, original.configuration_evidence)
+            states = {item.native_association: item for item in original.configuration_evidence
+                      if item.kind == "INDEPENDENT_ROLE_STATE"}
+            self.assertEqual(set(states), {"future_permission", "exact_before"})
+            for role, issue, readback_issue in (("future_permission", 904, 914), ("exact_before", 905, 915)):
+                state = c.strict_json(states[role].raw)
+                self.assertEqual(state["reference"]["issue_number"], issue)
+                self.assertEqual(state["readback"]["issue_number"], readback_issue)
+                self.assertEqual({entry[0] for entry in state["inventories"]}, {issue, readback_issue})
+                self.assertEqual(state["authority_sha256"], state["reference"]["sha256"])
+                self.assertEqual(state["readback_sha256"], state["readback"]["sha256"])
+                groups = [item for item in observed.revalidations if item.identity == role]
+                self.assertEqual({item.destination for item in groups}, set(data[0].destinations))
+                self.assertTrue(all(item.initial_sha256 == item.final_sha256 for item in groups))
+                self.assertEqual(data[4].calls.count(e.endpoint("comment", state["reference"]["comment_id_or_issue_body_id"])), 3)
+            self.assertEqual(observed.oldest_live_read, original.authenticated_at)
+            self.assert_observation(report)
+
     def test_S03_preexisting_revocation_supersession_and_unresolved_readback(self):
         for role in ("controller", "request"):
             for key, value, expected in (("revoked", True, c.Result.STOP_AUTHORITY_CONFLICT),
@@ -1678,6 +2148,24 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
                         mock.patch.object(e, "_local_release", return_value=ROOT):
                     self.assert_error(expected, lambda: e.authenticate_context(context, request, client))
 
+        for role in ("future_permission", "exact_before"):
+            for variant in ("authority_missing", "authority_denied", "readback_missing", "readback_denied", "incomplete_count", "api_error"):
+                expected = c.Result.API_ERROR if variant == "api_error" else c.Result.STOP_MISSING_EVIDENCE
+                for phase in ("authentication", "collection", "final"):
+                    with self.subTest(scenario="F05-04/missing-inaccessible-independent-evidence", role=role, variant=variant, phase=phase):
+                        data = independent_authority_fixture()
+                        invoke = lambda: collect_independent_authority(data,
+                            change=lambda: change_independent_authority(data, role, variant), phase=phase)
+                        if phase == "authentication":
+                            self.assert_error(expected, invoke)
+                        else:
+                            _, observed, report = invoke()
+                            self.assertEqual(report.primary_result, expected)
+                            self.assertTrue(any(item.code == expected and item.endpoint.startswith(role) for item in observed.failures))
+                            field = "permission_boundary" if role == "future_permission" else "exact_before_mechanism"
+                            self.assertIn(expected, [item.code for item in getattr(report.destinations[0], field).failures])
+                            self.assert_observation(report)
+
     def test_S03_effective_authority_is_rechecked_before_final_sealing(self):
         data = bootstrap_fixture()
         request, _, _, client, spy, native = data
@@ -1702,6 +2190,22 @@ class SharedContractTest(ObservationAssertions, unittest.TestCase):
                             for item in observed.failures))
         self.assertEqual(report.request_id, request.request_id)
         self.assert_observation(report)
+
+        for role, field in (("future_permission", "permission_boundary"), ("exact_before", "exact_before_mechanism")):
+            for variant, expected in (("authority_edit", c.Result.STOP_AUTHORITY_CONFLICT),
+                                      ("readback_edit", c.Result.STOP_AUTHORITY_CONFLICT),
+                                      ("readback_inventory", c.Result.STOP_STALE_OID),
+                                      ("issue_body", c.Result.STOP_STALE_OID)):
+                with self.subTest(scenario="F05-03/changed-during-final-reread", role=role, variant=variant):
+                    data = independent_authority_fixture()
+                    _, observed, report = collect_independent_authority(data,
+                        change=lambda: change_independent_authority(data, role, variant), phase="final")
+                    self.assertTrue(any(item.endpoint == role + ":final" and item.code == expected for item in observed.failures))
+                    self.assertTrue(all(item.destination in data[0].destinations for item in observed.failures
+                                        if item.endpoint.startswith(role)))
+                    self.assertIn(expected, [item.code for item in getattr(report.destinations[0], field).failures])
+                    self.assertNotEqual(getattr(report.destinations[0], field).state, c.Predicate.PASS)
+                    self.assert_observation(report)
 
     def test_S15_legacy_locks_push_restrictions_and_missing_actor_evidence(self):
         request, snapshot = fixture()
@@ -1804,7 +2308,8 @@ class ReaderIntegrationTest(ObservationAssertions, unittest.TestCase):
                   "check_suite": {"id": 44}, "status": "completed", "conclusion": "success",
                   "url": url, "html_url": "https://github.com/" + c.REPOSITORY + "/runs/2000"}
         run = {"id": 123, "workflow_id": 328374776, "head_sha": CANDIDATE, "run_number": 3,
-               "run_attempt": 2, "check_suite_id": 44, "event": "push", "repository": {"id": c.REPOSITORY_ID}}
+               "run_attempt": 2, "check_suite_id": 44, "event": "push", "repository": {"id": c.REPOSITORY_ID},
+               "url": "https://api.github.com" + e.endpoint("run", 123)}
         raw = b"accepted workflow"
         content = c.ContentRef(c.REPOSITORY_ID, CANDIDATE, ".github/workflows/ci.yml",
                               c.git_blob(raw), len(raw), c.digest_bytes(raw))
@@ -1817,7 +2322,11 @@ class ReaderIntegrationTest(ObservationAssertions, unittest.TestCase):
             e.endpoint("statuses", CANDIDATE, page=1): [],
             e.endpoint("runs", CANDIDATE, page=1): {"total_count": 1, "workflow_runs": [run]},
             e.endpoint("run", 123): run, e.endpoint("attempt", 123, 2): run,
-            e.endpoint("jobs", 123, 2, page=1): {"total_count": 1, "jobs": [{"id": 7000, "check_run_url": url}]},
+            e.endpoint("attempt", 123, 1): {**run, "run_attempt": 1},
+            e.endpoint("jobs", 123, 1, page=1): {"total_count": 0, "jobs": []},
+            e.endpoint("jobs", 123, 2, page=1): {"total_count": 1, "jobs": [{"id": 7000, "check_run_url": url,
+                "url": "https://api.github.com" + e.PREFIX + "/actions/jobs/7000", "run_id": 123,
+                "run_url": run["url"], "run_attempt": 2, "head_sha": CANDIDATE}]},
             e.endpoint("workflow", 328374776): {"id": 328374776, "path": ".github/workflows/ci.yml", "state": "active"},
         }
         accepted = c.AuthorityFact(authority(1004), c.passed("independently accepted exact execution"))
@@ -1836,6 +2345,88 @@ class ReaderIntegrationTest(ObservationAssertions, unittest.TestCase):
             self.assertIn(e.endpoint("jobs", 123, 2, page=1), spy.calls)
             self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
             self.assert_observation(report)
+
+        # F04-01/02/05/07/10: genuine reader/evaluator evidence, including retained history.
+        for label, mode, attempt, expected in (
+                ("F04-01/single-current-attempt", "current", 1, c.Result.ELIGIBLE),
+                ("F04-02/same-run-retained-history", "retained_old", 2, c.Result.ELIGIBLE),
+                ("F04-05/duplicate-current", "duplicate_current", 2, c.Result.STOP_REQUIRED_CHECK),
+                ("F04-07/inherited-original-attempt", "partial_inherited", 2, c.Result.STOP_REQUIRED_CHECK),
+                ("F04-07/misleading-current-acceptance", "partial_misclaimed", 2, c.Result.STOP_REQUIRED_CHECK),
+                ("F04-10/external-app-null-fields", "current", 2, c.Result.ELIGIBLE),
+                ("F04-10/legacy-bound-provider", "legacy", 2, c.Result.ELIGIBLE),
+                ("F04-10/legacy-missing-provider", "legacy_unattributed", 2, c.Result.STOP_REQUIRED_CHECK)):
+            with self.subTest(scenario=label):
+                req, base, config, client, spy = native_check_fixture(mode, current_attempt=attempt)
+                facts = e._read_checks(req, config, client)
+                report = evaluate(req, replace(base, checks=facts))
+                self.assertEqual(report.primary_result, expected)
+                self.assertEqual(len(facts), len(spy.routes[e.endpoint("checks", CANDIDATE, page=1)]["check_runs"])
+                                 + len(spy.routes[e.endpoint("statuses", CANDIDATE, page=1)]))
+                for number in range(1, attempt + 1):
+                    self.assertEqual(spy.calls.count(e.endpoint("attempt", 123, number)), 1)
+                    self.assertEqual(spy.calls.count(e.endpoint("jobs", 123, number, page=1)), 1)
+                if mode == "retained_old":
+                    old = next(item for item in facts if item.native_id == 1900)
+                    self.assertEqual((old.run_id, old.run_attempt, old.current_run_attempt, old.superseded), (123, 1, 2, True))
+                    self.assertFalse(next(item for item in facts if item.native_id == 2000).superseded)
+                if mode.startswith("partial_"):
+                    inherited = next(item for item in facts if item.native_id == 2000)
+                    self.assertEqual((inherited.run_attempt, inherited.superseded), (1, True))
+                external = next(item for item in facts if item.app_integration_id == 46505)
+                self.assertEqual((external.workflow_id, external.run_id, external.run_attempt), (None, None, None))
+                self.assertEqual(external.legacy_status, mode.startswith("legacy"))
+                self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+                self.assert_observation(report)
+
+        # F04-06/08: no optional-field inference, URL shortcut or contradictory native attribution.
+        for label, variant, expected in (
+                ("F04-06/missing-job", "missing_job", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/nonmatching-job-url", "wrong_url", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/missing-optional-run-attempt", "missing_attempt", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/unavailable-attempt", "unavailable_attempt", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/unavailable-jobs", "unavailable_jobs", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/incomplete-job-collection", "incomplete_jobs", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/attempt-bound", "attempt_bound", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/no-original-membership", "missing_original", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-08/wrong-native-run", "wrong_run", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/wrong-native-commit", "wrong_commit", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/nonpositive-attempt", "zero_attempt", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/contradictory-inherited-attempt", "contradictory_attempt", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/duplicate-association", "duplicate_association", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/current-job-in-earlier-collection", "earlier_current", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/wrong-attempt-detail", "wrong_detail", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/noncanonical-check-url", "noncanonical", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/cross-repository-job-url", "job_repository", c.Result.STOP_AUTHORITY_CONFLICT)):
+            with self.subTest(scenario=label):
+                req, base, config, client, spy = native_check_fixture(
+                    "partial_inherited" if variant in ("missing_original", "contradictory_attempt") else "current")
+                jobs_path = e.endpoint("jobs", 123, 2, page=1)
+                batch = spy.routes[jobs_path]["jobs"]
+                job = batch[0]
+                if variant == "missing_job":
+                    batch.pop(0); spy.routes[jobs_path]["total_count"] -= 1
+                elif variant == "wrong_url": job["check_run_url"] += "?untrusted=1"
+                elif variant == "missing_attempt": del job["run_attempt"]
+                elif variant == "unavailable_attempt": spy.routes[e.endpoint("attempt", 123, 1)] = e.Response(403, (), b"{}")
+                elif variant == "unavailable_jobs": spy.routes[jobs_path] = e.Response(403, (), b"{}")
+                elif variant == "incomplete_jobs": spy.routes[jobs_path]["total_count"] += 1
+                elif variant == "attempt_bound": spy.routes[e.endpoint("run", 123)]["run_attempt"] = 1001
+                elif variant == "missing_original": spy.routes[e.endpoint("jobs", 123, 1, page=1)] = {"total_count": 0, "jobs": []}
+                elif variant == "wrong_run": job["run_id"] = 999
+                elif variant == "wrong_commit": job["head_sha"] = "a" * 40
+                elif variant == "zero_attempt": job["run_attempt"] = 0
+                elif variant == "contradictory_attempt": job["run_attempt"] = 2
+                elif variant == "duplicate_association":
+                    batch.append({**job, "id": 7777, "url": "https://api.github.com" + e.PREFIX + "/actions/jobs/7777"})
+                    spy.routes[jobs_path]["total_count"] += 1
+                elif variant == "earlier_current":
+                    spy.routes[e.endpoint("jobs", 123, 1, page=1)] = {"total_count": 1, "jobs": [copy.deepcopy(job)]}
+                elif variant == "wrong_detail": spy.routes[e.endpoint("attempt", 123, 2)]["workflow_id"] = 999
+                elif variant == "noncanonical": spy.routes[e.endpoint("checks", CANDIDATE, page=1)]["check_runs"][0]["url"] += "?untrusted=1"
+                elif variant == "job_repository": job["run_url"] = "https://api.github.com/repos/other/repository/actions/runs/123"
+                self.assert_error(expected, lambda: e._read_checks(req, config, client))
+                self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
 
     def test_S04_collection_retains_partial_rows_and_final_source_drift(self):
         for partial in (True, False):

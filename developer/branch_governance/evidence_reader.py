@@ -12,7 +12,7 @@ import re
 import ssl
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlsplit
@@ -22,6 +22,7 @@ API_HOST = "api.github.com"
 PREFIX = "/repos/" + core.REPOSITORY
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 MAX_PAGES = 1000
+MAX_RUN_ATTEMPTS = 1000
 READ_PERMISSIONS = ("metadata", "contents", "pull_requests", "checks", "statuses",
                     "actions", "issues", "administration")
 TOKEN_ENV = "IELTMPS_BG_READ_TOKEN"
@@ -619,25 +620,63 @@ def credential_from_context(context, clock):
     return credential
 
 
+def _retain_role_identity(role, configured, config, reader, verdict):
+    """Retain a role's exact authority/readback state independently of its verdict."""
+    identity = {"role": role, "configured": configured, "verdict": core.document(verdict)}
+    reference = core.parse_authority(configured["authority"]) if configured["authority"] is not None else None
+    if reference is not None:
+        resolution = _resolution(config, reference, role)
+        readback = core.parse_authority(resolution["readback_authority"])
+        inventories = []
+        for number in sorted({reference.issue_number, readback.issue_number}):
+            issue = _object(reader.read("issue", number)[0], "role authority issue")
+            comments = reader.collection("comments", number)
+            if (issue.get("number") != number
+                    or issue.get("url") != "https://" + API_HOST + PREFIX + "/issues/" + str(number)
+                    or type(issue.get("id")) is not int or type(issue.get("body")) is not str
+                    or type(issue.get("comments")) is not int or issue["comments"] != len(comments)
+                    or any(type(item.get("body")) is not str or type(item.get("user")) is not dict
+                           or type(item["user"].get("id")) is not int
+                           or type(item.get("created_at")) is not str or type(item.get("updated_at")) is not str
+                           for item in comments)):
+                raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE,
+                                         "independent role inventory incomplete", (reference.identity, readback.identity))
+            inventories.append((number, issue["id"], core.digest_bytes(issue["body"].encode()),
+                                _claim_inventory(comments)))
+        identity.update(reference=core.document(reference), readback=core.document(readback),
+                        authority_sha256=core.digest_bytes(_authority_body(reader, reference).encode()),
+                        readback_sha256=core.digest_bytes(_authority_body(reader, readback).encode()),
+                        resolution=resolution, inventories=tuple(inventories))
+    raw = core.canonical(identity)
+    reader.records.append(core.EvidenceObject(role + ":" + core.digest_bytes(raw), "INDEPENDENT_ROLE_STATE",
+        core.REPOSITORY_ID, raw, reader.clock.now(), True,
+        "AUTHENTICATED_ROLE_AND_COMPLETE_INVENTORIES" if reference else "EXPLICIT_CONFIGURED_UNAVAILABLE", role))
+    return verdict
+
+
 def _permission_verdict(value, config, reader):
     item = core.closed(value, ("state", "authority"), "future permission")
     if item["state"] == "UNAVAILABLE" and item["authority"] is None:
-        return core.failed(core.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE,
-                           "future single-operation write confinement is not established")
+        return _retain_role_identity("future_permission", item, config, reader,
+            core.failed(core.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE,
+                        "future single-operation write confinement is not established"))
     if item["state"] != "ESTABLISHED":
         core.invalid("future permission: unknown state")
-    return _accepted(config, core.parse_authority(item["authority"]), reader, "future_permission",
-                     {"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}).verdict
+    verdict = _accepted(config, core.parse_authority(item["authority"]), reader, "future_permission",
+                        {"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}).verdict
+    return _retain_role_identity("future_permission", item, config, reader, verdict)
 
 
 def _mechanism_verdict(value, config, reader):
     item = core.closed(value, ("state", "authority"), "exact-before mechanism")
     if item["state"] == "UNAVAILABLE" and item["authority"] is None:
-        return core.failed(core.Result.STOP_EXACT_BEFORE_GUARANTEE_UNAVAILABLE, "mechanism evidence unavailable")
+        return _retain_role_identity("exact_before", item, config, reader,
+            core.failed(core.Result.STOP_EXACT_BEFORE_GUARANTEE_UNAVAILABLE, "mechanism evidence unavailable"))
     if item["state"] != "DOCUMENTED":
         core.invalid("mechanism: unknown state")
-    return _accepted(config, core.parse_authority(item["authority"]), reader, "exact_before",
-                     {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False}).verdict
+    verdict = _accepted(config, core.parse_authority(item["authority"]), reader, "exact_before",
+                        {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False}).verdict
+    return _retain_role_identity("exact_before", item, config, reader, verdict)
 
 
 def authenticate_context(context, request, reader) -> core.ControllerBinding:
@@ -769,13 +808,73 @@ CHECK_RECORD_FIELDS = (
 )
 
 
+def _native_job_attempt(run, check, reader, attempts):
+    """Authenticate original execution, including inherited partial-rerun jobs.
+
+    Collection membership corroborates an explicit native run_attempt; it never
+    supplies a missing attempt. The cache lasts only for this acquisition pass.
+    """
+    run_id, current = run["id"], run["run_attempt"]
+    check_url = "https://" + API_HOST + PREFIX + "/check-runs/" + str(check["id"])
+    run_url = "https://" + API_HOST + endpoint("run", run_id)
+    if (check.get("url") != check_url or run.get("repository", {}).get("id") != core.REPOSITORY_ID
+            or run.get("url") != run_url or check.get("head_sha") != run.get("head_sha")):
+        raise core.DecisionError(core.Result.STOP_AUTHORITY_CONFLICT,
+                                 "native check/repository/run association mismatch", (check_url,))
+    if current > MAX_RUN_ATTEMPTS:
+        raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE, "run attempt bound exhausted", (run_url,))
+    appearances = []
+    for number in range(1, current + 1):
+        key = (core.REPOSITORY_ID, run_id, number)
+        if key not in attempts:
+            detail = _object(reader.read("attempt", run_id, number)[0], "run attempt")
+            expected = {"id": run_id, "run_attempt": number, "head_sha": run["head_sha"],
+                        "workflow_id": run["workflow_id"], "check_suite_id": run["check_suite_id"],
+                        "run_number": run["run_number"], "event": run["event"]}
+            if (any(detail.get(field) != value for field, value in expected.items())
+                    or detail.get("repository", {}).get("id") != core.REPOSITORY_ID
+                    or detail.get("url") != run_url):
+                raise core.DecisionError(core.Result.STOP_AUTHORITY_CONFLICT,
+                                         "attempt repository/workflow/run binding mismatch", (run_url,))
+            attempts[key] = reader.collection("jobs", run_id, number, key="jobs")
+        appearances.extend((number, job) for job in attempts[key])
+    matches = [(number, job) for number, job in appearances if job.get("check_run_url") == check_url]
+    if not matches:
+        raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE, "native job association unavailable", (check_url,))
+    ids = {job.get("id") for _, job in matches}
+    if len(ids) != 1 or any(type(identifier) is not int or identifier <= 0 for identifier in ids):
+        raise core.DecisionError(core.Result.STOP_AUTHORITY_CONFLICT, "ambiguous native job identity", (check_url,))
+    job_id = next(iter(ids))
+    original = matches[0][1].get("run_attempt")
+    if type(original) is not int:
+        raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE,
+                                 "native original job attempt unavailable", (check_url,))
+    expected = {"id": job_id, "run_id": run_id, "head_sha": run["head_sha"], "run_attempt": original,
+                "check_run_url": check_url, "run_url": run_url,
+                "url": "https://" + API_HOST + PREFIX + "/actions/jobs/" + str(job_id)}
+    for number, job in appearances:
+        if job.get("id") != job_id:
+            continue
+        if type(job.get("run_attempt")) is not int:
+            raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE,
+                                     "native original job attempt unavailable", (check_url,))
+        if (not 1 <= original <= number <= current
+                or any(job.get(field) != value for field, value in expected.items())):
+            raise core.DecisionError(core.Result.STOP_AUTHORITY_CONFLICT,
+                                     "contradictory native job/run/commit/attempt identity", (check_url,))
+    if not any(number == original for number, _ in matches):
+        raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE,
+                                 "job absent from its original attempt collection", (check_url,))
+    return original
+
+
 def _read_checks(request, config, reader):
     native = reader.collection("checks", request.candidate_sha, key="check_runs")
     statuses = reader.collection("statuses", request.candidate_sha)
     runs = reader.collection("runs", request.candidate_sha, key="workflow_runs")
     if len(runs) >= 1000:
         raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE, "workflow search completeness limit")
-    latest, run_details, jobs = {}, {}, {}
+    latest, run_details, attempts = {}, {}, {}
     for item in runs:
         run = _object(reader.read("run", item["id"])[0], "run")
         if run.get("id") != item["id"] or run.get("head_sha") != request.candidate_sha:
@@ -826,22 +925,16 @@ def _read_checks(request, config, reader):
                 if len(associated) == 1:
                     run = associated[0]
                     run_id, workflow_id = run["id"], run["workflow_id"]
-                    attempt = run["run_attempt"]
+                    attempt = _native_job_attempt(run, item, reader, attempts)
                     event, workflow_repo = run.get("event"), run.get("repository", {}).get("id")
                     current_run_id, current_attempt = latest[workflow_id][1:]
-                    superseded = run_id != current_run_id
-                    detail = _object(reader.read("attempt", run_id, attempt)[0], "run attempt")
-                    if (detail.get("id"), detail.get("run_attempt"), detail.get("head_sha")) != (
-                            run_id, attempt, candidate):
-                        raise core.DecisionError(core.Result.STOP_AUTHORITY_CONFLICT, "attempt binding mismatch")
-                    if (run_id, attempt) not in jobs:
-                        jobs[(run_id, attempt)] = reader.collection("jobs", run_id, attempt, key="jobs")
-                    associated_jobs = [job for job in jobs[(run_id, attempt)]
-                                       if job.get("check_run_url") == item.get("url")]
+                    superseded = (run_id, attempt) != (current_run_id, current_attempt)
                     workflow = _object(reader.read("workflow", workflow_id)[0], "workflow")
+                    if workflow.get("id") != workflow_id:
+                        raise core.DecisionError(core.Result.STOP_AUTHORITY_CONFLICT, "workflow identity mismatch")
                     workflow_path = workflow.get("path")
                     executing_commit = run.get("head_sha")
-                    binding_ok = binding_ok and len(associated_jobs) == 1 and workflow.get("state") == "active"
+                    binding_ok = binding_ok and workflow.get("state") == "active"
                     if claim:
                         binding_ok = binding_ok and (claim["workflow_id"], claim["run_id"], claim["run_attempt"],
                                                      claim["event"]) == (workflow_id, run_id, attempt, event)
@@ -1143,6 +1236,7 @@ def collect_observation(request, binding, read_client, clock) -> core.EvidenceSn
     config = core.strict_json(binding.configuration_raw, maximum=8 * 1024 * 1024)
     started = clock.now()
     failures, unknowns, revalidations, governing = [], [], [], []
+    role_verdicts = {"future_permission": [], "exact_before": []}
     def acquire(label, function, destination=None):
         try:
             return function()
@@ -1220,23 +1314,83 @@ def collect_observation(request, binding, read_client, clock) -> core.EvidenceSn
         return tuple(sorted((item["number"], item["base"]["ref"], item["draft"],
                              item.get("head", {}).get("sha"), item.get("updated_at")) for item in prs))
 
+    def role_state(role):
+        try:
+            initial = [item for item in binding.configuration_evidence
+                       if item.kind == "INDEPENDENT_ROLE_STATE" and item.native_association == role]
+            if len(initial) != 1 or not initial[0].complete:
+                raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE,
+                                         "original independent role identity unavailable: " + role)
+            function = _permission_verdict if role == "future_permission" else _mechanism_verdict
+            verdict = function(config[role], config, reader)
+            current = reader.records[-1]
+            if current.kind != "INDEPENDENT_ROLE_STATE" or current.native_association != role:
+                raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE, "current role identity unavailable")
+            if current.raw != initial[0].raw:
+                raise core.DecisionError(core.Result.STOP_STALE_OID,
+                                         "independent role authority changed: " + role,
+                                         (initial[0].identity, current.identity))
+        except core.DecisionError as exc:
+            role_verdicts[role].append(core.failed(exc.code, exc.reason, exc.evidence_refs))
+            raise
+        except (OSError, KeyError, TypeError, ValueError, AttributeError, IndexError, UnicodeError, RecursionError):
+            verdict = core.failed(core.Result.STOP_MISSING_EVIDENCE, "independent role evidence incomplete: " + role)
+            role_verdicts[role].append(verdict)
+            raise core.DecisionError(core.Result.STOP_MISSING_EVIDENCE, verdict.reason) from None
+        role_verdicts[role].append(verdict)
+        # Bytes retain reference observation timestamps, role and full inventory
+        # identity; _semantic must not strip fields inside an authority document.
+        return current.raw
+
     source = acquire("source", lambda: _read_ref(request.source_ref, reader))
     authority = acquire("authority", authority_state)
     source_evidence = acquire("source_evidence", source_evidence_state)
     controller = acquire("controller", controller_state)
     capability = acquire("capability", capability_state)
+    role_cache = {}
+    def role_once(role, phase):
+        key = (role, phase)
+        if key not in role_cache:
+            try:
+                value = role_state(role)
+                role_cache[key] = (value, clock.now())
+            except core.DecisionError as exc:
+                role_cache[key] = (exc, None)
+        value, _ = role_cache[key]
+        if isinstance(value, core.DecisionError):
+            raise value
+        return value
+
+    destinations = []
+    for target in request.destinations:
+        fact = acquire("ref:" + target, lambda target=target: _read_ref("refs/heads/" + target, reader), target)
+        destinations.append((target, fact))
+    role_groups = []
+    for target, fact in destinations:
+        authenticated_equal = (request.before(target) == request.candidate_sha
+            and source is not None and source.full_ref == request.source_ref
+            and source.commit_oid == request.candidate_sha and source.tree_oid == request.source_acceptance.candidate_tree
+            and fact is not None and fact.full_ref == "refs/heads/" + target
+            and fact.commit_oid == request.candidate_sha
+            and authority is not None and authority.verdict.state == core.Predicate.PASS
+            and authority.reference == request.source_acceptance.authority
+            and authority.candidate_sha == request.candidate_sha
+            and authority.candidate_tree == request.source_acceptance.candidate_tree)
+        if authenticated_equal:
+            continue
+        for role in role_verdicts:
+            initial = acquire(role, lambda role=role: role_once(role, "initial"), target)
+            role_groups.append((role, initial, lambda role=role: role_once(role, "final"), target))
     checks = acquire("checks", lambda: _read_checks(request, config, reader))
     obligations = acquire("obligations", lambda: _read_obligations(config, reader, request))
     dependencies = acquire("dependencies", lambda: _read_dependencies(config, reader, request))
     concurrent = acquire("concurrent_operations", concurrency_state)
     prs = acquire("prs", pr_state) if request.path == "A" else ()
     source_rules = acquire("source_rules", lambda: _read_rules(request.source_ref, config, reader))
-    destinations, graphs, rules, rule_complete, target_rule_states = [], [], [], [], {}
+    graphs, rules, rule_complete, target_rule_states = [], [], [], {}
     if source_rules:
         rules.extend(source_rules[0])
-    for target in request.destinations:
-        fact = acquire("ref:" + target, lambda target=target: _read_ref("refs/heads/" + target, reader), target)
-        destinations.append((target, fact))
+    for target, fact in destinations:
         graph = acquire("ancestry", lambda target=target: _read_graph(
             request.before(target), request.candidate_sha, reader), target)
         graphs.append((target, graph))
@@ -1267,13 +1421,15 @@ def collect_observation(request, binding, read_client, clock) -> core.EvidenceSn
                        lambda target=target: _read_rules(target, config, reader), target))
         groups.append(("ref:" + target, fact,
                        lambda target=target: _read_ref("refs/heads/" + target, reader), target))
+    groups.extend(role_groups)
     for label, initial, function, target in groups:
         final = acquire(label + ":final", function, target)
         initial_digest = _semantic(initial)
         final_digest = _semantic(final) if final is not None else None
-        revalidations.append(core.Revalidation(label, initial_digest, final_digest,
-                                               clock.now() if final is not None else None, target))
-        governing.append((label, initial_digest))
+        observed_at = (role_cache[(label, "final")][1] if label in role_verdicts
+                       else clock.now()) if final is not None else None
+        revalidations.append(core.Revalidation(label, initial_digest, final_digest, observed_at, target))
+        governing.append((label + ":" + target if label in role_verdicts and target else label, initial_digest))
         if label.startswith("ref:"):
             after.append((target, final))
     completed = clock.now()
@@ -1282,6 +1438,12 @@ def collect_observation(request, binding, read_client, clock) -> core.EvidenceSn
     oldest = min(oldest, started, reader.started_at)
     open_prs = tuple((target, None if prs is None else tuple(
         row[0] for row in prs if row[1] == target)) for target in request.destinations)
+    if role_groups:
+        binding = replace(binding,
+            future_permission_boundary=core.combine(tuple(role_verdicts["future_permission"]),
+                                                     "independent permission authority revalidated"),
+            exact_before_mechanism=core.combine(tuple(role_verdicts["exact_before"]),
+                                                "independent exact-before authority revalidated"))
     return core.EvidenceSnapshot(
         binding, started, completed, oldest, oldest + timedelta(seconds=core.LIFETIME_SECONDS),
         source, tuple(destinations), authority, tuple(graphs), checks or (), checks is not None,

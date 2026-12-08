@@ -523,16 +523,16 @@ _R2_BG_CONTENT = {
     'developer/branch_governance/eligibility_core.py': {
         'mode': '100644',
         'type': 'blob',
-        'gitBlob': '6fce4bd9027ccd76da20d15f0e3583f2d4ed09c7',
-        'size': 59513,
-        'sha256': '69966b362ce998a8327c82bf959a5bdac371280267fd0f667c93fc6a81683795',
+        'gitBlob': '8ceaddc14d15537da45d9da9d7d4e3b58f103831',
+        'size': 59615,
+        'sha256': '1b912bc833e9ea3ecc1dc915ef9cc9938b4573093fc9a73ec0a29ee71ed73770',
     },
     'developer/branch_governance/evidence_reader.py': {
         'mode': '100644',
         'type': 'blob',
-        'gitBlob': '0a49ed5ba471629ba6c898d54eb5f0e9b954da20',
-        'size': 89880,
-        'sha256': 'f4de7183d4c2d99c5207a8722eb93b06573a382112ad826631ff3c8003cafa4d',
+        'gitBlob': 'd72fc8a66d1b2bc2fdd8f4ea902239cfad602cb1',
+        'size': 100387,
+        'sha256': 'd49ee37035e93a9de0bbb0338e59314ec6d24aca388b81b15e08425f62c70cbe',
     },
     'developer/branch_governance/main_to_domain.py': {
         'mode': '100644',
@@ -551,9 +551,9 @@ _R2_BG_CONTENT = {
     'developer/tests/ci/test_bg_eligibility_core.py': {
         'mode': '100644',
         'type': 'blob',
-        'gitBlob': 'a2e4d529fcd5666080b5a1a281abbd1bd012312f',
-        'size': 139691,
-        'sha256': 'e75aa59a0be31efe4184536a540b235d0cd975cd522b27594a82646f11750aa9',
+        'gitBlob': 'e716a03943fceed4dfcc96c7ecec61ba21c93357',
+        'size': 185050,
+        'sha256': '390d973a3760899770be4bc12ac05eff2a0f2dc1b1f1d418bf2cc98581971d49',
     },
     'developer/tests/ci/test_bg_main_to_domain.py': {
         'mode': '100644',
@@ -578,7 +578,7 @@ _R2_BG_CONTENT = {
         'sha256': '6f07fd8cec9e3722d72b9f5fd5780b454b9c089284252710379057cc0cd8a53e',
     },
 }
-_R2_BG_MANIFEST = '8b2e904272cf8df47c86ed9493d70847dc10bdcff689bc1c8139cf4e633378f4'
+_R2_BG_MANIFEST = 'e3fd1948e115e282cc3b498d62157bb7288da506375c2e75db1aef9174131e12'
 _R2_BG_PROFILE = replace(
     _R2_RUNTIME_PROFILE,
     name="bg08-bg10-read-only-eligibility-v1",
