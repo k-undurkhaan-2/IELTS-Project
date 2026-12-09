@@ -501,9 +501,103 @@ _R2_RUNTIME_CONTENT = {
     }
 }
 
+
+# Exact BG-08/BG-10 candidate. Only the pre-existing H sentinel remains mutable.
+_R2_BG_PATHS = (
+    'developer/branch_governance/dev_to_preview.py',
+    'developer/branch_governance/eligibility_core.py',
+    'developer/branch_governance/evidence_reader.py',
+    'developer/branch_governance/main_to_domain.py',
+    'developer/tests/ci/test_bg_dev_to_preview.py',
+    'developer/tests/ci/test_bg_eligibility_core.py',
+    'developer/tests/ci/test_bg_main_to_domain.py',
+)
+_R2_BG_CONTENT = {
+    'developer/branch_governance/dev_to_preview.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': '78ccf0007bda0b836084af67946dc5774945076e',
+        'size': 1036,
+        'sha256': '4293d98f5f53868017d0f108f8dc5261f2d6ef6293c369989fe53c74aa6828e7',
+    },
+    'developer/branch_governance/eligibility_core.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': '8ceaddc14d15537da45d9da9d7d4e3b58f103831',
+        'size': 59615,
+        'sha256': '1b912bc833e9ea3ecc1dc915ef9cc9938b4573093fc9a73ec0a29ee71ed73770',
+    },
+    'developer/branch_governance/evidence_reader.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': 'd72fc8a66d1b2bc2fdd8f4ea902239cfad602cb1',
+        'size': 100387,
+        'sha256': 'd49ee37035e93a9de0bbb0338e59314ec6d24aca388b81b15e08425f62c70cbe',
+    },
+    'developer/branch_governance/main_to_domain.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': 'fc431e70df0148dc8c2fb641d5c4f5083399b47d',
+        'size': 825,
+        'sha256': '06d70f8b5618bcf3f6c9cfa35ab83ff95f5dcc750e66b4994fe79e28d92e52ba',
+    },
+    'developer/tests/ci/test_bg_dev_to_preview.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': 'f81eb31324cdbc561430805c715a02ccb9619d6d',
+        'size': 62826,
+        'sha256': '4ca8fa4fdb49ec0c54cb5f5656b4e88016c82c4d03845ea9037f0766f798c2ba',
+    },
+    'developer/tests/ci/test_bg_eligibility_core.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': 'e716a03943fceed4dfcc96c7ecec61ba21c93357',
+        'size': 185050,
+        'sha256': '390d973a3760899770be4bc12ac05eff2a0f2dc1b1f1d418bf2cc98581971d49',
+    },
+    'developer/tests/ci/test_bg_main_to_domain.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': 'f0d4e7484ea300db3fb21975b72d44bbf886da6a',
+        'size': 14984,
+        'sha256': '40c690a6fd19f73ad8e2fab544a543d4ce4bc183a543a793f7a4eeddc489accb',
+    },
+    # Exact current backend identities, distinct from the historical Runtime fixtures.
+    'developer/tests/ci/test_backend_canonical_portable_result.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': '1fadf6dee0e35c51717206ad374717a7f68ef2f7',
+        'size': 183521,
+        'sha256': '9f13f902bd3a36cb56e5df719d3ddf27b545e1bb54e20f79fc40788ef52dc9d1',
+    },
+    'developer/tests/ci/backend_canonical_portable_result.py': {
+        'mode': '100644',
+        'type': 'blob',
+        'gitBlob': '8e655c845c27c9ec71cca6a22038071eba08ad1a',
+        'size': 54706,
+        'sha256': '6f07fd8cec9e3722d72b9f5fd5780b454b9c089284252710379057cc0cd8a53e',
+    },
+}
+_R2_BG_MANIFEST = 'e3fd1948e115e282cc3b498d62157bb7288da506375c2e75db1aef9174131e12'
+_R2_BG_PROFILE = replace(
+    _R2_RUNTIME_PROFILE,
+    name="bg08-bg10-read-only-eligibility-v1",
+    authority_commit="38aabbd0ac91a93b4a2462018ea0643ccb488040",
+    authority_tree="e93ecd11d62b511f41b4055b80ea0a0221538b3a",
+    tree_manifest_sha256=_R2_BG_MANIFEST,
+    a1_integrated_tree_manifest_sha256=_R2_BG_MANIFEST,
+    a3_integrated_tree_manifest_sha256=_R2_BG_MANIFEST,
+    a4_1_integrated_tree_manifest_sha256=_R2_BG_MANIFEST,
+    path_count=927,
+    serialized_bytes=41147,
+    sorted_path_sha256="108e2fc40562a3d98174b6260bb1b012e98c4dd2cda121ed36515b7bfa4d2050",
+    # Seven Python additions: 21 candidate-wide references and one syntax reference each.
+    target_reference_count=20_223,
+)
+
 _R2_PROFILES_BY_IDENTITY = {
     (profile.path_count, profile.sorted_path_sha256): profile
-    for profile in (_R2_ORDINARY_PROFILE, _R2_SECURITY_PROFILE, _R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE)
+    for profile in (_R2_ORDINARY_PROFILE, _R2_SECURITY_PROFILE, _R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_BG_PROFILE)
 }
 _R2_ORDINARY_CONTENT_AUTHORITY = {
     ".github/workflows/ci.yml": {
@@ -937,12 +1031,59 @@ def _r2_validate_git_object_authority(
             "developer/tests/ci/backend_canonical_portable_result.py":
                 _R2_STAGING_BACKEND_VERIFIER_CONTENT,
         }
-    if profile is _R2_RUNTIME_PROFILE:
+    if profile in (_R2_RUNTIME_PROFILE, _R2_BG_PROFILE):
         content_authority = {**content_authority, **_R2_STAGING_LINUX24_CONTENT_DELTA, **_R2_RUNTIME_CONTENT}
+    if profile is _R2_BG_PROFILE:
+        content_authority = {**content_authority, **_R2_BG_CONTENT}
     for relative, expected in content_authority.items():
         entry = object_entries.get(relative)
         if entry is None or entry[2] != expected["gitBlob"]:
             raise AssertionError("R2 immutable Git blob authority does not match")
+
+
+def _r2_validate_bg_content(contents: Mapping[str, bytes]) -> None:
+    if set(contents) != set(_R2_BG_CONTENT):
+        raise AssertionError("BG candidate content path set is not exact")
+    # Authenticate the seven additions and both modified backend files.
+    for relative in _R2_BG_CONTENT:
+        expected = _R2_BG_CONTENT[relative]
+        data = contents[relative]
+        if not isinstance(data, bytes):
+            raise AssertionError("BG candidate content must be raw canonical bytes")
+        blob = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+        if (len(data), hashlib.sha256(data).hexdigest(), blob) != (
+                expected["size"], expected["sha256"], expected["gitBlob"]):
+            raise AssertionError("BG candidate content identity does not match")
+
+
+def _r2_validate_bg_backend_fixture(
+    data: bytes, *, relative: str = "developer/tests/ci/test_backend_canonical_portable_result.py",
+) -> None:
+    if relative not in ("developer/tests/ci/test_backend_canonical_portable_result.py",
+                        "developer/tests/ci/backend_canonical_portable_result.py"):
+        raise AssertionError("BG backend content path is not authorized")
+    expected = _R2_BG_CONTENT[relative]
+    if not isinstance(data, bytes):
+        raise AssertionError("BG backend fixture content must be raw canonical bytes")
+    blob = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+    if (len(data), hashlib.sha256(data).hexdigest(), blob) != (
+            expected["size"], expected["sha256"], expected["gitBlob"]):
+        raise AssertionError("BG backend fixture content identity does not match")
+
+
+def _r2_bg_runtime_counterpart(paths, object_entries):
+    if _r2_profile_for_paths(paths) is not _R2_BG_PROFILE:
+        raise AssertionError("BG counterpart requires the exact BG candidate")
+    _r2_validate_git_object_authority(_R2_BG_PROFILE, object_entries)
+    counterpart = {path: entry for path, entry in object_entries.items() if path not in _R2_BG_PATHS}
+    # Only after authenticating the complete repaired BG tree, restore the fixed
+    # historical J and K objects in this metadata-only Runtime fixture projection.
+    for relative in ("developer/tests/ci/test_backend_canonical_portable_result.py",
+                     "developer/tests/ci/backend_canonical_portable_result.py"):
+        counterpart[relative] = ("100644", "blob", _R2_RUNTIME_CONTENT[relative]["gitBlob"])
+    counterpart_paths = tuple(sorted(counterpart))
+    _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, counterpart)
+    return counterpart_paths, counterpart
 
 
 def _r2_bind_source_paths(
@@ -976,6 +1117,11 @@ def _r2_current_source_inventory(
         head_tree=head_tree,
     )
     _r2_validate_git_object_authority(profile, object_entries)
+    if profile is _R2_BG_PROFILE:
+        _r2_validate_bg_content({
+            path: (repo_root / path).read_bytes().replace(b"\r\n", b"\n")
+            for path in _R2_BG_CONTENT
+        })
     return profile, tree_paths
 
 
@@ -983,6 +1129,9 @@ def _r2_counterpart_inventories(
     live_paths: tuple[str, ...],
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     live_profile = _r2_profile_for_paths(live_paths)
+    if live_profile is _R2_BG_PROFILE:
+        live_paths = tuple(path for path in live_paths if path not in _R2_BG_PATHS)
+        live_profile = _r2_profile_for_paths(live_paths)
     if live_profile is _R2_RUNTIME_PROFILE:
         live_paths = tuple(path for path in live_paths if path not in _R2_RUNTIME_PATHS)
         live_profile = _r2_profile_for_paths(live_paths)
@@ -5616,6 +5765,8 @@ class WorkflowPolicyTest(unittest.TestCase):
 class StagingSourceInventoryTest(unittest.TestCase):
     def setUp(self) -> None:
         _, _, self.paths, self.objects = _r2_git_head_inventory()
+        if _r2_profile_for_paths(self.paths) is _R2_BG_PROFILE:
+            self.paths, self.objects = _r2_bg_runtime_counterpart(self.paths, self.objects)
         if _r2_profile_for_paths(self.paths) is _R2_RUNTIME_PROFILE:
             _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, self.objects)
             self.objects = {p: v for p, v in self.objects.items() if p not in _R2_RUNTIME_PATHS}
@@ -5630,6 +5781,35 @@ class StagingSourceInventoryTest(unittest.TestCase):
 
     def test_exact_runtime_paths_control_blobs_and_rejections(self) -> None:
         _, _, paths, objects = _r2_git_head_inventory()
+        if _r2_profile_for_paths(paths) is _R2_BG_PROFILE:
+            backend_paths = ("developer/tests/ci/test_backend_canonical_portable_result.py",
+                             "developer/tests/ci/backend_canonical_portable_result.py")
+            original_objects = dict(objects)
+            for relative in backend_paths:
+                expected = _R2_BG_CONTENT[relative]
+                self.assertEqual(objects[relative],
+                                 (expected["mode"], expected["type"], expected["gitBlob"]))
+                data = (ci.REPO_ROOT / relative).read_bytes().replace(b"\r\n", b"\n")
+                _r2_validate_bg_backend_fixture(data, relative=relative)
+                for changed in (data[:-1], data + b"x", data[:-1] + b"!"):
+                    with self.subTest(backend_path=relative, bytes=len(changed)), self.assertRaises(AssertionError):
+                        _r2_validate_bg_backend_fixture(changed, relative=relative)
+                for value in (
+                    ("100644", "blob", _R2_RUNTIME_CONTENT[relative]["gitBlob"]),
+                    ("100644", "blob", "f" * 40),
+                    ("100755", "blob", expected["gitBlob"]),
+                ):
+                    with self.subTest(backend_path=relative, identity=value), self.assertRaises(AssertionError):
+                        _r2_bg_runtime_counterpart(paths, {**objects, relative: value})
+            import test_backend_canonical_portable_result as backend
+            backend.assert_bg_protocol_contract(self)
+            paths, objects = _r2_bg_runtime_counterpart(paths, objects)
+            for relative in backend_paths:
+                self.assertEqual(objects[relative],
+                                 ("100644", "blob", _R2_RUNTIME_CONTENT[relative]["gitBlob"]))
+            self.assertEqual({p: v for p, v in objects.items() if p not in backend_paths},
+                             {p: v for p, v in original_objects.items()
+                              if p not in (*_R2_BG_PATHS, *backend_paths)})
         self.assertIs(_r2_profile_for_paths(paths), _R2_RUNTIME_PROFILE)
         _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, objects)
         ordinary, _ = _r2_counterpart_inventories(paths)
@@ -6686,7 +6866,7 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
             if source_profile is not _R2_SECURITY_PROFILE
             else _R2_A4_1_SECURITY_CONTENT_DELTA
         )
-        if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE) or all(
+        if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_BG_PROFILE) or all(
             live_object_authority[relative][2] == content["gitBlob"]
             for relative, content in a4_1_live_delta.items()
         ):
@@ -6696,7 +6876,7 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
             security_content_authority = {
                 **security_content_authority, **_R2_A4_1_SECURITY_CONTENT_DELTA,
             }
-        if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE):
+        if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_BG_PROFILE):
             ordinary_content_authority = {
                 **ordinary_content_authority, ".gitignore": _R2_PRE_STAGING_GITIGNORE,
                 "developer/tests/ci/test_backend_canonical_portable_result.py":
@@ -7280,8 +7460,10 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
 
         if source_profile is not _R2_SECURITY_PROFILE:
             ordinary_object_authority = dict(live_object_authority)
-            if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE):
-                for relative in (*_R2_STAGING_PATHS, *(_R2_RUNTIME_PATHS if source_profile is _R2_RUNTIME_PROFILE else ())):
+            if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_BG_PROFILE):
+                for relative in (*_R2_STAGING_PATHS,
+                                 *(_R2_RUNTIME_PATHS if source_profile in (_R2_RUNTIME_PROFILE, _R2_BG_PROFILE) else ()),
+                                 *(_R2_BG_PATHS if source_profile is _R2_BG_PROFILE else ())):
                     ordinary_object_authority.pop(relative)
                 ordinary_object_authority = overlay_git_blobs(
                     ordinary_object_authority, ordinary_content_authority,
@@ -7342,7 +7524,7 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
         def counterpart_profile_for(
             trusted_profile: _R2SourceInventoryProfile,
         ) -> _R2SourceInventoryProfile:
-            if trusted_profile in (_R2_ORDINARY_PROFILE, _R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE):
+            if trusted_profile in (_R2_ORDINARY_PROFILE, _R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_BG_PROFILE):
                 return _R2_SECURITY_PROFILE
             if trusted_profile is _R2_SECURITY_PROFILE:
                 return _R2_ORDINARY_PROFILE
@@ -8440,7 +8622,7 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
                 counterpart_profile.name: counterpart_plan,
             }
 
-            if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE):
+            if source_profile in (_R2_STAGING_PROFILE, _R2_RUNTIME_PROFILE, _R2_BG_PROFILE):
                 # Persist the historical Ordinary fixture separately. The live
                 # staging transcript above still covers all 917 actual targets.
                 ordinary_records = [synthetic_record_from_spec(spec) for spec in ordinary_all]
@@ -26581,8 +26763,115 @@ def run_with_receipt(argv: list[str]) -> int:
     return 0 if result.wasSuccessful() else 1
 
 
-if __name__ == "__main__":
+_BG_MODULES = (
+    ("developer.tests.ci.test_bg_eligibility_core", tuple(f"S{number:02}" for number in range(1, 19))),
+    ("developer.tests.ci.test_bg_main_to_domain", tuple(f"A{number:02}" for number in range(1, 9))),
+    ("developer.tests.ci.test_bg_dev_to_preview", tuple(f"B{number:02}" for number in range(1, 11))),
+)
+
+
+def _run_bg_supplementary(*, stream=None) -> int:
+    """Execute the fixed BG suites outside the legacy Foundation receipt/count."""
+    import importlib
+
+    output = stream if stream is not None else sys.stderr
+    source_root = str(Path(__file__).resolve().parents[3])
+    if source_root not in sys.path:
+        sys.path.insert(0, source_root)
+    suites = []
+    discovery_failures = 0
+    identifiers = []
+    for module_name, required_groups in _BG_MODULES:
+        try:
+            module = importlib.import_module(module_name)
+            loader = unittest.TestLoader()
+            suite = loader.loadTestsFromModule(module)
+            cases = _flatten_test_suite(suite)
+            ids = tuple(case.id() for case in cases)
+            groups = {
+                match.group(1) for identifier in ids
+                if (match := re.search(r"\.test_([SAB][0-9]{2})_", identifier))
+            }
+            if (loader.errors or not ids or not set(required_groups).issubset(groups)
+                    or any(not identifier.startswith(module_name + ".") for identifier in ids)):
+                raise ValueError("missing, empty or incomplete required BG suite")
+            suites.append(suite)
+            identifiers.extend(ids)
+            output.write(f"BG_TEST_INVENTORY MODULE={module_name} COUNT={len(ids)}\n")
+        except Exception:
+            discovery_failures += 1
+            output.write(f"BG_TEST_DISCOVERY_FAILED MODULE={module_name}\n")
+    if len(set(identifiers)) != len(identifiers):
+        discovery_failures += 1
+        output.write("BG_TEST_DISCOVERY_FAILED REASON=DUPLICATE_CASE_IDS\n")
+    inventory = tuple(sorted(identifiers))
+    digest = hashlib.sha256("\n".join(inventory).encode("utf-8")).hexdigest()
+    output.write(f"BG_TEST_INVENTORY TOTAL_DISCOVERED_IDS={len(inventory)} SORTED_ID_SHA256={digest}\n")
+    for identifier in inventory:
+        output.write(f"BG_TEST_INVENTORY ID={identifier}\n")
+
+    class BGResult(unittest.TextTestResult):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.executed_ids = set()
+            self.successful_ids = set()
+
+        def startTest(self, test):
+            self.executed_ids.add(test.id())
+            super().startTest(test)
+
+        def addSuccess(self, test):
+            self.successful_ids.add(test.id())
+            super().addSuccess(test)
+            self.stream.writeln(f"BG_TEST_RESULT ID={test.id()} RESULT=PASS")
+
+        def addFailure(self, test, err):
+            super().addFailure(test, err)
+            self.stream.writeln(f"BG_TEST_RESULT ID={test.id()} RESULT=FAIL")
+
+        def addError(self, test, err):
+            super().addError(test, err)
+            self.stream.writeln(f"BG_TEST_RESULT ID={test.id()} RESULT=ERROR")
+
+        def addSkip(self, test, reason):
+            super().addSkip(test, reason)
+            self.stream.writeln(f"BG_TEST_RESULT ID={test.id()} RESULT=UNEXPECTED_REQUIRED_SKIP")
+
+        def addSubTest(self, test, subtest, err):
+            super().addSubTest(test, subtest, err)
+            if err is not None:
+                self.stream.writeln(f"BG_TEST_RESULT ID={test.id()} RESULT=SUBTEST_FAILURE")
+
+    result = unittest.TextTestRunner(stream=output, verbosity=2, resultclass=BGResult).run(
+        unittest.TestSuite(suites))
+    complete = (
+        discovery_failures == 0 and bool(inventory) and result.wasSuccessful()
+        and not result.skipped and not result.expectedFailures and not result.unexpectedSuccesses
+        and result.testsRun == len(inventory)
+        and set(inventory) == result.executed_ids == result.successful_ids
+    )
+    output.write(
+        "BG_TEST_ACCOUNTING "
+        f"DISCOVERED={len(inventory)} EXECUTED={len(result.executed_ids)} "
+        f"PASSED={len(result.successful_ids)} FAILED={len(result.failures)} "
+        f"ERRORS={len(result.errors)} SKIPPED={len(result.skipped)} "
+        f"DISCOVERY_FAILURES={discovery_failures} VERDICT={'PASS' if complete else 'BLOCKING'}\n"
+    )
+    return 0 if complete else 1
+
+
+def _foundation_entrypoint(argv: list[str]) -> int:
     if any(arg.split("=", 1)[0] in {"--reuse-receipt-dir", "--environment-contract", "--fixtures-digest"}
-           for arg in sys.argv[1:]):
-        sys.exit(run_with_receipt(sys.argv[1:]))
-    unittest.main(verbosity=2, testRunner=InventoryTextTestRunner)
+           for arg in argv):
+        foundation_status = run_with_receipt(argv)
+    else:
+        result = unittest.main(module=__name__, argv=[sys.argv[0], *argv], verbosity=2,
+                               testRunner=InventoryTextTestRunner, exit=False).result
+        foundation_status = 0 if result.wasSuccessful() else 1
+    # Never short-circuit this call, including after a reused legacy receipt.
+    supplementary_status = _run_bg_supplementary()
+    return 0 if foundation_status == 0 and supplementary_status == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(_foundation_entrypoint(sys.argv[1:]))

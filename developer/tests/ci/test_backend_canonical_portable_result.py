@@ -54,6 +54,17 @@ RUNTIME_ADDED_PATHS = (
     "developer/tests/ci/public-listening-runtime/authority.json",
     "developer/tests/ci/public-listening-runtime/runtime.py",
 )
+# Fixed BG authority, independently reproduced from the signed C1 tree.
+BG_PATH_PROFILE = (927, 41147, "108e2fc40562a3d98174b6260bb1b012e98c4dd2cda121ed36515b7bfa4d2050")
+BG_ADDED_PATHS = (
+    "developer/branch_governance/eligibility_core.py",
+    "developer/branch_governance/evidence_reader.py",
+    "developer/branch_governance/main_to_domain.py",
+    "developer/branch_governance/dev_to_preview.py",
+    "developer/tests/ci/test_bg_eligibility_core.py",
+    "developer/tests/ci/test_bg_main_to_domain.py",
+    "developer/tests/ci/test_bg_dev_to_preview.py",
+)
 V3_ADDED_PATHS = (
     "backend/src/publicListeningFrontend.js",
     "backend/test/publicListeningFrontend.test.js",
@@ -302,8 +313,15 @@ def protocol_paths(version):
     source_profile = independent_path_profile(paths)
     if len(paths) != len(set(paths)) or source_profile not in (
         V2_PATH_PROFILE, V3_PATH_PROFILE, STAGING_PATH_PROFILE, RUNTIME_PATH_PROFILE,
+        BG_PATH_PROFILE,
     ):
         raise AssertionError(("unexpected-live-path-profile", source_profile))
+    if source_profile == BG_PATH_PROFILE:
+        # Historical fixture projection only; the actual candidate retains 927 paths.
+        paths = [path for path in paths if path not in BG_ADDED_PATHS]
+        source_profile = independent_path_profile(paths)
+        if source_profile != RUNTIME_PATH_PROFILE:
+            raise AssertionError("BG projection must retain the exact runtime inventory")
     if source_profile == RUNTIME_PATH_PROFILE:
         paths = [path for path in paths if path not in RUNTIME_ADDED_PATHS]
         source_profile = independent_path_profile(paths)
@@ -1018,6 +1036,115 @@ def assert_runtime_protocol_contract(test):
             record = case.documents["command-results.json"]["records"][0]
             record["protocolVersion"] = 2
             reseal_producer(case)
+            errors, transcript = verify(case)
+            test.assertTrue(errors)
+            test.assertTrue(transcript is None or transcript.get("finalAcceptance") != "PASS")
+
+
+def assert_bg_protocol_contract(test):
+    """Synthetic full-BG producer/replay fixtures; no Hosted execution claim.
+
+    The real selector, parser, binding and frozen loader operate on all 927
+    protected inputs. Historical protocol_paths() retains its old projection.
+    """
+    additions = (*STAGING_ADDED_PATHS, *RUNTIME_ADDED_PATHS, *BG_ADDED_PATHS)
+    targets = [*protocol_targets(2), *({"path": path} for path in additions)]
+    test.assertEqual(independent_path_profile([target["path"] for target in targets]), BG_PATH_PROFILE)
+    expected_profile = {"trackedPaths": 927, "serializedUtf8Bytes": 41147,
+                        "sortedPathSha256": BG_PATH_PROFILE[2]}
+    selection = portable._select_protocol(targets)
+    binding = portable._protocol_binding(selection)
+    test.assertEqual(binding["pathProfile"], expected_profile)
+    test.assertEqual(portable._selection_from_protocol_binding(binding), selection)
+    test.assertEqual((binding["version"], binding["totalExecutedMembers"],
+                      binding["durationSpans"], binding["retainedSegments"]), (2, 141, 142, 143))
+    members, gaps = portable._parse_selected_stdout(npm_stdout(), json.loads(PACKAGE), binding)
+    test.assertEqual((len(members), len(gaps)), (141, 143))
+    for changed in (
+        targets[:-1], [*targets, {"path": "unregistered.py"}], [*targets, targets[-1]],
+        [*targets[:-1], {"path": targets[-1]["path"][:-1] + "!"}],
+        [*targets, *({"path": path} for path in V3_ADDED_PATHS)],
+        [target for target in targets if target["path"] not in BG_ADDED_PATHS[:1]],
+    ):
+        with test.subTest(bg_inventory_count=len(changed)), test.assertRaises(ValueError):
+            portable._select_protocol(changed)
+    for key, value in (("version", 3), ("sourceTuple", {}), ("retainedSegments", 142), ("unknown", None)):
+        with test.subTest(bg_binding_field=key), test.assertRaises(ValueError):
+            portable._selection_from_protocol_binding({**binding, key: value})
+    historical = [protocol_targets(2), protocol_targets(3),
+                  [*protocol_targets(2), *({"path": path} for path in STAGING_ADDED_PATHS)],
+                  [*protocol_targets(2), *({"path": path} for path in (*STAGING_ADDED_PATHS, *RUNTIME_ADDED_PATHS))]]
+    for inputs in historical:
+        old_binding = portable._protocol_binding(portable._select_protocol(inputs))
+        for left, right in ((binding, old_binding), (old_binding, binding)):
+            with test.subTest(cross_protocol=old_binding["pathProfile"]):
+                test.assertIsNone(portable._derive_equal_result(ci, selected_bound_pair(
+                    npm_stdout(), npm_stdout("90", "912"), left, right)))
+
+    def evidence(platform, *, replay=False):
+        return staging_fixture(platform, physical="9" if replay else "1",
+                               duration="90" if replay else "1.25", total="912" if replay else "99.5",
+                               added_paths=additions)
+
+    for platform in ("ubuntu", "windows"):
+        with test.subTest(bg_synthetic_platform=platform), outer_fixture(
+                evidence(platform), evidence(platform, replay=True), forced_protocol=None) as case:
+            with portable_spy("_select_protocol") as selector, \
+                 portable_spy("_bind_producer") as producer, portable_spy("_bind_replay") as replay:
+                errors, transcript = verify(case)
+            test.assertEqual(errors, [])
+            test.assertGreaterEqual(selector.call_count, 6)
+            test.assertGreater(producer.call_count, 0)
+            test.assertGreater(replay.call_count, 0)
+            for call in selector.call_args_list:
+                test.assertEqual(independent_path_profile([x["path"] for x in call.args[0]]), BG_PATH_PROFILE)
+                test.assertEqual(portable._protocol_binding(portable._select_protocol(call.args[0])), binding)
+            case.runner.run.assert_called_once()
+            test.assertEqual(case.selected_protocols, [])
+            test.assertEqual(transcript["finalAcceptance"], "PASS")
+            result = transcript["backendCanonicalPortableResult"]["result"]
+            test.assertEqual(result["version"], 2)
+            test.assertNotIn("protocol", result)
+            test.assertEqual(result["reporterCounts"]["tests"], 141)
+            test.assertEqual(result["portableAuthorityDigest"], ci.canonical_failure_digest(
+                ci._portable_command_plan_value(case.runner.command_plan)))
+            test.assertEqual(portable._identity_for_protocol(ci, result, binding),
+                             ci.canonical_failure_digest({
+                                 "digestDomain": "ieltmps-backend-canonical-portable-result-v2",
+                                 "resultUtf8": json_bytes(result)}))
+
+    # Each negative starts with independently constructed valid full-BG authority.
+    # Fixture runners supply synthetic captures; production acceptance is unmocked.
+    for mutation in ("source", "content", "source-lease", "input-bundle", "tool", "dependency",
+                     "reporter", "missing-replay", "protocol-result"):
+        with test.subTest(bg_rejection=mutation), outer_fixture(
+                evidence("ubuntu"), evidence("ubuntu", replay=True), forced_protocol=None) as case:
+            if mutation == "source":
+                case.source.module.write_bytes(case.source.original + b"\n")
+            elif mutation == "content":
+                case.documents["command-results.json"]["records"][0]["targets"][0]["sha256"] = "0" * 64
+                reseal_producer(case)
+            elif mutation == "source-lease":
+                case.runner.captures[0].target_execution_lease = {
+                    "logicalTargetPath": "foreign.py", "executionAdapter": "TARGET-BYTES-STDIN",
+                    "plannedByteLength": 1, "plannedSha256": "0" * 64,
+                    "executedInputByteLength": 1, "executedInputSha256": "0" * 64}
+            elif mutation == "input-bundle":
+                case.documents["command-results.json"]["records"][0]["executionInputBundleDigest"] = "0" * 64
+                reseal_producer(case)
+            elif mutation in ("tool", "dependency"):
+                closure = case.documents["command-results.json"]["runtimeDependencyClosure"]
+                target = (closure["npmEntrypoint"] if mutation == "tool"
+                          else closure["dependencyRoots"][0]["members"][0])
+                target["sha256"] = "0" * 64
+                write_documents(case.output, case.documents)
+            elif mutation == "reporter":
+                case.runner.captures[0].stdout_raw = npm_stdout(names=[*NAMES[:-1], "substituted member"])
+            elif mutation == "missing-replay":
+                case.runner.captures.clear()
+            else:
+                case.documents["command-results.json"]["records"][0]["protocolVersion"] = 3
+                reseal_producer(case)
             errors, transcript = verify(case)
             test.assertTrue(errors)
             test.assertTrue(transcript is None or transcript.get("finalAcceptance") != "PASS")
@@ -2064,8 +2191,16 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         ordinary, security = tuple(ordinary), tuple(security)
         staging = tuple(sorted((*ordinary, *STAGING_ADDED_PATHS)))
         self.assertEqual(independent_path_profile(staging), STAGING_PATH_PROFILE)
-        inventories = {2: ordinary, 3: security, "staging": staging}
-        for live_version in (2, 3, "staging", 2):
+        runtime = tuple(sorted((*staging, *RUNTIME_ADDED_PATHS)))
+        bg = tuple(sorted((*runtime, *BG_ADDED_PATHS)))
+        self.assertEqual(independent_path_profile(runtime), RUNTIME_PATH_PROFILE)
+        self.assertEqual(independent_path_profile(bg), BG_PATH_PROFILE)
+        self.assertEqual(set(bg) - set(runtime), set(BG_ADDED_PATHS))
+        self.assertEqual(protocol_paths(2), ordinary)
+        self.assertEqual(protocol_paths(3), security)
+        inventories = {2: ordinary, 3: security, "staging": staging,
+                       "runtime": runtime, "bg": bg}
+        for live_version in (2, 3, "staging", "runtime", "bg", 2):
             with mock.patch.object(ci, "deterministic_candidate_paths",
                                    return_value=(list(inventories[live_version]), [])):
                 for requested in (2, 3):
@@ -2087,6 +2222,9 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         self.assertEqual(errors, [])
         ordinary, security = fixtures._r2_counterpart_inventories(live_paths)
         ordinary, security = tuple(ordinary), tuple(security)
+        runtime = tuple(sorted((*ordinary, *STAGING_ADDED_PATHS, *RUNTIME_ADDED_PATHS)))
+        bg = tuple(sorted((*runtime, *BG_ADDED_PATHS)))
+        self.assertEqual(independent_path_profile(bg), BG_PATH_PROFILE)
         # Warm every former cache key before presenting an unauthorized live source.
         for version in (2, 3):
             for variant in ("LF", "CRLF"):
@@ -2105,7 +2243,24 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
             "staging-renamed": [*ordinary, *STAGING_ADDED_PATHS[:-1], STAGING_ADDED_PATHS[-1][:-1] + "!"],
             "staging-duplicate": [*ordinary, *STAGING_ADDED_PATHS, STAGING_ADDED_PATHS[0]],
             "staging-security-mixed": [*security, *STAGING_ADDED_PATHS],
+            "bg-missing": list(bg[:-1]),
+            "bg-extra": [*bg, "backend/unapproved-extension.js"],
+            "bg-duplicate": [*bg, BG_ADDED_PATHS[0]],
+            "bg-duplicate-substitution": [bg[1], *bg[1:]],
+            "bg-same-count-and-length": [bg[0][:-1] + "!", *bg[1:]],
+            "bg-ordinary-mixed": [*ordinary, *BG_ADDED_PATHS],
+            "bg-staging-mixed": [*ordinary, *STAGING_ADDED_PATHS, *BG_ADDED_PATHS],
+            "bg-security-mixed": [*bg, *V3_ADDED_PATHS],
         }
+        for index, path in enumerate(BG_ADDED_PATHS):
+            corrupted[f"bg-partial-removal-{index}"] = [p for p in bg if p != path]
+            corrupted[f"bg-renamed-{index}"] = [path[:-1] + "!" if p == path else p for p in bg]
+        for count in range(1, len(BG_ADDED_PATHS)):
+            corrupted[f"bg-partial-addition-{count}"] = [*runtime, *BG_ADDED_PATHS[:count]]
+        self.assertEqual(independent_path_profile(corrupted["bg-same-count-and-length"])[:2],
+                         BG_PATH_PROFILE[:2])
+        self.assertNotEqual(independent_path_profile(corrupted["bg-same-count-and-length"])[2],
+                            BG_PATH_PROFILE[2])
         original_selector = portable._select_protocol
         original_loader = ci._frozen_backend_portable_verifier
         for label, paths in corrupted.items():
@@ -2123,6 +2278,10 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         with mock.patch.object(ci, "deterministic_candidate_paths",
                                return_value=(list(ordinary), ["inventory read failed"])), \
              self.assertRaisesRegex(AssertionError, "inventory read failed"):
+            forced_selector_targets()
+        with mock.patch.object(ci, "deterministic_candidate_paths",
+                               return_value=(list(bg), ["BG inventory read failed"])), \
+             self.assertRaisesRegex(AssertionError, "BG inventory read failed"):
             forced_selector_targets()
         targets = forced_selector_targets(3)
         targets[0]["path"] = "backend/unauthorized.js"
@@ -2143,6 +2302,23 @@ class BackendCanonicalPortableResultTest(unittest.TestCase):
         staging = tuple(sorted((*ordinary, *STAGING_ADDED_PATHS)))
         for version in (2, 3):
             with mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(staging), [])), \
+                 mock.patch(__name__ + ".STAGING_ADDED_PATHS", STAGING_ADDED_PATHS[:-1]), \
+                 self.assertRaisesRegex(AssertionError, "unexpected-target-path-profile"):
+                forced_selector_targets(version)
+        runtime = tuple(sorted((*staging, *RUNTIME_ADDED_PATHS)))
+        bg = tuple(sorted((*runtime, *BG_ADDED_PATHS)))
+        for version in (2, 3):
+            for projection in (BG_ADDED_PATHS[:-1], (*BG_ADDED_PATHS, ordinary[0])):
+                with self.subTest(version=version, projection=projection), \
+                     mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(bg), [])), \
+                     mock.patch(__name__ + ".BG_ADDED_PATHS", projection), \
+                     self.assertRaisesRegex(AssertionError, "BG projection must retain the exact runtime inventory"):
+                    forced_selector_targets(version)
+            with mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(bg), [])), \
+                 mock.patch(__name__ + ".RUNTIME_ADDED_PATHS", RUNTIME_ADDED_PATHS[:-1]), \
+                 self.assertRaisesRegex(AssertionError, "runtime projection must retain the exact staging inventory"):
+                forced_selector_targets(version)
+            with mock.patch.object(ci, "deterministic_candidate_paths", return_value=(list(bg), [])), \
                  mock.patch(__name__ + ".STAGING_ADDED_PATHS", STAGING_ADDED_PATHS[:-1]), \
                  self.assertRaisesRegex(AssertionError, "unexpected-target-path-profile"):
                 forced_selector_targets(version)

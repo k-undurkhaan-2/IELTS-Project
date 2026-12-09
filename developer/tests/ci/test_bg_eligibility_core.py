@@ -1,0 +1,2474 @@
+"""Deterministic S01-S18 production-interface tests; execute only in V1/V2."""
+from __future__ import annotations
+import ast
+import base64
+import copy
+import dataclasses
+import hashlib
+import importlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+import zlib
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from developer.branch_governance import eligibility_core as c
+from developer.branch_governance import evidence_reader as e
+from developer.branch_governance.main_to_domain import evaluate_main_to_domain
+from developer.branch_governance.dev_to_preview import evaluate_dev_to_preview
+
+NOW = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+CANDIDATE, BEFORE, TREE = "c" * 40, "b" * 40, "d" * 40
+BASE_COMMIT = "38aabbd0ac91a93b4a2462018ea0643ccb488040"
+BASE_TREE = "e93ecd11d62b511f41b4055b80ea0a0221538b3a"
+BASE_MANIFEST_BYTES = 89583
+BASE_MANIFEST_SHA256 = "b05f4a773915c571e805ba547b0f3e81037964366a0f6dc1e9ff7cab38f25fc2"
+# Authenticated git ls-tree -r -z of the fixed Base, never the current candidate.
+_BASE_MANIFEST_B64 = (
+    b'eNqsvVlz3Eey5Tmv9S366dqMWYOKfXmsRdNX1rVNSdU9/USLVUIXSbABUCrdTz+/k1wk4p+QMmu6WCJBkAzPiPDlnAh3D2tMCuE/'
+    b'9Vd3/T8tt2xMfaWxQ2phTmdsidMUX22IbtvAf77V37yYd+Mf6/722zd39+v/sD8bImZn7ei1u27iWsYFv9quKc7s9/Ixhu3KSP43'
+    b'L769fWyPj/e3/d3jengyhnF7jbyXM8Xa0Obqc/pgS7Jt1jBiKSmafRrju3f9i6+//P3f//bVN//jxev52UCVv1bdMqmblPtcfJJU'
+    b'a56+rrzy9t7vUlyanwb64e7+H/vV3Q8PX4zbFz++fvXZaLMUO6LtwY6cTY7BVn0QP+zOedba2to9lHZmtNuHh3cr15v7d28eb1+v'
+    b'm+9Zu3072uPt3ZuDnB1WMDu5sptd24/ISmw2w4+5onWttLWyW/kk58wWDFN7Ttb4YlevwY1qR6t1ztpqX6bv1lJZYf7m93/58zd/'
+    b'++p3f//mqz//l6dLV0Z3cXc/5/I1jWRWQidyq3PNlsaMvg23XPvNH7/6/Zd//vrLz/7x4k9rqS0ly7dL9aM0b1xybKkJJofefHO9'
+    b'fPzHT4X35XfurqyYwspzokltxzoTqtCbbcGk2IZZH//911/89r/89Y83/oW5uXvz6scXj/98/Gw8H00p+gfe7WiiXWOkNDxiUg1l'
+    b'GF+zGejCb/54+/C43ty++fav92083o71xfe3b//Tw9s1bturL9rDw3p8+GK2x/bF2/b43c3r9vbF/3y4e/P59sXpkg+1WiQ6dG9X'
+    b'FD9gUmsm9NDallr38Qph39+N1t+9avc/HsWFvn1I6CJmga47dJLNMWW7VGOyece93er9MnH77g0//7De/KPd3tyvbyX0xQ93DPH5'
+    b'Bif0wNXe3bTsig+9dFfbyjm2WVAMVjXiNC4Tevu6fbuQ3b6/HdgDP32+ewvl9ahzdLH3nswIM3esY7GF1kUfUJc0yr8k7OH7bz8T'
+    b'lkO0qSVvZt8p2jw2a4vGr9Httis5n0dYa18m7GHc377l13H3+u2r9bhu1j/b6xvtKRv5+Yoy9HBJKhpwuqEk1tb3kozNhrmHOutI'
+    b'zVwn99v1Zt23x/XyfrXJv3m5/vn2VXtz8jsPL97++LnfcMub5leoaQ/DfHG9OWK8SE/GtG5xHSnl/40f4eUPeMqXbMibx6efxgy3'
+    b'5Sci3zQz5B2sL9nP0nsdthGIcFE+t8s+zffrzby7/+Lxu/u1Xry+ffN0+WvK01o/d10jRpNz7iGgaD4u+cu4c0X9woVGi+Ofr/iL'
+    b'bPx6DEebdViorW4S48Iwu81mgvOjjzGTHGYjWm4TyrXSbterx4eXg4Dwor97M1+tp9NstuZQx67BBotmrRR3WdkTDnJuxMaCb67u'
+    b'/4/gw2RLmgNVquxhjTjzmPHGyAdQoFEFgBD7Rud/ReZ4ePjiu3V/9+72pt/fzm/XC77zJOqEGFqZaEbwHriR8HsLt7tnWC7G2qPl'
+    b'x7pA0OuGijwdnwBkLNEwRmykhTh8dCVgtESRUrwRcOrhV/2Qxr970+/avczhICUR6wkehVhhQwddmGJYPAKG9Z4pBlfr7jP8ipTb'
+    b'N3P988V3j0+xRTGVD187sVjYJe2V2pqy84JKYFWG+Zn5K6P/z4cv3isYv94DcJ7Tt0AUzwXI6KojTJk8i01hd2YHLHGJeQCd3L5c'
+    b'nHTsZt/xu/fg6bzc4acx3dnip03bzXwCjD1mb3ftwa1WxsLbXi533jaQ1gN/5eE522o9JiKvTzaVnl1fDfjqinMsQG8uC0sBYy6X'
+    b'+Wp928aPN+3t22dEEuz7INATnLJLKfZSZx6AVJ97m6mNHWUK7gqRH/8iwZ+lnh9t7bx8P4GihU1u28yNPXhiY58+lgHq76hwX8H3'
+    b'K7Tp9fO+a2rA7YU/c9irpUiQXLu0utMEx4GWzSjuij19++HPb94SgW7Wm+/am7HunxGfDD55tBDKEg6vDfwP4BoZLOLTKmz/DESn'
+    b'68U/t7m5EoSA2HYXN0JobRdwWOw1LYD4ICTOwqwvF/ghAp+m+4zQuIxf2cwxCqwBTJdiItaiyXAloj/Lnr2p4QqhHygPIR74el5q'
+    b'wTXgEDAP2GZutnfsKI8OCKsWuwWQ2JV/1bP+TOrDenh43j2EZiJjJgcNWfBRMB942bUOCqgOjNnAXWOYa+Q9PvLXnvMNBs9aphnM'
+    b'ktC3o4da4aAmMHnMtjFWF4B49nKBj9+t189tIvwmNIA/U7AeGLXR0QX3AlJ2WxzL2YIDN18ujaD78N169eoZgVDpEscK3XTcTe2m'
+    b'2sBqAtD3TlCF5OIc61fX8yNk7O9uX+F53st+8fopUs4Z7XRjj23dMFCsAlLv3lt+uOJ98jB87OLPf/kGeviUW64Jql8Q4RkiWDKx'
+    b'KxC1ZuDcC7bm7IIV5uR/87cvf/uHPx3+ORDGslVLodm32GLEJQCcZ2fWG3rrBZ9N//jP/+O7m9//+ekg+eQsse4UYDSAoOgh9bht'
+    b'TM1MeFOBpqMzDPLHL3/79ZcvmcqXN+ZFeuGeDhVc2KyHMbj6Ni2UDwIxBnHXrcpSpAJXrpGh/sLn+e1fD/NxobYxYoG6MTO4/qpz'
+    b'h4k/b9Z2v4HbNc3+m49nLC+/+Xem9s3LP/3lD1/+8bC4DiBECPK2dZd2xStmvOZwE96O2w6QbBbb/6a9vb2Bfj1KDb44v9IXk/b/'
+    b'zbT8fzvxvo5aN2wJ3ayjb5Sk65OGkuEHCdLjl22woMKffxz2I7+aP4vdYpk/j+XvwaBIaHs8hhmCTFspzWq6HTp0cXlhC7G7OKbB'
+    b'bAHVO14j71Ngfffmdt+ueQaHgpVZvcUaldxacmB1PK8l6ETTgMAOoFrL/nWprxsy1sNhXgUr3LtOj8tdfrQVoAHFgCLAgHjiPBPB'
+    b'xayjhI9h8lfGF4aFny8HPd4mtuV7Rk1jxNWjXPy22Vbzr43/1t58d/vtdzfGHtAVE1gJmghVTAa2i3pNTKrEpkhJyPSCIOViCfGw'
+    b'97i+uWH31WbA45hhVxAdHgOXIhyJahus7lIJ9jgJfMC0WZxpLCCTgTc5woJla4bna1ER4u+4XMRhFstuxy4HOxT4YmGfPR4IZ5PZ'
+    b'gIqCT6mCuViENYcAV2GpvqOtvWb217k+x5zTo1hgE5OTPGXcl4soB33qlQWacVm712rGsk6ggxybh3jGUWsGlOzLFyrbI4QtRJph'
+    b'Gphj4l07CCh0OB+LtPGMcxUiT7pcRA2Hc5QMVDR+pFLXJBgMXJhOcQaqUSawEnfmCNeXimCww3bjHWoaVYF2bI8TbjOkVhcBcBC4'
+    b'wcYZKNAvFmEPC2UBFwAMLNuPEjFxbUCAZdiUik4cDRTZLHO5iHRYKAO8LaXHlnvGESpyV+wb7JvqBq6B1uoV2+1cPpDgZYi+2bTI'
+    b'VIBKMReCaWiR7xlcvPB85/uXi6gHTjY2qwPdbSIOew5MrnpwUG5h8CONwjTm5SL8YbsVF/Cx0JK9sp2ggRbyip7oEHWelMHOqS93'
+    b'uYijoyXuxBj3dK24lGHPA9iMyhKK4VxoVVSsuHwWR7OodtkOJPbNZpOlV644dseE5AvbMoMJa9iLJRw2OzlD/O4JfRoC4am2AmEl'
+    b'FPVsh8ewK/A4rEslHFfJopfAGZsdHxdHFULq0xHuWo4x5Klg5dCrSyXkgzZFBQNQIsh8Fr+ra8SgCrkw8DUIYSwxV9jLpRKKO/Cw'
+    b'OH3DBHaDhc1gsWzvMIRgCUEL+gKzX0SrSyXUg7p6oCShroDSENVzS3as1dkJP8Oqxts4up2XS3BHg8g1i6+WgdqCMJzPOvvoPmcm'
+    b'5lHhVdC1CyS8uvvhxhwXiUUIdmZ5a3AnkAn2j1ST8H7owG6QnG7yhQKsOTi/DKBsbG7qrFDCFeEoUFUMD9aCi8Kf22XMuFjCwRw6'
+    b'XgMC0hb6WpkE7B6nOspmaUpevjbIY9r+YgmHeA3Q8wkvUaC7Db67II3EVeNnCwWx+ER0YV++SgdzkBuNxmfWKA+itfVE6E4QN6m5'
+    b'HAbcbvRy8UYfw1wZzkQYsHNtiRbtmfETfQHHYYQgpjlrxVNdLOAgYTRHHI0DXl6EMaYbLbtERCq+D7Bm6cZg1BdLOChrmGUWuLsF'
+    b'WxL1QQEA/QG4L6bZ3uC+YFgb08US/PGQ00GOiDgQfvw11hBXWWuCCaIIzGqB7b9cWe0hOmwcUtXCR2ODtYtN1e2TxSxQom1L2X2Y'
+    b'GC6WcDC4OOWk0VDXd6zgJbMC8ADq5XBMsLweYvLtYlU6xp8QioOcGrN63d0R/zv8v0NXDc6KQF1xW9tebA6HbcAAhiPms5nA75BD'
+    b'A9vjqgA5BCagU6oYvb3Yon053gGeHJ8dvbtBMCXGoa6DyIzoqsvmrDSGiyWEg0VDav3cdtoNcIGjDEDfBiHtQYwgMhBTOyDnYnNI'
+    b'x/ATG56oGpDqMrW1gmraiauNsCC2ezu8N4HpQgnOHfYh2pHaGCmD62EmqD/Kj1Oa2Vs8SQoub6fzs8skHAFfdq05ftTaCdAZlqLL'
+    b'fQ9qHT0T/fkC1FztpQIO5pbg0wF6RJwuwDJ8ERaMX2oeFJtsLtujBvnSNfLxiGMcfqhPzMzDsUwnADkx0g6G6rZj5vy+lQsFhMMS'
+    b'hZR0Del0GaKQU2od1nuHwNwslMgwn3mxHoXDDCrBwMMGh7VVp8bV2XG6UAs1B8L02p0vL/Z54eCQABanG0dYtPel+0pkXnxmwMBk'
+    b'Y0wvAbRaL16igz9qAUMYeVdUkWCcQHcBkyYYRbRn4Tha2DCXSwUcvIUDsyzXicFjr7H8EGbBIuBB/KhgpplGT5cGz3iIbDoTxg0x'
+    b'jthojXOa6thkG3uuFRJkoO0YyaUCDpbsrBL6fC/eQBTTzDDaCbxzk2/WUZCAoHipFqVD9M9ou7Pw2eZGMhWFwm20RVTLcTQPrUKu'
+    b'r+tSAYdNjnURA3ICoq69CdFzZEIPAWgJsOIzcOc4vEsFHDZ5GMAK3o1lNooxrLt3oQAEdvZ4jBbx3sZdGpnTISIEUwEwDSSUuicW'
+    b'L3BrXdYp4dL2vFzMuPJ96QzywVUA1bdyFHpKJmzTxtpB7g8TKFvhZhL2EHypgIOabmBRasRm+IfO8wgDdkKoIgEzJXYi52lnvVRA'
+    b'OcxgopOrb3+KMzs40Glo2BloNaCeFve9e+mX7kGxx6MYH1nxnFCW1tK0Y4KOamXxrc8TRlWU+zovFXAIOADrVKYNyTB48gmvB6YH'
+    b'Tgwddk+/XNgr90vtoB60CADsLTFzzthMLQMD2GHrnq8RzcYsQGE/L1qi12vevnsNhjzEhG0qMnyMkLRY2GbIucO5olj47Sna4/GF'
+    b'/RohRxjZNfguNndct9Vnr94QUNs0LfqQKlE7m32NkMNyZUM0AIWBsd2EluC3214TNFOqYBOUSw7KXCHkeNQgzhkG8RjdWnPrACM6'
+    b'iGFJDF8ytmiarssuF+KOaK+31l0lNmdru1Fmsx1tYYNzQYpBrn0GkOUVMo4sdEINg1+rTA/OTqWIC60cYKVLOZl1EFXXFYvlD5Go'
+    b'REJ9XWlHUbYcew/OtuoZfM6Z3E6LaGfs5TJiPqJ7sOkKTve9tVeb0KyaUatqjVsbA3Fhwtgvl3FE3zp2gT/o4KR73TAL8SVwvmXw'
+    b'vcWHgLLxinmkw1qFgQvcYJgNf/YJ/p5m3KmAxlOo8pUNTzl/3Zm4D7dC9Qz4m34XcHgPTal7xXnXid1lV2W4w0whkRf4ww8S7FFx'
+    b'LRAJou7wgHVkC3nTfdyqpmKYI6LVdeso/HIRh3WaziwU1lW3CKiEPC/vq8Ol5dGBjQ2O2dO6XEQ4XjE2CFW2xLk+sLnQWbXSUptx'
+    b'VRz8CL3jyfzlIg4ABHZedUyDY0/GIattpCX2xuHxtw+AB+a1LxZx5oA9WBFpVVpg67PPtoMX3pcsaACxSlex43IRxwP2BMgkCs2+'
+    b'ROOt2QDBaiJcKBuo/JydP7ngnvGTiMN2EyrcXKUWdgAazRZPPEgiloA3AeKYOlZygZv6JCIcb0vxfsQkwBQQ085i/TDAkBo3WxQy'
+    b'ADTmPS7fbn+gRbrvtZA69FVnS8rULUMHcUS+OVY8HWsBSC4XcSRGJhrXW/FYQ3ZwIofqRtxgbpvlM11FIrbXy0XU4w1dl/YEoN+G'
+    b'CqdUQ10rNKh8KETBaoHs4OmLRRy2Yvpsyyh9svpGdTiQpGnCmNC9gsK2qbzLdvlWhIPOut0zERwUonPRqkPEmpTAgrCmBGajbGAb'
+    b'LxcRj2FvZJYmOlBBi2myKNb3WQskCWJfDGxv7XK5WRz0iRDUGBTOCKIFckwX+KFzG2BWxjdV72IPl0/ieNAelHe6oIvAg1IhrKGx'
+    b'UrE7ptCWt1ikm+VyN3vQJrC9iRDJoGxu5fECa+bMCRqAKrmkxLric75cwgGrtQi+GL35TtxzQA3w7Xa9dq8ECCGorgNse6kIZ86c'
+    b'tU/GGFOVFKz5aBVu6pQiPHyOSpFISki72LKdPeYYbn6kAD7PcxGmrUJ26AV7B2lHfs/W5Msn4Q4Ka0NbLP9MKBDctyloRNhrwomo'
+    b'hmFs4njvFzvZY9R2sOlCPGOpiKzDsUpBJ4AZL25jK3CCsFKJl0s4bDamNqDdK7PhxCG/xSvsyGDObKDjtQb2x12+Tsdg1OC9negP'
+    b'DMddL3R1pQYYwXsY/joBNS8sPVwu4uABob6Z4KYkYBwVILziX9tIe9ncQm3sxNKN1+UiDrud8E5g4gCrAP41r9z9aEDLISoZpUOQ'
+    b'8bTuilkc/BP4ZZRCLNB1EG5jEfCwOQ/AFN4fOipXMt3FIo4qO6PZEHkcSCFkp74nuHlgg22yz8lVn/ApFytUPdjd0lmELrmUqu16'
+    b'ZnPNKYEye6QQ8nJw4IZLYtHpPjYefYebaURUaU5VaFjDZEzwSTkFKpQEouOharlUQjrqazNysKx1B70a0BnjWucA0TmHFQdOeMSL'
+    b'BRxgLPY0fKtmuDUwLa+gZFkXD+9qQriN3/QwLxRgj5fW0JVedveA/Z6jI+z15PxAvarQFJTVznTJ9dBHCccLKELZMm4bnVG7ImDe'
+    b'0a3NEpU5lau/ox+1XizheDGRiW9Yr5KNdCFkcHS92xAaQXpHFd+B19al28D+HRPfVeQX/BgBn4ctdFeBZgZ5IwLKUt2+8PPFEo43'
+    b'BxrKGZAr0dkX5XM4TBw7yGlYufRoRzP7UglH/10B3aFsW31jZTAB3XFVGNcglDqcExEPg3QXSzjMgfUhkLoRbBtyQS3WoGPx1jO2'
+    b'B66NqlFY6VIJxwuciNYQMi04b/PHWUdrZbo+iUCzjYXXc8ldcLX/UcJhlSDtlUG8LujQUGxBxY2olus9rGJUHRRHsRdLOBLs1ZIF'
+    b'UKypvEiic1ylEZ2Lbq3BgQUC7+CnF0s4Htl4a2yCVzcsQFXfHuoO0SteCcLEBYM15NQvlnAmiaMY18IgAtjZAQasfcNNhCGi5cSs'
+    b'R2zxUm11R4sjjnXjwWYTiIz9BiuLCN0EAo8DHEPtMyjnQglHPoc3xb5SIERsmHUpxNSADgE5iEzsMBEIoflSAcdLa8AeCoq6gOnx'
+    b'b3tDTRdr1LANvxeUFRjQ1oUCjkwrGhO2SovbqurwUJYNu5USAbAeE/TZ60jqUmM4XrvXfLoHtMUAwtvIyr/D/6VTWdVAWKmqF7w0'
+    b'NkRzvAPJOP9givJnvBJ1ZwwO4L1AfmGnTTRdJV66B0cE4HMgbCbm4FIoKL4bqzqzcwXfQBznlletl1pzOt7i5A0annMAKk1NwGGo'
+    b'7rIjJbsJb8VZJaPvS9U0hTNlBjrDwBsNvGhTnpRQXsbDdq9ElwRlqftSr52OgQf3rPE9mqJEEwBRhdnqkh+3sRGXJgHjUneU/XGJ'
+    b'+oy2A+yZA86aAJ5VXLNgoboLb6E4FetfKuAwg+6V2Q9Zxhuxs2k5LCMBm1xs4A5+UrnEvtTQ8hmu7kZSwVueeYS5Jsg729P9TZ2s'
+    b'kVUyeMuX4ouSj+mVubEipwIYFWkFcGT2bDGrBSLeMN6aarhUTc+klxedJamWt/adAEsVautamos5eWhQX6eKj0sFHDMThwo7R1bS'
+    b'YywdTzHtKQmFtakZ3A13N2NfQqs+nOCbeIg6Ol8/5Qgu2DSQDz/NDiT2JuRhMDTUtETnLhdyrFjoLdjsUvRdl+MRtL0rkF4VHlvx'
+    b'qDXft/f9ChnHIwc/bJXDdkMVWeAAKLRqf0cBZa6s9hkmmFmvEXI8E3V8zqTMophXNAB5HJ2+NaNupqKykEe+iCN+EnIIEWrCQKTM'
+    b'Oe2adOYN5HM5eKsaf6aj+8hULjrb/SgkHLTXokCzeYuJ511GcE59hFIfrejW3ys1T017rhFyTPUD2KFKC9jSICyWrec3a00dNm6o'
+    b'0WCPWrhiudzximiZrDrL4RXYVlgzQ96HssKn6pWUcI5XqVdsvDtm/EF2IspTZmy2NFfg2Thw5UgGj5WH1Tvg0JtrhByLJMoEbQ9o'
+    b'HAhWwUkVmWkrN9nNaodF47K5CMV+vHo82LuBfg5leLrdjQ57geHE1YArSSUr61DV1eUKey9nUqpzqfLsSZXTMUKOLHAH174c5oHl'
+    b'VEBC2pfLqP5Mfr5v2xuISlfXnyjTjDNFdj/BELorLiL8V2X4D1eP/jiLbVpJsjwY1kCn2BMtkW42W2kpDqVimoslHHFIjw7MB/M6'
+    b'HZyAQGzPKrpiN0DqBp8PEKoXSzjmScC1ZpsdMKhs5FAZmn1wp6JkGExYBLBwSXL7JwnH61OnxGofc+x+q0Zfp1pr6OjaZ2y/xrZt'
+    b'u+Au+5OIo9fFo/c8sGyvOL4LTHyCUNTtIPup/MKa3QXVHp9E5ONpMi6j52SU5jRhj0BxW6z1zbcesk7Dk2rKLxdRj/lbyc4BsHUJ'
+    b'l6S7Dgx6WhWUmF4AJ8Xmi+7TPoo4JrlhEr5kY1ULONKGwrsMoDXeqRAHXBsTQPeCOoBPIo6oB8uq5vTRIdst9G1RLqUbipbNjY/3'
+    b'Lix7uYjDXhSTq+66clf1L2gHrXJ4KLNThcS3ZHzZK8+LRZzJRItep5S+R1F6vDjGUEOASZoiEFojDsqny5X2CNFZed/XADyrXZ0X'
+    b'xYi1Ygi79g6GsCWxSxeUBn4ScdgLExYBIrasL4YrE9Bes12mMROnhCu85CW3B59EHDNLy8KPqpWAcv/xp03OW9V7dolhdhfAqOVi'
+    b'N2uPOXXKflKhv9moq8fj4hFH0YV8EtdAsTb47YIk7k8ijnahJQGeZchMAvhPFBSMG3pZe8yhU5eEM7/cuo95dc77aLp3fS6cUpKD'
+    b'1cfXzdcaK0AHluvtCh9VjpePsee1C+GOTS0h6mrZmqjmilkzkQMeq1+utMfLR7DZXuBeS7xOWF7zq2yUlig7oK8Gjwu5v9wNumPQ'
+    b'q6rmAqo1S9TwI5amA6k91QWl65BcbM2NfrmIQ7woG/eBRbQV7AStV+WMVMQ0awHWpni7Khz2YhHHUh/n3LIedarWW2iSCboPXupV'
+    b'am3dSO6hjzIuF3EswobLsJ+7p7zx6RuM204gzaqINkvb0OO2LxZxzOgxdiy8VJ2EVwuuTVt3v0Od2HqqBsxDoM358oU6kpn3J4wE'
+    b'phSqSRByOBoQ0E3fdFPoAYq6Hr5YxPEMfsMpia1Te4EDr66k1pXSmlKQ6bkA0/HlYi94NLxpqlLDoH1LiW1E0DbxVNPpBEFlRWCs'
+    b'2i6aw+lK6hDxVl+R8NaK4LiJ8tthtD47AWONPItZJZRdLhZw2Ome2eRRdafWsWqbhlrsBZdcmHnbBLPZkIt+oQR7LIVPpk+gvupy'
+    b'60iBJd9xl6aOu2qBUPEsRNiQLpVwTIxgDmXsdMqVZTmGjvbNYBq9sfcTBWDPL5/C8WSTdTM9xkU4dbr0sFX5HlmNMA1eqQSfRWHy'
+    b'xRKO93YYk1nTDQK1HUEdrIZyvZ1a+ca0rLYIsHuxhMNGe9scyqLz0ZSUMAJnjB2dBewAblmovM0Y61IJx6TPif4DBXAVur85mQYx'
+    b'oaqMBXffOl4WuGwul3BsBdKgDJiVEshn2wI4LuxRi5pVrYxvtR6/WC6WkM6xx23NqcVm06UElCLHnFOt3qCshhXL219q0fZYigCN'
+    b'gVoNWFZQwhn4yWDSCnXJqPULZMxst8LFEo7ZBKVmb1126kYEnyAEuQqDyA5UCYTV1QJ8fl8q4cjj/VB/Z60TRCAgLLRi2tK1MEwS'
+    b'JDDZmHX5HM4c0g4/c9yEAzu8Erq9SkS22n+42CAVM7qZZrxUwrEGfmlM4EVUIypxOUIBWCnt5rwKpspQH0RzsU3Xg8WJZympRvFh'
+    b'97GFAgYhIibFamcrnrW4eukc3DHrDHTas1lZN1KAsuH7bEGVLWk7p7y/3U4k/1IJx5QIGZbpsB4cHSyUaAAjtb53lYiojSSkK+ZL'
+    b'TfqYWzPgcSmrpYwanwKNwRsJHBDYjLbN5merC4tLBRxn4GCGtRtdu4gO8T87DDAmh50AscWxgsZcagzHO+xSZoiseWOtCT9EomXV'
+    b'/SUbdRhThVq3OkS/VMDxhBGvsxyBgI8blE5ogyLpMq7YbdUFOoxwGQ06CTgA784nhiCWlXUoe0JNaY8IcQShEYaCTuliuHSJ4pnG'
+    b'IslBqDFaiGEcSWcRHYMBEsBHEQ/OMGZcqqbx4PEmwD4agKPs1iq5L+HiXDezRqsuwtG2VsqlWnTmoKkoWho8XYVnLSDM6K0R21R/'
+    b'ZTpUuu9yyZXOBwHH21+HPqrvf007KnMjWeWjA84G0bS0GSBwLV46g2NbJQce8oygRnnKIjS5OofPBviVxIzaUD//fqnLPp45sLcG'
+    b'xxmUjmeIY17hAFBpbM+zKkl/RmVaXyrgSN7GcrrJrypU2mvE1dHTqRITLVIUJBuXNCP6IOBIeqA4WO1WXXLtBByfjbDqajXqbs2p'
+    b'Jw7k6kIB5Xjy05yFLaCjorPq8rEL7pNvNh3/gWDV2CxdOoNysAMluWYDSRZJB2qrdQJs91QYOKCKFlel1KdLBRy7D8BnipKAfJw6'
+    b'94y1eHQH1Upra19WhbCuS9W0HrPNiQVep9FgoNHNWmV3E9AqqMlKwVQfotJJLxVwvEpRxXjIpYJ8c0V96ooTx6TzBuRuKGgKLtpL'
+    b'BRyWaMETpKREy9U3/t+6fqq0yqdDyh2B2si61NDquULKNPmMTutCyHHKjIMj4DHCnuomPYAzmMcFEj7e0B0Lu41zDopGkIc89S0p'
+    b'UfxArdjrDFYnmDrhu0bIseZUTRoGPC1JO1klLGxYFNiptZla+uqS0Fwl5HjVkUeoah+jPrpBOanqHep99Njf6l0FM7bma5brmJqi'
+    b'S0Yzi84kIW1Kfcnqqu230rb6ckNNDOcq1wg5FnqvHlImNDvjzOguqSApuoGn1Qs2ClImTR+vEXI800jRQ3IZnVmsCSzzHYxMdF2z'
+    b's5Im+mZHv2ZPzvjyONX22+laHouHKkxHkCAwKWE4KDuDAL7TNUKOhfcFrNeiwYWrIT0rU0+9lBdDhDqEoDKAzVwj5Bi41e8eSj0c'
+    b'bAWPJSrkGLzAqYvOwxPMIu1rNv6w71OHJgkqMW3wxJDiXPbAwNhijScWWdSx7RoNPgYn8NGaxfbh1SutKK2qOxWATOBOBptjJDXG'
+    b'qyZyBGqjwNOtTl4hfR3DN0SnXkLcVTs0dFte975GyJkWOQApOZMQ4ClVnHFmu33tW4myagK/p5ntCiHHhHpbGmhjjKB2oUPFE+hy'
+    b'drHrcjaWoUeISinXLNcxWDEEShWnAOBseVWTLRaeg8pAwA05JlDoRadCH5MLjtnWfXmrprpK9slw7GVgwQni1dFftd7sQ28kXS7j'
+    b'eKpS2FoMfAdHZA85hqReFdl3D2DbetAlbP7gV2V86g3/q617S8tuNj49UJEtX76CVUJVSwajdn1LHbRH/MWV++kFmGf76+bhvLcg'
+    b'W7fd2jUOqLJqjU4HayV4HKca3YwLxTzfZnflOMYsehSlrFFZOYM7AJ8Sj4PKR9GejlO4VtDBQkcvJinJ2M/eYJ2t9F68SsLVnM6B'
+    b'IFtSb/8rBZ1pugvarcTgvNVCTKV5qbBN04Uw9DoDxHMR4365dvGspHhsjlYqXrqH0fw0LsEJBSnVz3LLwFae1plf7rN3TtIxoU13'
+    b'txHGH1H2AlQ1+B70zE/oXUrNGDhkzMtdLel4CWTVA1T9a3tZavEC/rChqPCMjXLEUkfAG/taSflM7oAZ0VYIincL162HrHbCwKTc'
+    b'uO5iCObulwtlz0k6Jk4m1ihtp0oV4HOKUYeVAqFAWhfVIKygMlfv05n2vERt4xchiDGd8D8eoXRgVVfgSBEbCOq2ca2kY3PBxhSi'
+    b'Vw8bp/KkTBTqMzk1okP3o17IEKzLV0s6ltFuFVAuyOVUsxCg+hwoidfJqfOY74IqwxGulXRso9faVI1dVhLlqkPExnRin4Xb8D+h'
+    b'hxbn6tdKCmeCrG2+Q6dA8ICDrIc/1Dgbe0JZVm5Y8nBXL94xyyfjCPBGKAPMCnKgBp8lqJNLIEAVkGKtMIcrBR2bDIQMCS8i+zpN'
+    b'1aFFE77Oei9i5bSzXXDSX85uPiPoiEtn80RbWAcjF1hndc5Ws2uJ2i2QhFVn53Stdz22kFFxYk1hqSLMECvYH6AE/mjyjdVVraLK'
+    b'6GvVrp5psaRXLQ2ueqksD6fk1L8it47ebQITyLGVeK3Wncl1yDrVcymo2lDHb1CSsXNqEAbC7WmH2LYrnPj5FrYA+OWFta3xqRpv'
+    b'gmoCYPKBGBtMEU1JKOF1cs50smW8jMmsMmLADWTxRyIvpCjgxpMtw+gmoV4r6Mi4svJ4cTN4oWRU4tbVzma3sti3fer6m/a6ekbH'
+    b'7COiK4ZkUGBICkDP7bXQ7K722KuyUzsFb68WdDAjYINZEdADzMIVZPWiA4FZFUkN9f2pSg/c6UpBRzC0lUWT4iboQX2HCrtia9UV'
+    b'6QB+tWCtttlr5RzjkQpBuo/REe+AXBXb0cMwQIxo1StwR5DsKtcKckeq17oi6untEccyJqO3YYeuGBpsVodVeZp4rSB/bFzWCQnB'
+    b'sAuMuvS2GJh11tJnVnmt0xuZ+5fZ8TlB4Zj3CyiACja/ctVDERUQ5gd/Dh63K5ntoLNXK90xkmP+aQxvFo5n4kR1YmhUnLKW7avD'
+    b'AIPbo+4rBR3DHs7AQflaU4FTxaSK3sPZraPcy/EhVBgR67VLd6xKgujZ1kcYVsnF7BIIpWCoWWdZVg+yxgYLvFZOOTZadmWnPnyE'
+    b'sEwxWVd8jl39HNW0ybXuoinXmtGxWk/NT5jFVK+PpceIkhIfq87aT3LU6oWNula7j926NmQ/qQ8y0A4csoYexzTVoNfovF5fNkJe'
+    b'V9rrscHSLvBxHENWTW+GDo3op5oXE1Lhez4baf+6UhXO9CfqbXqimm/qcBDV5K7p6lSPYgY4WXYGpuuvNKIzfSHC1FNiaw9NZAPB'
+    b'I0w9u1mCzUpoSqrWmFdu0Jki6W4z82Hh+tze8X/x5MH2V6T70Vct6iZ1pZxj3d0+pQl303KIkDE9vcKMaopOGbi6MTG4kmvlpGNH'
+    b'Mj+rG/ic3kJUP9e9lMZgfR0OmhcBREpPulLOscwPwJOieqfssEy18C/l6hmLJS0WMKsCyPgrXcKxeHqUloqH0hHyQL6xbvXs6KfH'
+    b'0L1K/6ZaoLQr9eB4X1IGW9OT1002c4Ffbp8MbHbM6VXcGcYIKeUr5fjj9VK1KsXT9UItTa8AAnbqBOpnIGPXozZ9jSvt51gxoGMl'
+    b'+FCE87vAd6UAp1OFjBtSHePIM9Tqr5RzzOmvzptR2Q7Q6CTk1bBUNcIK1pWAx3o609or9eB4d6K6n6we/ymp57uyYlROVaEMevCC'
+    b'rXNQ5n0lqD9enySdCzfVbGBJIxgvktVKGbUAhUqJ0wrWXWmnx0IF6KLam0+jvlV243WUdL/B3Lgbm+3srKD95cz1M3Lc8VRBScVN'
+    b'T5gDRXvcI/gtGAT6Nas59N21Mq+MC+XMfObeaqVQfdLrQqKV3u6mgmZ1mFPRukXglXKO5/ZtSpVPTw7pkVB7uoeak3XLWI9bQ0h1'
+    b'XYmtjmn/DMJuKA+4Eai1G8XpTQaoq7Gjq7V+B/tcuT9nLoPjbOxChhxnm/UElFFiCqxk1boFuEMGa13h355vrtszXgcuRIDbpdTU'
+    b'YY+m6QxVb7GFYUocsV/DwJ/vsdt1lI5epWz0erCaFrJ2vcepk81htnoh/EpH12dkHQuwxmhGXfZbO70r7UBVfK8qyz6hd0ZNWFdI'
+    b'18s6HpeAqNyCBXW1hls6aFJnf79zUX+vJagylC51taxj/1J1dwhetUUNaMrXAEkgV1IXS3UVDWEOnKC/XtRRC0+ovnssCMYAuHdq'
+    b'YqpUdbCzmKaeLe15XS3qTBteCy5VapprYenZEf5s6KVEYa0dd1UuZwzXK8ax9o+A6iCtda9TfpcQ2Ei6jCPO4iVWmkPFO/VqUUeY'
+    b'j4uduJ2uto0qygMHu2yGukg3pU+lZeRy8/WijmnaXe0QK5jUtz1DaL0lM0PxkJk1MeDaarb+Yo/xbIveAJTzKYc2x4ChK1FB/TVZ'
+    b'ONQhiG8q7+NyCPF8p15TVbgQVsi15a07ggnqm4lwWLvfOgTXc9H7aknHFC5mEvB1UUEqqKg4mKV+MOqsUQCtQYkfuV8t6dg7z6lw'
+    b'vPiYptpVETuYB/ALMqa+Hn3FlcYVjuL59r0xdhCjVZHDxhspYcI6XVLYFGEvgoANKOaulXTm1RQlqgzbG0HRGZ3jWnUsxQkCL1YI'
+    b'av0pdnG1pGO7Hrh43Hr5cgi7WmCkjfg8HfCDKVwN2BP07GpJx56+xHOjXNaxVHOizLu+iVJDPchdmnHFXG2dV0s6UyCn91W9EuHg'
+    b'yirmmNnnbOOpEXk2al021+Vnkc93+AWxzpCzXt0ARjBDkEx3ehlTp4SCNaxedOFqSfn4FFDaexbhWD8cwGjBkVRMmOrq7vQO7gQn'
+    b'XW25Z/r9mjDdqULEq2p8yWR14DHU6scvO3dVWfTVko6tomoLeB49fdOb2uufumo1FQOw1OoJ24IB4F6tEWd688I5QftFmS3QMgJ9'
+    b's0rYzmifSw7iOSqkul4r6RgJ9ZDLFqXZ9tRjRBnEqEGbBisrnQ+wVrf2WkHHXWq6qNIbjco+G+Cj6jNb5PTeshpM49/DrzREPyPo'
+    b'TJvYBGeeeeFeQfsN94BTt8p96KdMEfTy/UPj10o62q0qHFxqVRdiahPHFtXd6pqJ30a9hrQ9fm9fLen4plN1w8xYwEOyIfBf6dtv'
+    b'JXKApJXBvOFuuV4t6diM06ordMcRjfU+feNUHh9HOVXGNbaruO3LtZLiGbNV8pBqo3TFfAoRVp31Qi0EyKH3lPUk4+WCnunNSeSr'
+    b'Ud0C9WzAcN10pQdCMeDXY2xrnVXD9nqloGPClXRMnY1U1JxTWS2XUHeZPnn1gR3T2zJjKtcKOrN0cFqirQm7LB0eV7UvWzrdTcA8'
+    b'vJHz11z1PNvsMhHDhbfyHI2IZ4jtPsYo9XbQHAFnk/dK1wqKx6owjW+TU54+dN1tZ1W+aFIbSy42Lxxi3VcKOp7q6n2PsdXf3k69'
+    b'xCmFNh7gqiKrplazhghirp3RsXpoLQcc8W6o0zmIzmX2aZzebsx+xNZHW0r5vFbQmW7PFbVS/W1SU6+hAod9eo4D3oQSwDRSm81c'
+    b'K+j4xm9q3oeZ5tL5hh8smw/N96rs8YL+bSJSv3aPjshBJ8VsUg16Idp24KPaFGVINHirsVVDb1blK1fuWIlIsNsTdz0Nege+6zgF'
+    b'dVnb6ite3fI9e3y4v07OsalbUlqi2QUAHoxyhGDRg5FxfAVujetZZQ97hbU+39uteBN6ngZNy7mD9Bom5ZJ4rkHu0PEHXnxfLcue'
+    b'eRkbvHgqDk2QjOg9f1SVd2cc7Bo2shtk0PfrRR07vdkKnVCGJHh4KtoVgNCaeutODbmMFNFdkRXwSw3ffKkZUt4r1kM81/GU21up'
+    b'NX3GqnMwN8tVpOn5vm9upqbEZRiFmTXvU8UWzFoNr6MrYHJIfF/melln2r8ZPBwkwqnISk+8G3hTkDeKM+slxK4XB5z/F2SdyVgL'
+    b'cxWVTuoxpaHLhQxZa1kvXKrgfm420F2vhseKZVHNeSr91IHEUmzCnByr1u3pPHZOdU+8mA8+2xxMTcbgg3oArqjIpOyo3ld6a3uX'
+    b'Ki9iARqtXisoHBVwjaXsyFRq2XOGoXTWsQKj652oPoKAxbWC7Jmc/bhA+ln5Qrmmoid+SgM6w+LNQvkgOSDzfLUgc+YgQpdaZuUY'
+    b'wm6hqCf+dJWQmKfTTeoCY8Trp3TmZU8l6Q58jz21ENNBotUbhMUu3UbG3PUe3vWSjuEDuFCinvMS7m8FxMpu6f2IRPDaRMu4c47p'
+    b'aklH6mSb+uD3quZPLJOBCagL8qlsUrXmScU25up9Ot4NOthg6slBbNX2uIcSZ9Jdd7XKKVKncEiAvV5SOBal5K6D/43CGWWuqVIZ'
+    b'Q1bqCIBy+gltqztcLel4EAFX9urJ5ZhNzkr3Ix7G6bN6E0Y9S6OLr3mtpOPNnc2qFxhloWN634iYq75TeqHbd2/9Ihyv2q7WiGOn'
+    b'MfUeheVCLkM+PW+U+DUNNSitQW92a+v85Ullzzcc81jNDkmXP4Q9GOgp2WcSNErcJuSuOtR4ve6d6VejBrRYa8W3tUqwj3nW1ldr'
+    b'oQlC6aFkdVG5VtLxRnIvv8qsao0diPDV6uU9r5eoQgaod7sDZC1eL+nYXsav5GvwgCFlSqGFufdmenFCf1lo2euC/GpJx+ybrboX'
+    b'RxwaxsSgrvhxqvGVsqkt8RDSseu42u8dWyOZNtQOerFY5X1P8xDUJ11PFli8XrWt7Hy9jzim64q5qEQ7d4X3ukEs05lgmmvIzl1P'
+    b'1I9Yr5V0pkMZaK/kOpyJakGy9FxfiHqhdqLcpZraQbJztmslHZMnleGc3al0sVmn7g4uxoWTLUlvhbiq0kbrzNWSjrWFWw9I9Bjs'
+    b'nFFHRR6XV6bvIw+9MWWzPT1Zcq2k4zVDN76FjvPAmzsYr2rMhksVkuZgpnjebkauV8/piJebx+95Mc2y16mpUR3zlF2EZ5jTEEY2'
+    b'/+zaOR0PPkwLwNoKnGT/HSaU1K2rQ5+KdymDjYiK7mqFOFoT4ERPNJhcfAeJTb2xF/QGsGtNN8as6VKJ0eWCzvcbUy/u5oGvICPl'
+    b'MOGJTk9HmwqI6FnVFjj3ZK+Tc9Tvsowh2g09idLVrSvV01GsraudTtwSWGJcnnj6bOeu1DLUCCbGhocMqWapmKKSDj0RqgEBnd6o'
+    b'v1bQIdaKwMSO7eRVVjyVMSNyduXl6FmB5JYyKeu1go6vgQQ1Lm8A1ZGqm1Pc3QV4TOk14wCdyNuvNOA/I+h4T5ydyil2Fw0cTRf6'
+    b'pXvsVK/0oXFRVTgtXn5I8HxXr9KnguxweOmtlx1xA+rIADwZfIpk1TDLXqt0Z8pQ9YhTCMuq3K8C6QLcvfoV2q4AyhzVhTXueaWg'
+    b'Y9JUUocY+ejFAi0koGpV51HqgetqROG79S1fK+jY6mu0HvOpy/E2fZpu9NaxHoOceCC9SKIXMi6/jn62H5eq7/QkFlMasSX10kYx'
+    b'4ul4aqPh8LYpV3GloGOVTw5qiYrfVFL/tLHX0WxjiyaOdqtzmVOz2SuV4cwV5y6x65ladQIwuiaueiiO/wMucbEwTlPTNa77fHuo'
+    b'WcRn9dKd88oD7dbtntR8ABoDCh94DPUUvFLOEet7cJ3yHTYBwUxwcdIbeKjbSNubhGNQd9grrfV4PqSgPbdMFDdqCt5adQI1qNEZ'
+    b'/Cl53NMI80rVPnbtACICcLyNgLcSVjNm6bzS4JOc2iAEg7cv+cr9iWce7txsCQTWe71HrvSA0GppLGZbguFOR707XifnWEWLWbaR'
+    b'9YKdWLK8XFbbAAH+bmvIQV0Wug9XyjnmuUKLcq01K6WH2KMeDn7j4PBryGugk7DcusLHPd8jZvrYYikYkbGDmOBSE5BrXR0pooWd'
+    b'mzjscv+CrDPYO+NGu8/KFNGrYeosnsFcOpXP6rqgK9v2r8g66t7qC9PPCdPZBqAI2QMZAb8iobU15gvyG/F6WcfGMcar2R2OaLNk'
+    b'spymC06N3hyOA4qUunJw/wVZZ/qIpKw+Yqo9HkAt63OauNeFKTuvKozOH2RzvaxjhxdVGLJaSzkkQxnCAzBZVeLRI27fq3mn9XX/'
+    b'C7IOwWn7llpX9muFkwOMlmwq6SoSKDZsHsWkHcO/IOvIawMQPKjDqU1mFLR/7RBUBRKHUlWLUe/kbK+XdSxynGtnCEwWjMxFrwvn'
+    b'lgdwKCgXLIxtm8/+XxF1JosJwqc0Kby4miRmtT5NeqtXb9uN3pZaG/p/QQ3Lmf6kMxPhzWCzalJXcW/0BqD6cxD0m54CCiv+C6px'
+    b'7AXjdPqJn9q262FPtEGPm/BbXMw4NXVTO3w3rpd1bAkTqh5GGhHMjDmbrJa+RQ+udxWPLj271Wa6/GL/l5q2gGTt8OqE29U2UIV1'
+    b'2eOell96VTmsodfFrxd1BM0rqedq7Z2wq/dUAkSDWLZUtDch8CuUoZZtH0Xdvm7frocvdvv+dty9ecFPT04Ka9U5Gjg19t6xIcAC'
+    b'Qbit4VVk4NVeIv3UC/LJcA/ff/sELkab1ANTRbh6yklt/GdLhAp0dyXn80CfP+nSw7i/fcuv4+7121frcZ0ay9zM9tiON/PJEdEM'
+    b'sAqfUrAGVgBvlrSPfP6AtxnppwvzjyN/XOqXH1b65c9X+sXbHz8/u3JqfgMDqTBTM/RILr6l+sH4CjJdUOFnVUMXCXn5w+3jdy9Z'
+    b'tjePT+VhAjt01IZvAhCwcutL9rN0cLZtDuyrGPsJVX2/3sy7+y8ev7tf68Xr2zcHPUw1OrQAiKnKHaP6RDYvR6sL86xOBxYg/Wm8'
+    b'H+7u56vbB7768vd/+Or337z841e///LPX3/54vGfj096OOVprT/1YVbjTV1TB3TFx9VVLQhvQ4N+ehP+p4HHehR4uHvz5Koxow7M'
+    b'03h4UmbrVvB+bDTXY7OzL7PS+qkD0U/jrTFvx+PHhX7R372Zr9bRVUdvYePA4jD0TFczwfnRx5iJv1danBm6WY7D365Xjw8vx939'
+    b'embopoJPVcCojym6px78ZUGE1unenpiqOx/3y0Mf1+NKq/5p1HcP6/7l7eu3d/f85sW3t4//WOvtk44QMJvsw+5Gn7eXqFc81Af/'
+    b'1BwJgSsvcOJvehv/QMG+eDHv+OL+9ts3fNYnpyqzqNZNnELdlRoQZXgAeotRvaQ2q212/dlQ6833L2TTWPeTBn1OdDyFCVD0ta/l'
+    b'vTNoK46a4caacwR099NIf/jyr3/8y//405d//ubmb3//8+/+8pf/+uL1fNKQ4lT+YrfTMXdzVe/0lGBUtmLBOE5lWMHun4Y8TXPf'
+    b'PvlosQPIg+/EKCWkJtxAPDU+5rPZwSpOmauLn8ZpE1O8eXt/988fv3jz7e2bf77ANe4n7T+UzB91UNNng2fyWTU/4AK7GnIysdZY'
+    b'8udjftHGuHuH2xgPTxMLmxJXdbecRrQ7NNyTU3duUD8+JLPdMPbxzHCH9lzLxWi7aU5NPXopIWIibeBgCWoRAmv1So6Zz4x3fOGP'
+    b'QLLSaNt0GIFe79Zj52uEPVbdw/mAUz1MVj8fpuomGM4DkXycvaAmMcxUzWrwAb1iNKoaY9nzgx3eNzzd+Ho0NRX4l3M4W7eA3mOq'
+    b'uBUim/Bw6clYt2/m+ueZnmY2qR3IJvwEt9TxuILTuhKFQO1rqu0khNX/NNq7x+9+WU2c3jQPIqJDaBNzsmivQZlT2As4rZ5wzZbP'
+    b'hvzi1d23ZxZOuQiC2tNXo0L1ZF0bUydg23tQmNKRZ0z+3FjHuTq9uB4YC1ANxGnwyITPR23xd1s3wdjzHucGOzxYXkdTrlsurWyr'
+    b'26cSB/GKVcTIDE5ELaaezPEtjk9O7zBN1FWPhRspmToy9tLga9O2DOjLBJMOtcfbPDPcYaZTLyclq5e7c1E2dQce2dNzZgOniS8u'
+    b'1fSfK+9n4z01ha3esFGdNfAkNRNAY6s2BSeWF+F4jgDq0uejPayHB5DD8cONU/ltWnlYJ2QVWjRhBge2zM6DfuDj+u/8cIcjcngs'
+    b'waokDILFH7VgSOo2MUYPemwGp1CfzvTx7vHtYRNwszNNJZSpQiCogauzzpnoR4pR/T7jmC62M0Md5qiWTy2zZM4wJ7Zgbad8bKKW'
+    b'mpc08X5i5Doz1tOzyz5aWLlXMD+fg39fQP29GL1ouRccNNmVf6Ya/d3D7RsW65eNNDeXd9WzQjG4qrp1IBcTLQ4PoA78A/3B7j4N'
+    b'+z6c3gjj3j2sF+/Dxd0bbcnd9+v+/nauFz8+WQWpoBpgT3gemHobI+3DdUW+BOXpNYwYQ3hWiHzNr8hYE6bOVqlDYuq1qhFIqqW3'
+    b'BHqy41TG3Lxtz8nojAoZuFlvxv2Pb2EzBwkN571sj0NVRaHZiY0yhzUgAQ6OMJ3utGp6VsLHDfm11QIjB6O3wjCO5h3rA46uOsep'
+    b'PTRIgx5z7us5Oa/uRnt10+/vfgBNHUavzmU4I8CvGaBdL9bsBb4YSvBJ+Iugh3nSs7N4Ol4hYk1lfuPpible9WPok/wWUQnHo2cf'
+    b'Xeufxnt9++39B2oIhHt5++b28cXD/3qyBJGAQYhU52H13Jk6RQ9bfTAg9plYx3dxiecHdS/fB8yno+pFb90440JrdkVJvF5dq/iA'
+    b'1c5NUIHMQ/LOjxpenszy6aCwkNONvd6XIIrsOtVkPHmAIx8Zal62gtczHzW+/6gvX8Ovvl2vYVUvH+/b3rfjIAhCbsWoRFJqwQ87'
+    b'FDHo7Szgrl6lXNu0Vp9Z6HT69DANqNyPh7FDACUJTi6VIILsGnR3dgKtnt7G1+S2cNLu/Nj5pQz05XcNPrf3YXCnvpQzRny9IQKB'
+    b'Gc3SKzJA2+ng0F03wOCz84OXzwZ/idGoK+v9QUpyqCFqgY8H8DbgZ8GlAU11oU2cGVbtU1Y9L6W+fLiF8eIeH7UH0JJHCNnDcRNS'
+    b'UYQbFmze8I9GTfBtcewBmt5dXq77nfNZKda8n8uHEHYcHZscfoyKpRMHcTKMarQzwK9yqoS3RWU950e3DDze3d8+/vhyvb0b353R'
+    b'ID4zPFq91XvXgwmnHAabWscRwzBzTGmHn5boLb+iljd4lH8caV4VFWkLx8Eq19Yg1OpPnuF9/ZR1W0KTv3w63HEkEE/IIcF5wFHq'
+    b'BwEMQCdwgWAMeFRQPkpqP6Goj0cV/e7u8QGDeXvz3uJfP6XOapaczdLZtBpWRrdK6THqsb+YTrVFQIMZDgOP79b4x0efpwgqYvVw'
+    b'GN+gdMNXcE8SrtqnRt2hTsDLGIMtg1RiN/4w/ococ/N4d3/zIfK8ePtgn+S0qM7TR68mEl2tUozFK8K39C6m2ScfiC84DP5eK9bh'
+    b'01bd2qYm/KbHh3CFZhk02ucVhmo1iPcdwHgY8F5PeDzeyERuvlvtFdEYNHz8xK4kW0HmBBQ2NHfVjaawtsfR++AwZtiOegE+FfDw'
+    b'+u4fLPPdw+O392eWeccAcCq+6+V5V1X+FeDaEAzMZe9scYsNMz+M+7geHm/u+n4Iz65ySc0DDurQzZmHYhRXoilLSWsg1NFq9WXX'
+    b'fBj7h/Y4vvv5mhw3MGBjsjOvNxv83rWjh3qHpQB4qooBVwnrZ2p9P85zvUVs8Rv8x0eFZRu98TpHX16vmVs93rYBldZ8PtLbA4hU'
+    b'hyUz+pwg0VBDNZDYaqbauyQiKya2lY/zZBx81qEMNYNIXFPwwUyx0iaSyAapPkE1YXog2Wx7GOjfPwSJwwMvIFo2F8jgQSTsRK9m'
+    b'690PfIBxcSw+Z/zZccfH8b7+6EsPVfuE98wq4c9WSWo9HnMjeDodsiIKpu1TT58N+Mmd/PbcJoS5TD49jeliDwA/uJObBs6YCZk2'
+    b'E91wz/Xz7Zz9mFsfdFW/AUZx1upCTbi6oEND9nVP/q9T2vrZMD85+sNOgIdcxst5JSnqhqiYpu6szaoLmnrCAIx7/my4jz3O/7YG'
+    b'PO/hWEqvfKZpTy1E1UjYdTuibBiIvQdyzKkD0GdjAjYJzgfNxXsRiVOD5mRcToJkVPVWNcAtBkzobR3BfTbUOf4DCilN3Ler5rA1'
+    b'NW9Sh69QVSGvdKsp1vyTD5Dtf/HhNy8ez/RXx+/B67zXnasFaKsaYAQ438azOOHNvnR0/dOId/e/cJxo8XcgS50g6GltPx1mgLF2'
+    b'76A/4Kih7HnfPhvumVM7qzdKklUHIXy2gVoYHVG0os4alvUk5OLy9jNjvfhh9cd3b96sJ1C1W59LxWgBemgdqG7qUi50gCMAci7Q'
+    b'xs8P2jTqe4InU7u7v/2PNW/Gq1sg0jPHs1U5uBvrtc1YdtssvaY4lXBTrVcHUPAS8eyMCAYlJN7dvoEOfPckYZUJb2sWPDdECHnT'
+    b'ObjSNawLswgXmW16PzMoX92Pz/VIR+XGJdYUK9vBxYy7KWqKwm4XM4xRq8Xw+WAioD99wJtP6/v0o6pcZb5nn2roIgzUh2tMuQ0+'
+    b'OKKXsyWn4+jHT9pVPKkOp5H9Ub771K3p9CrOGTnYWKrOsfJnY30Kc6/aWN/dvZqY5NP7D5jaVDfOzCLysTaoEvg1hCnUb0Svd2/x'
+    b'irMDPx0Mo1HPu6DTG8i38EovwxRfV4SJAy51EFnc54N9pMLPbzoxqpeIXaoTlBKvY9SpspolmZmC8v7RWJfOj3tcTfyXsnzUKRhm'
+    b'tlPCWTo9bo1eZbXHUd/vET7f9w/c9/lPCd3tcaROKFWSJlFUTZdPN19TLR+sXSiEWZ+NevxwKjrGSZ6eqwCHLD6hmrpVtHqp0qrE'
+    b'xirY8pvx8PDFd+v+7t3tB0BzOL3ybu5Z1AMlQy/n7l35dBh9BJafkql2tzv501Cv25mzVr0Q2oveSym7TwsKIgafwrsedYObNDdi'
+    b'L+8/zN2bftfuT7dXT8dRK+Ot93bgrC2IjQGFnA4dok/48bINKoMtzPX9enX3dp3W+4v/fvuP2y9+++bhBxb+z3f3r9ur2/84hb6b'
+    b'f7v5WhdON79vr8a7V6fvPb02UcJTASJt1Z6LMwVfxvQGL9EW20TkaRZ9PSvz7dtXt+O9qN99Ihb/dvPVm9vH258+xf/96u6Hp2Lt'
+    b'Ap3APW2BtzFlqIywNMwiqI+0nSEvPWtwTuzvTgc1N//tdv2AsC91ZfzHW2Drnz4dCTyVpvd4iJuprbyB8jYVNY8G0wAPnbOhRjVl'
+    b'8POctN9rAX8+09/ej+/AsOPx3f16KijUrfzSEcAktstFLACOVy8QlSO4XVvCseWzgu7vsMP/fgvc++Hm93evX79781HkX+/vHu/G'
+    b'3aun4nbTVd7ImCW+HWQZCKMobTJAwtwiKFCobp8T94e//Onm74+3r9iq9aB1/J6Fu/nDerW+PasoTgUp+H2cSNtWzMK4unRSq6fy'
+    b'smAGjCudl9Ue283vMOh3b//zzVen28rTzumLp3IqhF1773D61mw/ivUq4zz1J+orKmXT5RSflfOTGtx8/ePD43p9vCk0NvlTT2+P'
+    b'9kNWlt6Y7WrJLrVUVhnBfj4r4amR/T/v+N3jjze/fXh4d9/ejINaEJH0WpQLS5UdeW+jc0NVBE51KQJY+G5iSc9K/NuC6t3iBt/v'
+    b'1TdIeRAgFbx9qoIBLMtmeTBoL3UahyaorTThQAncsxp1FDNnZb3/1mnt/nYHIDiZ898WZEWy33x78017+MdB5J7j5LX2GkkFTXrw'
+    b'cOoVQnjc0PMGW83061ljPpnv79+fIiHrj7f9vt3/+Au2DCuZhLMmpm/UyDXXYtU7ga/jVH9hF908P7+TsK90n4eoP63HplSTm68f'
+    b'79+dtWZ1cwLuYltEbAXSAUGv4JMcT+9AKWFBj6g+K+qDMf9MI7WaD3fv7sc6ffHq3TlTU3KEavVSxJZXWnPjQxRKvM6JUZ6sdxmt'
+    b'f07ue7XHZykAPDb49vPLqVfacYLTraien7WLEOH4Y2ytoJZ7qVUTmP6MrP/y/tBPMu51/v90p1w1p8uv4Aj3uZySvZSuqdiKBfBf'
+    b'Ccacnca///Xm5Hh/d4rZv+hz4WxLD2w2ZRku5QJNvW011eE+Cr6kbSvU5Rkx33zHurBQPxN31G9rTRwe3jUDsPckRU+DK3kqxqLH'
+    b'K4HH8xkJf/9K7vzt3RuxgJPfQ9kfztmuco5BEiEkGGkTGR/vn/dsceWiYnlQU+7hGUH/fb0ad0zmK6zpHpvVtBQlH45LZtaCVRa9'
+    b'jWYA9x3MyAz1iowtS08B4gVnPSfnqy//+M3XRKQPb36917Wbv8Bkv0fUU0kxQ1jVi0ZwbNcc45LlKt3VWZikMx5dbme9+R/bf/x4'
+    b'88e79xly2qCJOOLwSekOIV4dsodeTnAQbqDTVmkMmgtvCxkIB7gAkp0NT38k5I0fT5uES++3J2f+0XR+9wHGP5WnkillZOLA+4ij'
+    b'wIxCEOgLXkXQuoCWDv6CvBOA+d0pzQhpf2gP352Q4VNJuqJzti1d34c6CSUoRDd7zspcja97bBGms5IO7vS0kG/27bfv3h+PPBMj'
+    b'rQV04g7K+4fXd1aXzQk63gWkobsNQG06b1R/uv3n7ZuHk6APWv/+KwLYGWdH8G1K1AoCTSYDY1IE21e9re1UdYJ5E1jOBo8/t+9v'
+    b'v/0YhU/L+fUPt4+4iqN+LEHn7W2KkME+e9gFDrbUWIXwtlSeiL/y5ZyYvzbo5k/u+udO/HnHCogGOXs905V0HG1wEM5O5MDxQN3F'
+    b'Dj7APrttf8V8hTHenEz4L28fb19/QBsHLKNTTFzpMm4u+CgegnCBEehxvahnpINTusVZKR9t+N9Bz3f3P57mpeOtZ5yGU+u/NMF+'
+    b'IRSrwh/lIBAONTuI0s6KiekXRf1VtyNfvvlOU/ugjieA8/u7V6/WODdD+NPqeQXjWif4GvC0UVftISxaWNwJY4DV/6LYD4eewAtU'
+    b'6cdxMrhfgBhjqDY1Rp0gqIoQwFFssM1PvSSQVAmjUvCLRJ63r9YyvCObYEFlXUg9qJKmrmjVUb6qS/VQJvQviHi/WZC+DzTvazax'
+    b'HaMX/FVJ42BnG1UPiUGL0g6Qmt4VHcHXHJY5q4h/+/K3f/jTlwePFNGuQoBp3aEC+Nns1GNgmI2j1wu4DhM+Hz7+9u4N2rw+hN3n'
+    b'90CPG3o12bFpuWbUsFbvsEDcvFoIFZwR/iKc1bavP1xGom1v1quPKvYzH/j3r56KS13lPsLGM1UixUrbNLuNy1F92fTexlRW1llx'
+    b'b9erV4pRX97f393/TJXllO5YJKj3/Y9PJeJGcedlwAlax62HbgG1KxUHQEoJiU5vDdULJP5hPX4QeF7ZdM7el15MW3oWoaQgF26C'
+    b'njy3y+GJZjT2fBD+oFSfITAZz7tXj7cnSrfezGfEslPW6lkJvWOSRgpG5f+5q5eo6crAG61Ee9aMvn6na6JPxvQnYv+BkIZT9zmV'
+    b'kZtoGyTA7lKymVCpXrPyDwvc9KwJfbMeHt+jip9RnuPnt32KYbM3BaqrxzBbk6bbrfPP5B0U5PwOfRTw1Zt93x6eIxjKider7Wh1'
+    b'GQUeqLc9ZVVrD4CRiXqWyZz33u8N6LNteQ6EJe/XKdaBtHTprt6KE55bcsadii3Jv5r0vJgPKO/fhGV/CYv3FWapvQ0WflvV5uCw'
+    b'M9+T2nWXTwn1M83nJf23dn/bhJP/zz/xF+aP//nmt6PN9fp2/Oeb//e23f2h3f5fB2c6JiRXhepBiKFlYl9mp3B4ygTkgwSjS51n'
+    b'pf52trdA5t+1h/XRW/x2DBz4wSuZAkhQx4fi8ZlJJ0jwdl/U06ys2U91au6sSvz9AVf9EzT/iRIcT1ogFNOuMlV3r3ezwejOKQm0'
+    b'ZmWwEfHhZGcj3gkEfYb2foaRnoF6qrAMzgOSXanQaTHo7cxgMXUrbYPyFb07L+7+8V17Rfy5v3vvkaDw7R5/cTqR+yXkkr1FVIN6'
+    b'uFJUBeBK7KPZ7rZ6m+WKIVR84lmxn7zqr538ub1Q+bkSMGHZMnJBMawa7qkFj7Wqwqy2PoXp30vAzeu7+Q6o8Nge/nFgal6dM8JS'
+    b'Y6qRW+7Jw822bgIS5HYt1Z4V/0QRHr74ln/MeoGPHwWBHm4+3VMeQEhWaRQ0088GBqq65oRi4DERJ3tWvr21/amEt9+hxfbmU0nN'
+    b'w7vXr8+EH1jKtk01mgABp/zM001TW35pz7tawTUCw9nh3a8OX+FEaJU6lKntMnBBr1/WSTh3KvBXfaCpMR+G/5DR8L9e3bzPl37V'
+    b'jphXjf8DHDYuPQVRI7YAFKhtjgQM1rln9sUd1v7xg0/+9t3tMZq0Biqa3ZvtwsZvQIZPfeTH2C3CswgzBLPtDoPePb49fdSDWZ0y'
+    b'XdQ1ZqkrRNULhY7Qq2PnaPRUK7zG7Z9r3i9nD+lGU/WaToe6URo8eoezlL3V0NESy7OKtI8DHscKjbicSyIMBEuoqao3JWgG1k2j'
+    b'lGGGtevniOB+vVps/SFnYyrHhjDYekq+lQKActH3zQzD2H7rbZL4+Tw/DvX0agizBAUTlTb/Olmd4OTglvF6VFL+oaoqZP1sJFnR'
+    b'bK/wozcfBr352ePgTyYdVTCAH4U3Y0RQduW3gbOKCKi616amkoVx4fhPc25GGEl1+HtG1jH4rFIKpQXrNKqH0eHwe66fq6U08uGL'
+    b'zrD4zvXetszLj79/qczDH+5vv/3uUDmmHl7ND7BUIvqssmOrgU3AZ6vbKh7CMMHuLpd1uu9/IqWrD5aLqlrHAVnjWD0iAu5T/ZYI'
+    b'56cSZrsPUsbtF199/fXfv7T+5e9++/v/+uWf//Dyr3/52ze//d0fv3z5ty+//vsfvznYNFRYnb6DjglheR0QVPRiRG496L3AJvqy'
+    b'yjlR50nKynq8oPP5cMZYYMaZJT3iwM+b1ZsTrDI/c3CfRmzv5u3jy7dzvzyltanU6iWK8PL13Zv2dJGmY9dxaXrIClIKqyJiepbH'
+    b'V/yJgcX5mFY05+R8uON8OdqbO132vHqpG5HWX6mU8AGIfaxQ1F1gsHpvNdl9eikSvRrZmem3ihPUR7G3c8JOU/nZhMbdmwd+XW/G'
+    b'j0/FqN9H6T6tNIxem4tNKdyArI52OxijIWQss54X87ESUgfsL28BPd8qzfIgJ+upWN1gqW1XVw8l5TQhTG8wW+UcKULbX5fzs4rL'
+    b'l//r/XXMU2EuQgvUj0GFOUiIHcq1cs/iELmuVnf0BNuzwt7d3wtOfcjqYPDv7YsHPsLrdvQzeWx1QTS5QOn9ZiHXKdcGDBzVPDav'
+    b'rmL8s5q3vic26djnfo11+/bxl+Q03dMGnYKMDiMfVunOylLDJ7ga2ikrbNuzu/StkunfCIK8fNAx56E0deNViN8tFZxigaei0Cnq'
+    b'4EzvkkBOcc5tnx1bdrP+uca795p8+/Dwbj2cyWH1aQOZF5vSYAZ717F0Vzr10Lyternj/yvtW3bkurLsxvqLHtqDpM77MVRRVDUB'
+    b'lUQwqTKMhpE4TzJL+XJkUir2qAcNFHroiWHAbsDlaRv22PDAf1Ny/YXXujciMjLuuZEU3EC3WGLXPnHPY++1ztl7bYl4mYdDbEHO'
+    b'5dnOgS3tZ2ziKuF3W84ies/HiMzOLTZ6VRQ1ym3VcfwJH/PVZTm7ms4HMUPfTE9U9curu372kzwDW/YOnFpXX8+SOusJVNR5r3tC'
+    b'+IvpxXoYQpi17F4s8d1ctlrpquukM6iZcYyQ6US2n/W7NvN1ypePG3M5HmYRpASsDLuxhRa7RyRVLMQCbBKlmBApGfKrxtv+83jb'
+    b'RCpuTYcZ3khr9giIPQCrNMliz5hbYl+q4YHe1cLXj/NbeztLV1e3P3PswRnDzqTfcxTIA8YyvMjCOrN6vfIGTTuscB/GC/z2i3J5'
+    b'0W8/IrZP0Hv+Cm/tDtLAw03vFUZLeMGEeGSZ2A/QHJWMCB3R5id5GE+M80Rdlot73mEsXB62YUe4VloCuYkqEOoADvEJnl9QmA0u'
+    b'gPhHtmH3PVDBtCYX+zW52O3N46HguCPCQ0kGmyp4hRhuWRcOAG7Y4lzpzFLM4VD8w8WvDk9VCoBQ0xUYt3OEgtqCPTq+t7cYWOqi'
+    b'KHm5OuJoWR7xG69jDMC4lZWbKAq4bpZHGGGoaF6x3ywWbdX6c05PVrAJUHqyYBwMnRMflYG6EW6BFSW2mky9uNUBfuUCxQDfpLIC'
+    b'Pm5FswYvADGHhsGD9B0R1jO/0p4abwtPL24z00nnAPjoDI4GBNsOlnmFkne1AmwVGCtKeFocUDgvxPsc+hhlHQ84cwu+tBzPoqCM'
+    b'Wyital2EYGXclByi2d8TrMJ1bTGny2Vqqm2x3MW3r8/fvfru9Xe/vXjz9quX716/XMA7lqgZUJjGfmkCFA1QLwCGAeTh5MfGPkZY'
+    b'TjEe5YfvLl6pVxfvXp2/O18ywQZUQvkKXnK3RGXlEh1gvcvA8xWxKoLfqKHldHd3hn/ST960zbK80Rh4qkwNDG0QAFla2i3CneQ7'
+    b'P1/6eWGRrRsanyvULu42rbcNUcLFw+379ziNnRlWx2utAUGyYH88HMnGzromAzw2ZgU2MFlEod6lHI5UP92k62kPT++HF1fzK+zF'
+    b'7R03WLpaHPwaKXBlKCcQFREVhUSUDuRYPXqE4tTBiIeD4X8vtvN1DHfhqRBKJLuLILzaFGYuXjO1MbpphQmAqQ7N9ss/8ory/ssp'
+    b'yWOPQc9mtYSz+0mVYBlZ2CQveBAG5m2bYhrwYiDVsl2wpy/4Y8la+dNjrhSNGymTp06kgSeTlt1MYqfUQNeYKyyM9qUGU04b/+Wf'
+    b'//zLP//D//0/f/rrn//XL//5f/zyv//xX8UX5l//ndTml//5p3/3pXrxN3/9l//01//2H/7y3/+8/cN//NMv//Jf/y7o6e8PU12X'
+    b'td4IoIZlt8AoOEuNDTY8y6IJ/0GqMOmB2Pb/7yfqF3/zl3/6h7/8l3+af9nTvzz5+3yNlgVeyVHsXPheWZ8DPCMEK7J0ptq/b+N9'
+    b'/eHujDlNN/s70Rf3d60s6hYKvXJChEasVDH2CkaauiJaFURoCgitDPwyh7hqaYOt/CZdtYeHds46nUXpNbY0nJQSVjRekYDZsq9M'
+    b'ZL0mRUUUm7IAmI3t78PKnM+6eiYtk1OCN9GVIssk3AlOIFsC1E4hx2jtFOaeGWVX+TB2MlIomTRYe6QHZtajruwSwDJ+shCAbdXc'
+    b'2J3dpYcPF+Uw6eLEjYe33lvFXPSW4cQYXhDMAl+xknRAgoG4yo3X5NHsxXQwLwoC9I8PHza3H99/WPDEYAAyiu42a8/aYWuKcEkF'
+    b'Z4ELdAKJ8OwqPhxpx0f//UdeNk6xuF4uPoaNs1pk3TXiv6sVyJKvcgahgNJscJ2U4ur15BD3+D8733/D97FF8VqOsIdwX6xLfKrP'
+    b'iPfshYIjzHtq7bui7OnnDnK8IhXnrYEyh7lLPAtoNG8kGJcbextE+v7xR9xfXm8Tki9u8kXdpPeAlLz4vR8APzZMI0YKYOiB6dC9'
+    b'GOrJlUzl2JYYCJJY8ZoHI20ILR82l6zqZcZDOzEm25nBR1P3u3o+0wUrNaCrrKy6NIyrTCobu5kJ+R+dnIMl2hMN45mJLOFVApBs'
+    b'cTGAQybRyQozVoytlIzR9bMHWewzpp0w1QBUvnrmalS+J1HAl+jcVxmVdn1o/+MN64YraEy+vpwll25vrj6dWifeqDUE7WSCa1gT'
+    b'3uFK1gkBcDb2JQP91ANMtg8b1Aq6AIa6uG6AsHUqL+YHLsO0xv9ko3wvkq/LbuqVVKPj07ITGnRNU52oro+145uFedc/p6sfz3YC'
+    b'A4PLCrYFAx+ITMPXoOdJF6utxrZTOAeenfeIet2vGW7TpsfaxVg15+l1SajEGwKyG+DQHIF1ozSt45hF63X/FWMtB0GsrclaCV/K'
+    b'A+XZfoKXe9h7ioVi1ZSp1Oz5QfYvWPigKaF7uValW2yGwlPjU6+a3S+Ym05fF8AIg2mqBvX8WHeXV7eAbm2XK7S8VALbBecVQWWv'
+    b'8H0ZADGZZoV1blKhzBac2y6d3h/uv0zlwyX+LZ8R5wfFzbAKrrFQrXiLWAfiIZhe45hsHS1QLiODrmCNA1DKIVhj9c2WDv72I7P9'
+    b'RkN0N4kRE4NmV8lwWqCOOCtXp2JkHwOLz1eH+OHyG+aPzZmSoxEAoRs1nLWAD3DeZWcbYAmALtbClBCZmpSEHI4wlZpM2ZKbSywA'
+    b'qwju1z8mN7hQ3XkD4OEZAH5TCLkCAwNHIrpaHFjsw7Y+1HliQcnfr6yHEgKLHGOKgm/w8HPKFq1rBsB27P+ckqTQzdD+3d1Xcxr9'
+    b'XIyw/hVTjk5m355mOkg0vqiXGAxGoDyTolAmIc/KKLvUDOaUnpgrViCVHoECJHtlUAgdX5ctop8DTIQrFaAIoYxGyVN9xds5sr0b'
+    b'GC9l0jqvbJiNk24b+CCQoNbkI5NYimGnOz82ft/2RQif1j+AospYX2eiB803sfaQ2GM3tcIuS7XnAH7bhosx01vWAjCZYGW1Yyga'
+    b'28hXF9kdOzJ/2GjmEmMHs60NW+x2EdcHeLOnz/e7at7RQNxDwDA5q0jMDEqBkCYFwr/3ODAdUdVSZWZ9oCl/+JQnAT5XskwqYuCZ'
+    b'uYeAqcssVDXFKmp0ed2MHU/WlDf8pBJlOIZzMlg2ZmJObWK7jZyDpbSQjp1F3hHHQxQ9GoPEea7aOfUVDrDcFOW9jzL1gF1WOrYx'
+    b'NfVBInn1zG634yXnCK93zPzkICJQFCYp9trmUgAqYaa8FYl3sQJsBsy02mcH+T2mC//idrOsfwflatLhkPPtHxgWgFNXEHRf8VFF'
+    b'ATTb7OraCI85KFPW4YorzNQ45DVsgEe0rjPON49R4R0bIm91BmB6OMbl5KjS5tM5XUlp410L+MNu4KAorXZehgM68/W5YBcjUoVo'
+    b'iutjN1Vvr3/z8XIugB2Y1tg8oFwgJz1KhYMdEzAq5iYYO9VCsBbThOE6b6/GXqlX74aLCzZKySI+OlVK6QaqAntDqX4QVz4bKK/i'
+    b'muVHFYK7u2826XpBheASEAAKGz0ghKaG/Zip0BNx6jThVRDs9bk6wEQaz2/S3f2H2+Wvz75O6prwOkaq3idt0Qp4GBUrrZkLl1Rt'
+    b'68Yf2mYu5nrH1KmH+2WTkQrQqXXi0jJ90nYFygCUaK3LVHqvlB8wwxFufroE3uC+nNNEb8erG/A/2VMd2dnULZ8kLBlpni4NOjyG'
+    b'MsIJMRwDqP0zw2gFq81VaGolsLOyAtIASZguCbNCKNIg39RgXBvm48Pt9eTthhupzO/hlf5Bxc6MQ9tFoqD/lK8eSBlEWbP+zeUV'
+    b'1uLU+ZJGIcLAL5B3UJcuJ8sXUg33hw8CVAs6sTHdygjbrPC3k6rUS16kr88V72pywRHrxgj2BpuEiAxV68A+VW7NG2rijcd64FPH'
+    b'1beXNz+ewJnVNOF5T6xNVxPlLAruPLJDRmyUh3NBjFejf7y62paXzGH0d2lbeTH2fCV3/GIKGmMzgwxEGXpXODzGahaAA4+u4PL3'
+    b't+nqVGxgHht70jjJqZdwoopScI2tjosFZVeAfy3YNdu7dPETftuA6+Eg64hJMpYq0ZYdf+CgIq9rTbbAsoMnAYywuHI8mxS5Pi2g'
+    b'XxEI+oHtnWpF6Mlk7A70j/fdEf+mAGBSlmQ4xhs+zF3NpbXr603RwgzKSv0bpaIxjmkeJM4SHFYUzwRda9JojPkCffqCtYwbuKhM'
+    b'kQ0mU+BQeMFW0zV6EPQedYzN8x1aPmf9mrnlUwL4Oa8e5quG4bJUZ+GYrG0UXKTQn6WYAJZE9eqTBJotTof63IB3j+U2LzKA4Yfr'
+    b'tPlxQTN8Kpa1p8bzddlhC/BqpnWbJTv3qVgt60KfG2xLZX+3Y837sDKEPTV4MGPP1nNRgHQYo/BnQF6q8bG/owcass9O6f22YGCq'
+    b'FziotRmOWXpTgAw26c44rHwADzExF8UGqY0JejGL/tyYUw4t03Mfa7JWuC6olGfBKSUhNTY5nwuZO0ghY0GRUsCwzxtu616ZBT0O'
+    b'P/BuTBGN1UvKJwNodCHnvgoupAwE7tkpbjTY04v9MfqCS7PsoZxBaxEc4J9ZFpMjM6lrwE7lYajqhPkfLrcVMmAPvBQ/Ae0r9iDc'
+    b'hGFDb6AnV7OyUzZsh9eTEiypSPim4cxtH/a+vrwvvPX6NGbWiarVTYBCeCtrpz4x02l4w48pdKo4uPJYTgyw9duzY5oLD4dDAcZb'
+    b'tu+kijI8t+wIqUFp6/EXVO8U7FgvxyR+/1Yxx6G5YPOHzdWJyApgphEcKgCxYi9gBA8Leg9oKAsvyXGYpfVDsDOJhbJE4G0DKmRR'
+    b'/ImrD167psbmzLk3A3zDlCfXqHCRg24iZub3p/E479/zlmV1yia9DNhvcLHS8y0xMGtAgey5qPjAFAAv/dA3UMbkm3R1xTuDl3Mq'
+    b'N3bZ+odgLoDMECccu6Bm+FiWIwcTgYJwaGuDB1S6p/FYmx/r7c83MzRcieES5M3Dg4NSqyJiieCOVpICSJDUwEYyOSk33MvXOPTY'
+    b'ZC8bgfT6NwjEN6o3B9tl7BRcdcy8YoYC4Ru4uKfsSzgxxPeby/eXJ6bJs/MoIVTywIUwZlXj1XfirbvLkwy6UmoYw68vby5/C+5y'
+    b'6iYNPMuxZNs6x854yoFqeAmMa3EO+VrtlB+lb/yBsjNfN0S4+mqvzDO+9iiuFdBdFRmuweOxSwFzmmgeBLwzowhrgyA0HmMnbfPu'
+    b'9uOpleALIbhvBHv38O0xOmIoSixQXIHV9hjFqOfHOJ9ugm9PjIVYgsCZVWiUJxTsqcp2y5Ti42OrK47tkPvwlNweXtqNXXDQXrts'
+    b'wOcF3FXAN7AlFj5Ipl4piwgClcrwXNzVftJJUcGxsyVEog6ftzhjLhew+gjKAWiFQMPGJMNffoBofvOYIHnkcW0qMapMpRAqbDml'
+    b'ikVMAZen21XU3yolPGN+W+KDwHXqW7KIlHvACcheVGq7gHWDQHWnMh+Li+cLwXgVdi9cFGh48X59UyHOSrgpyqwUCVpppYqhVMRB'
+    b'xBCcF116TfH5IYZrUdh8LnXwyYpABILMwj9BDX02dSuU/RdFqeeMf3V3N90Knn+6KWM/2EJg+jMmqEnTNaYKKFam1pjiG53wXsCN'
+    b'2JMDfbwHSX65eiIcwLmncGzDOsfMN0AckcL2aj5jBCqOIsyfGmJbMb4t5B67dCDWztJZMD/4q5gTNb8lq2G8lsZ0wHXK4PRT47Bc'
+    b'fDfIHApPBXWFyBcy2V8JTVQvbPP4HMyoZtv1wPNoT37XjCDmSHU+yTOeIM8gfdhovHK27NbM1xocm8IER+2EDk2zrC4+P97vbmsa'
+    b'E8/oPVwvm5MyvQFUGQzHJC+nK2/BYJypNBGeH+NN22yz/cc7vNUWKjBKcJmtrUFlgGCLYc96mWzFDmFBavmMkUYXMznF6UVT8CWT'
+    b'7doRsQC08EdwUNUceHvpcQy47o7K3cfPM6rgAyw2VmLTPu9DbAhWXRctiF69BzvTY6i6G+AdUPfm4HVgPE8RMJ59AAF6Qsk1shqC'
+    b'aXaqJ0m/IwIQTDTjgS5/SuXTt0B2J2FjV8mw+S5rEwIVpzHxFJAz7HpYNC+8+dY49DZbevm3l+8/XDHh5fxD2rR66nWOlTXs7ul7'
+    b'SKBELSYhm4pKsTTMVr6mVuFOjPW2vcfO2jx3ncUk7VR7Z98gQ0XBzH6EnSV8WB6vGl9n85jLbtr17UPblYMTfZ9P+htjAovPAHpE'
+    b'AE7UsAMmcuBCjb3Z+NasI84P4nYdDzQLe6xGgqybBcSqOQG6ezbJ7jj/nrVK3XVW0fmasyvPGWdY5l67/ON4m7WSrPHeZOZwRNaZ'
+    b'gv34IifBSAS2JHNTYyd9OMybzW1uv/nEBiUn3jZjgGdmz++obReNeS+yCNbFVOb18Fmk5B5PDXYy/LtmqmgASkDd3ilrbAHnr2D+'
+    b'7JOnFYF4MCmPByAE2+/nr/fPICd2WkrST/q2SgWN1VKm4d9pxRc9o32QbL4ghpN3f6Ck8dx1WgKmUXwLcfA1iJpsjOsAaIkTQuTN'
+    b'c2zUjB6OQ+X59rqCtEzy/CcmD1w1eAL/xk5uYhKuTpW1096wID3lVIPQ41Gmq+xvEmvox9Y19pTqKrO7nvKUGnZm6kmqWEoUmPAp'
+    b'+9jXjG6VVp4XMubI6KgpmWsK6ZdgYxcdJFuZy4z9Dabhh25zytVHNJ4kJU/OVNPRBR/hrkK1DVYV8/nLlDLBilKJE9WL+oxBRkEM'
+    b'51Gw+Vmw2fMlDT7YVcsGaHymjRoQ17Mr4dj8Z+2oEDMF6+EfMS2S2W5se9w0eyKxt0mnhFBs4yF4Y8rn2sn8+bazwZi2pAIoDEzJ'
+    b'Kj4twIRLK7EFJumbRAEt4OW8snE5zOsbUordDcLhGPvctiApzIF1NtETlQHA5moq9ZdwaKoulT23Q1gdg5ofk3TokKZm/FK2Y4ga'
+    b'zoNFl0ohoGA1Yo+tVor1dp1PW3/7mMk2vi2nCDHOM8hj1s6ziExSaAlnRMmEf0YQ4jFpmcZ4lF446R0jH9xYfkipeiALUEgTK2vs'
+    b'EMbAl4Qy+IO2q+Ps4uLWbY2W5fCBuOkq2dUYJ677VOiYhaaUT66lsPEllm78UZN+xNeX6f3N7T0GPBFSgEq7rmzVjSMjdTQSuJId'
+    b'mwO7rXfFRB1WWYyGeZiEQNKsyTEV+L242/D/ZWU3w1thWzWPMAbCJAJ8b0GQBoLiJUyoDqTf6DFnejiQ/9hO3+lso94y8CVWTNia'
+    b'nAyBhUfe5l4MALlHSJZUvAyrg+1vw0880xT2k4EjoxRRZCaqxoG1XnkNTgXezH5Beby5t1mbb2do9vUm9RPuht1RWClXqP4HH5Ph'
+    b'w6QE0qSWidJs2uV4K//8QN/elh+fOU5aJSy9UpirFIQAslEIyYyVFKdRWKcGGt2GsGy63Cfse/392KEZLT3TWjNl1/ikX6Kienxw'
+    b'mDlMGohha02t2t4+HDz3fO2TmUTajS8A4+wEVq2Eu2ZLVLB2xZua0FVfH+dhDVimaICDKUjADCYgWHoYKw1FFRSf5qhs0+vQ9M+T'
+    b'zuj3d+3E3WRxJrKTSzPUJ/aW+u0ZvFgbVn8pxVwwwPPlFF2nm4/pavCOOf/FoIUbvoH1+tiucChMBy84fYkf1LXRvLMGmLHLWH9w'
+    b'rXQ2fcLCNLYOBbLhokQmsedtlQcdw4QlgHqFjSWrDMv7trtPfBKnnzwoGU/Xc/+iPy4S9NkRL5fQVGHOGrCi4lN5y8ILTbkLCSYB'
+    b'gt9H40yFco/1E/vmwHPv1rXq9KIkubeQOIZVsletkZQUZwcHHYwP1CpwJX3GiNtuNvvmRsdDYQ6LYepL1PjABFBMR52ZiI4D2qpO'
+    b'jdqS9jOGutnmn50YrCYZm4G7lKAyUfQqSZMczgv+xlO4JHU5yHHbDTaq8N/O6e2iYKwboIDA8hwHngnTpcUSU0K4ywB/OL2hlRHo'
+    b'ABOD7/qwsu0C5fiw94D9PJXZs0ZQcZ5KyhGMXwTtpO6DStrHXPkVy8LClALFK5ghTxEHZ8DFKDUz9cVkTyuVxHJ6Nh9vzg6ePyfz'
+    b'9y9yejjaVULKwuc0/F5E+tysBgRmF1Cg2IadnSovFIfm4eEfVuxWCkl77hc+MMLnggeDopTIVpkIwDKK7EaEjuXRgCcXs9lj0YFm'
+    b'S2rwDB50AAsni0t8Me3giA0BHsDFEwovrG7R9dks27TiOog5pdWB95Axs2vpdC3UKApCBSyDvzRlSQofbm+vDh4Zd7dFj12/H4/D'
+    b'fMQXYi1setNdwek2QgiEVWpWA65QlKRH5RHjAYr1Z4+8O+A8DT/h6E0EfDEs4gZ7NDgZc3cuFLDEjuBYsB2oxKfZbAVIz372sI+H'
+    b'ffF3F5zuRam7xSKyFRlOCLVjpFOeoqfMBpXsHlWzYCD47B9wX9LNZ45tRRETcS26h9h9BAlRCiuhwNLgIRBJmfFUV8be1RuwvgCB'
+    b'g6Bg78jrE3ETLPiw+gqgUBQXscOiLYZdWTXwcGOtLxCVh/cAj3fKfs4PWPSX3+6z0bjdGo2tHBm1KJwjSeZU9pR5hMPPLjrpfW6f'
+    b'M+5Pc67s47i7nTYaOINfg+41luHxUUwqRCsEmF6aDoXlDKC0Ji+j/nxouaxn9xM2Buiv7fp2cIQVdi8voiu4pLa8PA4s0YTXUMH2'
+    b'IPh4jO09HuIxFWUH7Ze1panz6c4LiqSy2JuJnGwWlXu0DiiGuon6SeXNT5eTqTK/0x/T+QaGypRHx4Yn2AaJOrbYiwhSMYoiK/t+'
+    b'ef/FJCX21duXf/v63auX7354u8itio4dpY32CfAJjjE70ACX4CTBrT0mGDAUoMvOll6+vnjz/bevX/7bhRy3QdRSloW87HFijLI9'
+    b'KT5Vx1JAz0sFuNJMGZnMfP/du1ffvVuxVSLfUxHTPQM7DrWS0rGPH4AKi1p76RmBQc62vn71+1fffv+GHdwXeWNJ43B2h3BqMbpG'
+    b'4EjRKQkIwuoH2wiAlNz+qPNXb3//+uWri999//Wrbxeiqo3dLxyTeOh6gs+IdhZHYKoMMVoXLIeR2990/u6rdz8s6v8dHFNgd1/v'
+    b'McmCXfT0pPgL+hJwgDM2BJB0mG28+/7txVcvX746X9gh1qk5UA3KIFBWN+knN2fxkbwWlPhKP+Vn0M4P51/9dim0W0zgwUm8/yOI'
+    b'Ac3QroN+KOpOCuz6IGpMX6yUm2MFMoImGzknJg8j1lECW4HkGUHA75yOYEtfzEUqi3tU73RRreY0dQ8C1bUG89FETQClquFQUMIx'
+    b'bf/rywKOxd15YkPhBDyIX8MbesZ7I+gVk2Vbs4QfU9zO3kFe8fKqD19CPTKrNBAyqI3MmfdwkhLiWGKWqksdD01tOd4kT774aY4v'
+    b'OiY6iuA3FR0roUqyGtiUjWq0mNJ19vaYQDN3OVrQXEIWWVl4qfFfKJh8EXHsGjZPA1MBois1tryztHKJekw8uzfAL9g78FDVWG07'
+    b'aKYVjnIOlh5duVa62VudtOu317+Ln1gsAAfTVw2BuSXRbNZRrAV+hbW0BUE679f1ySXTcPqqrNV2lXH0qWYcDT7U+kLpMPYKBsbF'
+    b'RCi3n76lQz7+iZZtXpw2oliHmQRwxS+El8GMiuSzaJMWZqdBpv+f9e2l12Kn1Knyj6kzhGDwnLwF7sZO7UP4wgEvA5cYvtgX1ezq'
+    b'd17M/3GxFJhr8EFvENVidtTv8MDszMASrOTJQKjMIDs0OHVhOlC2GVt2veEjbWK2f2D7G2MNeyQJn0KF26GYjqDHOLBcH2/jVqxq'
+    b'UCymDsCvCcdmmA10jLWfzO5UreAMAiClJ1av5g4F9Aljo+AqYBG5wY5JLLylngVYpaCokYWrUS5h/cwTo48qUrPM/LYh13gEHrjG'
+    b'eo0qKCrOC1IXKfqtEjMS8VWeSrx1PMLPG/x2bKux7e77FOizJx3CsuETsg3wqoBsLcmQogo6iUPb17y4WZkMbDEQFpjAj2I5ICUB'
+    b'2ewHB40tMDElTXTxZIZ36PXsjsSl7RIpxgOwANRG9p0TzCnDIeUVCpPMOp+Ipe02F0S40QBruwIuqSJa0iEzVOLDBVsRJlOZkjMJ'
+    b'4LAc8NDkvgo3ra4avloKw5RlpZvmW28ROBAm8cAA/QVqzoLmPTG7lYSf3emK3WgF/jMgPOPEpLZLQCv4pBsRGhMbG8FZH9rddo1e'
+    b'O8YAQZFpVUYLXwT14KKoFIFvQHkNgZU6dF08tbjtcj02WWtHRGaT3RpCCVRS5tNwrvDQ05u3TTL32fXvTE53wmv2VAR/7yCJIIuY'
+    b'V5ExifDMXYK5VeoAgzsWqw/tfbw8u/+AiLJ2qjrOLRepghnIRoRG0TksUtPZUAjeFKISmix7hepty7UnBY3Hd9YI3L40y7YTRkRg'
+    b'VAkKlrMKJrA3bcFx7kXnI8NfjwoAF+/5IuB0TmsCs3D8IeEstGKIyNmWrCP0e3Nk+s3X37B37gCHBBwe7XgT5PkwTd1EywarMQEh'
+    b'gSQLXog5444NDrLeFoliPlmCTqOEYx1eNF5QERYoTARsOeZeSSnjkenz45eVxbrVHh0f4xGk+ZqRHUviovJWdop7YG7hKnM/sjsq'
+    b'TDxOm3J8nW/cqOSNPbBSNDFzXYBhUdrFsuT2eEcsC2cWaWYAPMkjyKSWmcdPwSmm8bLRfOvKs+IrBntk92l+52J6Kd3JW2T8MtZb'
+    b'4VeD0aakpKgVhwSDiGz78Y9dS1tbvIUbUyUbE0mbABbY1CxJ37GPwTa7YAqshuddsX6YzHXsvgqsURrD9AzAiplO1FmGw0o+5ox/'
+    b'xsa85CPL22ePbWMgZvQt4Q1xuWM9GJxFYJ9Oz65XhUVWyQpEDoejvZjmRbXE8Ztkyq0Valtg5bBtXWfSXjUGP1WWICI4XgGmmM1u'
+    b'2qA89TjmGvYSii3qVh1lB5SsFKY0sgMQB1Y/O+ae7C0eln0dLxTcdtQZUxjho6n9g6gLNsT8noYoVoyvUtWyt/UkwfP4h+kuQDyS'
+    b'05N8TTZgwc1r9m9kOl9jdSrci10Y2yekHW9SB7gbu2GzIc8GjSBMlf08u2PRPUxH+ISyNDg/Dh1/a5w6hisqd4Log5F0vpU5+H9E'
+    b'PEU1AkxrfFyJJylMi4wVAGESf3hmAfeHvRJxdkLlS43DJqTQf9650k17kg6z8BwdvgjzFAThJPM8HZNFTIZvxTdrJ3hhLtKjsdnO'
+    b'm80tVW43u7yx5YIAleGgaIf4zPa1CejSMrEK6xLM1DZaAnfu7c6bGTSCcv1L6pRxgNnewIBJtALejDlTU6dTdiqMU0p7CenI3HAt'
+    b'OtMYimfXN8QQNuNjkRmcJ3umdlkj9RvdhMPoeidZVko/XKVlvR+V+OCshIILyy2ULqpxMrB8nhXzwVEdMOm9rbrPejuRD7d07pbc'
+    b'NbN6K+bEppdYea+BpxqtA6ZSrGE4yHa51q0HUOYuO5uBebBRzxcBgVhcweYnzI7QIWNQe+vzNcVCBaH74FISDaxOCzgv9oprITN/'
+    b'VxnF63lsz7C3Mn/8V3eXL6fG2ssiLNsdlgFng7kyALe5ICYkqncpsGiTNHetOrD32Fxzr6Kxk7pYXBSwLUXy+GQwEc9EbQWGCmQj'
+    b'GDQsfCPIQMtlzfqhjMZiS8CHCbhCwE+jAWzoahVfbSliwoI8IbraRrel7TrVJO1srx2uhG83MmVV9KSgBQ9vIj4FYK0WgDicXUBY'
+    b'38djXLfDMZYFaYocm0nP+M2JoqnMwINnzTnH3rDNeRGWxrYf3eqafV6AwbWyvkJieUNPXSStM3cOFX9kAEG0OYzt78D7uv3EPlMg'
+    b'GZmKjKEilGLnUCaaF0xsxxXAcJnbsVZ0tjQIWqIlJgNAvrJhGRxvwRIg8sdogCsiq/efGvxhTqz4N1sGu8ykVqZQ2gYwSDDVsLN9'
+    b'PDhcB9i0NVU+HfbJ5NSselHy7ZpsGuyO/RGB9LiJa5GlU8aIdfOeuRnT/r1jRfcBQeuXf2wLAKIDYH8C9+d9IhvBgZ5ogUHAR10y'
+    b'CR6iiVCm43Z39fH95Q3rlZlOMF2K5OHEgZywBAnTxS5cVrP1PEip480K896ZH4Pf35dGKSq4/GZQ8mJUDwkexbNK38vCkkYsaetU'
+    b'wcq62sFPnPSOr5ZrwF6T4J/sm1JtCKHHKT8Mzi8wmy4yO0A9sTfxPGpMzc2M9n/Y5Tktw4M0bG5CgVMlAoUc4Qs83YxgWTMFV40N'
+    b'cTDG9dQ4afuPNfutu6Y4s8F66R1T+5XjDUuizgMOAjyvNlIM7A/ys47DjujNx8SqeQF+yedhQAEjK8ha0zbBCTeEnSlOrlyEHB99'
+    b'YDNqHsA1ATljz1JEtQLfWraIs4g1qrByfrbY7hEX5rJgCvKm8R1yb6DWFbBUNw8HQgDYDUyy3a4scFWI9ggjdmFz//rzrqXrId7X'
+    b'UXhWZuTC5iVBesAXEShb6KXAjjPz1X9amEZo+8Pl63J7MyKXiupPwFYKYSdRew5RsYdOxRHEecAQNh0XvS+sTnH39aPOyP3yoSo7'
+    b'5kyyR2X28AOWnUp0qBWsHac7GSB/HcrC8rYw8qxMxZcL/6fBp5g64ailLootbBWuaiiCPRYDXKHPmKul2V0x5GIKsN4pKCwRz7Nr'
+    b'Db8ZsQzUif2XgizUBpdi8EPhbEZEB3zfRW0NYkinKIljayV8MiKXppIInyt42bgweJAIVVZfPAIcAtVBsvQe4SrhN4P5NMGad8eG'
+    b'f53GS1tYf/iwaVMy7/tJtHKwdeFuRQvsxOkdRYWsBK90qmaAOiwdIeV8HbCT7Oc1+XmB2ZultAGF0xmpGyavwAKv3BW7eFvKKmml'
+    b'dAUgPbR2lf7+E3vzLr+Z6u9lSu3xAlAe/96wj4wJ7CILrx2VApOU9tDa9maRzavXgAtwe4yU3IxMLwEIL5O8KMJqNkkUunUQaZuH'
+    b'ZvepQ6uwqFDpu5KXd0SuhFiNg+tABCLrIVkt0HSeb4SPrB+V2izvmhUTufsEsRwrv4tsgPhB8OmONVWuRzXj/EfLKzUPiyjBlsMx'
+    b'CkBdUQqCJCtagWFKmLQoGtAijpx48rOfJm6+GRA7J7VM0gVNklSZ8dQB32IwyWIhq6NUjO5tWsHtE9NQPXERhnFoKZTIuaCMQO0I'
+    b'6RTuykHLEinQJJt3T8wuhAoWsl2qxalvpskd8CfqpnXE9sOmDtgRViHidzk0uvI7eSkuSlYKwR3UE8escQdnEPE49X9IvINr7YnJ'
+    b'p7XCx8EWmB7/BZmmjrXMRUWA5NuJp98qGjSyUOB2snj5MD2hDpgNkQ9lM1tohRqgkvKTjDB2vm3O7HACb/bFPon6fuV5zfLGuwCP'
+    b'dl8c66G9NeDWpTPCNCbn1xCDmH7QR8o7bm+AD6rjJtXHhV2X2aQ8WwDfiRYCQMOFghQEDT8HjA7+DJf9aHcoJrksH8Ys4aMTH52l'
+    b'pNoKeGGpTCy33vECBOhovqs/NDtJEo3vfOAx4Erg3AQF11UrsJw6Boq8k+JSScSVY4OPueHH2bU2ZspusA+FSj4Ex7axguXHGtAS'
+    b'JJ8StVo/Giy3lRfqN3V0q+dMN2BoGuEMp5AFZlKlKFj9VSMLMg0YcRIH5pZafYtqBqyn9xLfmHSLriJqGhfYKMxTswo0MCtT7VOT'
+    b'Lx+bRK3YxYZkQxFAYvZ6Yeav7IVnrvBtWUTMANC79Qd2b68X6yE0YhgmXyhD3TpFXy/gN5kIDdwnAB5ZcP1oZKRrtnANOkSC5xgt'
+    b'oZdDcOuyCsfHMidA43Oy2EuPRmfNjeU9l8nY1yWwM0SpBcwN0W16Ue7wMrKwOUDx4dHOQvJi4WFAvdjVQGDOlegBXrtrtpsF4vQF'
+    b'hDHZvo1ls8VDiaKFKsTU6AHrm3G6XMEJ9A0Qw0msNZkChWSLPPjM1YLX46DY2OfUpcC0Oe9L0VYAZGrjqHADIAfPFTGtj5bvL6kl'
+    b'sr0vXGGwCNm+N4RBuEKRLUksIzksVcdqBK0iW7fKA6tPa7MW62Ox91IFuW5gempqX4pokDJ8BsBiZmwUvphDg8MLTfC3IhVi3QQq'
+    b'+XyD3yYYXQMbRjXwURyemcpuDT2puVpWpLNtAPAJjnCwjuk27CYRKTNUswc3LiyCqUf2HldkKX4Kmik1lbpkSA7ORvsKIJwMqCho'
+    b'G3hyLu1wRz98umsv2SltFAMcPjWbwHom5mgCmhg/lc5Hhf3iMve1O/CBh1UYC3nc6sBGCr7XuMInHiwAC2T5VBfxsSlaHcz0yxgm'
+    b'dykGhOS/GT+qcylBR4vlKuCzLZBIbB0kGCRNdVjVCJ/+0eIuBI9gPvsqSL6SUGcVHFfqzlQ3YeEEGwu8DKXKrPvivmwu79gokUqY'
+    b'Z9tX1UWvRx0yoLYsnV3AwD8B5R2+0BPEiJAxEfA7Rskjc63wmeRs3+nqEdcdD1CFJmPSOF1Ai1ULCpwjniJiA540AY/ttTfiYAD+'
+    b'0vXulD14TQEi6kRiEtnpJ5GRM+1HZuARTETB3vniflNwPj7NWSv7FsXl/rgotWVe/E9t4OH8JLsQIvYh5GEjkfKwV4ZTh+au0qfb'
+    b'jw8LU4BYHty+m8huL0zixJZs1G3hNS64SPcAXlocmnq4/bHdLH8VAi3hVGuWuZWmGoCFRsUiGSXQFg4OkGb2/ouHBj8Fp8LORmf7'
+    b'G4i93Dgi3dUnxL2z234GXjDoQtKVZVkZvEVNIA5US3HMthZU+wTADVpILJY4GIkpaGcnW5sgoBiqyGmE5CrZHqLaVnHAMaPwRQj/'
+    b'QD3YGQdGd30mznjQl7gTswgniy/HcQZCKuy1bHzBqns26CCOjWBTBwZ3f5o6g84/8f8BftlKbg=='
+)
+
+
+def _base_tree_identity(objects):
+    """Reconstruct Git's directory Merkle tree directly from complete leaves."""
+    root = {}
+    for path, (mode, kind, oid) in objects.items():
+        node = root
+        parts = path.split("/")
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+            if not isinstance(node, dict):
+                raise AssertionError("Base fixture file/directory collision")
+        if parts[-1] in node:
+            raise AssertionError("Base fixture file/directory collision")
+        node[parts[-1]] = (mode, oid)
+
+    def tree(node):
+        records = []
+        for name, entry in node.items():
+            directory = isinstance(entry, dict)
+            mode, oid = ("40000", tree(entry)) if directory else entry
+            encoded = name.encode("utf-8")
+            records.append((encoded + (b"/" if directory else b""),
+                            mode.encode("ascii") + b" " + encoded + b"\0" + bytes.fromhex(oid)))
+        body = b"".join(record for _, record in sorted(records))
+        return hashlib.sha1(b"tree " + str(len(body)).encode("ascii") + b"\0" + body).hexdigest()
+
+    return tree(root)
+
+
+def _base_manifest_objects(raw):
+    if type(raw) is not bytes or not 0 < len(raw) <= BASE_MANIFEST_BYTES or not raw.endswith(b"\0"):
+        raise AssertionError("Base fixture byte bound or framing")
+    objects = {}
+    try:
+        for record in raw[:-1].split(b"\0"):
+            match = re.fullmatch(rb"(100644|100755|120000|160000) (blob|commit) ([0-9a-f]{40})\t(.+)", record)
+            if match is None:
+                raise AssertionError("Base fixture malformed record")
+            mode, kind, oid, path = (part.decode("utf-8", "strict") for part in match.groups())
+            if ((mode == "160000") != (kind == "commit") or "\\" in path
+                    or any(ord(char) < 32 or ord(char) == 127 for char in path)
+                    or any(part in ("", ".", "..") for part in path.split("/"))
+                    or path in objects):
+                raise AssertionError("Base fixture path, type or duplicate record")
+            objects[path] = (mode, kind, oid)
+    except UnicodeError as exc:
+        raise AssertionError("Base fixture non-UTF-8 record") from exc
+    if len(objects) != 920 or _base_tree_identity(objects) != BASE_TREE:
+        raise AssertionError("Base fixture complete historical tree identity")
+    if len(raw) != BASE_MANIFEST_BYTES or hashlib.sha256(raw).hexdigest() != BASE_MANIFEST_SHA256:
+        raise AssertionError("Base fixture complete historical manifest identity")
+    return objects
+
+
+def _base_manifest(encoded=_BASE_MANIFEST_B64):
+    if type(encoded) is not bytes or not 0 < len(encoded) <= 65536:
+        raise AssertionError("Base fixture encoded byte bound")
+    try:
+        compressed = base64.b64decode(encoded, validate=True)
+        decoder = zlib.decompressobj()
+        raw = decoder.decompress(compressed, BASE_MANIFEST_BYTES + 1)
+    except (ValueError, zlib.error) as exc:
+        raise AssertionError("Base fixture decoding failed") from exc
+    if (not decoder.eof or decoder.unused_data or decoder.unconsumed_tail
+            or len(raw) != BASE_MANIFEST_BYTES):
+        raise AssertionError("Base fixture compressed framing or byte bound")
+    _base_manifest_objects(raw)
+    return raw
+
+
+def authority(identifier=1001, issue=87, body="Accepted exact synthetic authority.", clause=None):
+    raw = body.encode()
+    return c.AuthorityRef(c.REPOSITORY_ID, issue, identifier, c.MAINTAINER_ID,
+                          "2026-12-04T10:00:00Z", "2026-12-04T11:00:00Z",
+                          len(raw), c.digest_bytes(raw), clause or body)
+
+
+def request_data(event=c.EVENT_A):
+    files = tuple(c.ExecutableIdentity(path, c.git_blob(b"x"), 1, c.digest_bytes(b"x"))
+                  for path in c.EXECUTABLE_PATHS)
+    release = c.ControllerRelease(c.CONTROLLER, c.REPOSITORY_ID, c.CONTRACT_SHA256,
+        "refs/heads/ci/master", "e" * 40, "f" * 40, files, c.digest_bytes(c.canonical(files)),
+        c.digest_bytes(c.canonical({})), "1" * 64, "2" * 64, "synthetic-invocation",
+        c.ENTRYPOINTS, (c.EVENT_A, c.EVENT_B))
+    destinations = c.DESTINATIONS_A if event == c.EVENT_A else c.DESTINATIONS_B
+    return {
+        "schema": "ieltmps.bg.request.v1", "contract_version": "v1", "event": event,
+        "transaction_id": "synthetic-transaction", "request_id": "synthetic-request",
+        "repository_id": c.REPOSITORY_ID,
+        "controller_acceptance": {"authority": c.document(authority()), "release": c.document(release)},
+        "candidate_sha": CANDIDATE, "destinations": list(destinations),
+        "before_oids": dict.fromkeys(destinations, BEFORE),
+        "source_acceptance": {"authority": c.document(authority(1002)), "candidate_sha": CANDIDATE,
+                              "candidate_tree": TREE},
+        "evidence_refs": [], "authorization": None,
+    }
+
+
+def fixture(event=c.EVENT_A, *, no_op=()):
+    data = request_data(event)
+    for destination in no_op:
+        data["before_oids"][destination] = CANDIDATE
+    request = c.parse_request(c.canonical(data), event)
+    good = c.passed("synthetic authenticated evidence")
+    acceptance = c.AuthorityFact(request.controller_acceptance.authority, good)
+    source_acceptance = c.AuthorityFact(request.source_acceptance.authority, good, CANDIDATE, TREE)
+    binding = c.ControllerBinding(request.controller_acceptance.release, acceptance,
+        c.AuthorityFact(authority(1003), good), good, good, good, c.canonical({}), NOW,
+        c.digest_bytes(c.canonical(c.request_document(request))))
+    refs = tuple((target, c.RefFact("refs/heads/" + target, request.before(target), TREE, NOW))
+                 for target in request.destinations)
+    graph = (c.CommitFact(CANDIDATE, (BEFORE,)), c.CommitFact(BEFORE, ()))
+    ancestry = tuple((target, c.AncestryFact(request.before(target), CANDIDATE, True, True,
+                       "COMPLETE_PARENT_GRAPH", commits=graph)) for target in request.destinations)
+    checks = []
+    for index, (name, app) in enumerate(c.C8):
+        external = app != 15368
+        checks.append(c.CheckEvidence(c.REPOSITORY_ID, CANDIDATE, app, name, 2000 + index,
+            "https://github.com/" + c.REPOSITORY + "/runs/" + str(2000 + index), 44,
+            None if external else c.REPOSITORY_ID, None if external else ".github/workflows/ci.yml",
+            None if external else 328374776, None if external else CANDIDATE,
+            None if external else "a" * 40, None if external else 123, None if external else 2,
+            None if external else 123, None if external else 2,
+            "NOT_APPLICABLE_EXTERNAL_APP" if external else "push",
+            "completed", "success", NOW, authority(1004), True, True, True))
+    rules = tuple(c.RuleFact(target, 3000 + index, "Repository", "active",
+        ("refs/heads/" + target,), (), False, tuple(c.RequiredCheck(*check) for check in c.C2),
+        False, (), (), False, True, True, str(index + 1) * 64)
+        for index, target in enumerate(request.destinations))
+    obligations, dependencies = (), ()
+    if request.path == "B":
+        obligations = tuple(c.ObligationEvidence(c.ObligationDisposition(
+            name, 79 if name not in ("C64", "REF-POLICY") else (64 if name == "C64" else 113),
+            "Accepted controlling Scope/AC and BG-06 overlay",
+            "BG10_OBSERVATION" if name in ("C64", "C79") else "LATER_OPERATION",
+            "None in accepted technical scope" if name in ("C64", "C79") else "Applicable future gate unresolved",
+            "Direct integration acceptance" if name in ("C64", "C79") else "Required before its later operation",
+            c.ObligationClass.CURRENT_MANDATORY_PRECONDITION if name in ("C64", "C79")
+            else c.ObligationClass.LATER_STAGE_OBLIGATION),
+            True if name in ("C64", "C79") else None, name in ("C64", "C79"), source_acceptance)
+            for name in c.OBLIGATION_KEYS)
+        dependencies = tuple(c.DependencyAcceptance(issue,
+            tuple(c.AuthorityFact(authority(number, issue), good) for number in numbers),
+            True, CANDIDATE, TREE, "a" * 40, TREE, source_acceptance)
+            for issue, numbers in c.DEPENDENCY_CHAINS)
+    rereads = tuple(c.Revalidation(name, "1" * 64, "1" * 64, NOW, destination)
+        for name, destination in (
+            ("source", None), ("authority", None), ("controller", None), ("capability", None),
+            *(("ref:" + target, target) for target in request.destinations),
+            *((role, target) for target in request.destinations for role in ("future_permission", "exact_before"))))
+    snapshot = c.EvidenceSnapshot(binding, NOW, NOW, NOW, NOW + timedelta(seconds=300),
+        c.RefFact(request.source_ref, CANDIDATE, TREE, NOW), refs, source_acceptance, ancestry,
+        tuple(checks), True, rules, tuple((target, True) for target in request.destinations),
+        tuple((target, ()) for target in request.destinations), (), obligations, dependencies,
+        rereads, refs, (("contract", c.CONTRACT_SHA256),), (), ())
+    return request, snapshot
+
+
+def evaluate(request, snapshot):
+    return (evaluate_main_to_domain if request.path == "A" else evaluate_dev_to_preview)(request, snapshot)
+
+
+class FakeClock:
+    def __init__(self, now=NOW):
+        self.value, self.delays = now, []
+
+    def now(self):
+        return self.value
+
+    def sleep(self, seconds):
+        self.delays.append(seconds)
+        self.value += timedelta(seconds=seconds)
+
+
+class FakeEndpoints:
+    """Only known fixed read paths can be consumed; never a network fallback."""
+    def __init__(self, routes):
+        self.routes, self.calls = dict(routes), []
+        self.queues = {path for path, value in routes.items() if isinstance(value, list)
+                       and any(isinstance(item, (Exception, e.Response)) for item in value)}
+
+    def __call__(self, path, headers):
+        self.calls.append(path)
+        if path not in self.routes:
+            raise AssertionError("unexpected read endpoint: " + path)
+        value = self.routes[path]
+        if path in self.queues:
+            value = value.pop(0)
+        if isinstance(value, Exception):
+            raise value
+        return value if isinstance(value, e.Response) else e.Response(200, (), c.canonical(value))
+
+
+def reader(routes, clock=None):
+    clock = clock or FakeClock()
+    credential = e.ReadCredential("synthetic-read-token", c.digest_bytes(b"synthetic-read-token"),
+        (c.REPOSITORY_ID,), tuple((name, "read") for name in e.READ_PERMISSIONS),
+        NOW + timedelta(hours=1), 123456, authority(9001))
+    transport = FakeEndpoints(routes)
+    return e.ReadClient(credential, clock, transport), transport
+
+
+def authority_routes(reference=None, body="Accepted exact synthetic authority."):
+    ref = reference or authority(body=body)
+    issue_url = "https://api.github.com/repos/" + c.REPOSITORY + "/issues/" + str(ref.issue_number)
+    item = {"id": ref.comment_id_or_issue_body_id, "issue_url": issue_url, "user": {"id": c.MAINTAINER_ID},
+            "author_association": "OWNER", "created_at": ref.published_at,
+            "updated_at": ref.published_at, "body": body}
+    issue = {"id": 500, "number": ref.issue_number, "url": issue_url, "body": "Issue scope"}
+    return ref, {
+        e.endpoint("issue", ref.issue_number): issue,
+        e.endpoint("comment", ref.comment_id_or_issue_body_id): item,
+        e.endpoint("comments", ref.issue_number, page=1): [item],
+    }
+
+
+
+class NativeAuthorities:
+    """Inline native bodies and complete pages for real authority acquisition."""
+    def __init__(self):
+        self.issues, self.comments, self.resolutions = {}, {}, []
+
+    def add(self, identifier, issue, body, clause=None):
+        ref, routes = authority_routes(authority(identifier, issue, body, clause), body)
+        self.issues.setdefault(issue, routes[e.endpoint("issue", issue)])
+        self.comments.setdefault(issue, []).append(routes[e.endpoint("comment", identifier)])
+        return ref
+
+    def accepted(self, ref, role, bindings, identifier, *, readback_issue=None):
+        readback = self.add(identifier, ref.issue_number if readback_issue is None else readback_issue,
+                            "PUBLICATION_READBACK_CLOSED " + ref.sha256)
+        item = {"reference": c.document(ref), "role": role, "status": "ACCEPTED",
+                "publication_readback": "CLOSED", "readback_authority": c.document(readback),
+                "revoked": False, "contradictory": False, "bindings": bindings}
+        self.resolutions.append(item)
+        return item
+
+    def frozen_resolutions(self):
+        for item in self.resolutions:
+            issue = item["reference"]["issue_number"]
+            item["issue_body_sha256"] = c.digest_bytes(self.issues[issue]["body"].encode())
+            item["comment_inventory_sha256"] = e._claim_inventory(self.comments[issue])
+        return copy.deepcopy(self.resolutions)
+
+    def effective(self, ref, identifier, role, bindings, **changes):
+        issue = ref.issue_number
+        body_hash = c.digest_bytes(self.issues[issue]["body"].encode())
+        inventory = e._claim_inventory(self.comments[issue])
+        data = {"reference": c.document(ref), "role": role, "bindings": bindings,
+                "status": "ACCEPTED", "publication_readback": "CLOSED", "revoked": False,
+                "superseded": False, "contradictory": False, "issue_body_sha256": body_hash,
+                "comment_inventory_sha256": inventory, "readback_issue_body_sha256": body_hash,
+                "readback_comment_inventory_sha256": inventory, **changes}
+        body = ("PUBLICATION_READBACK_CLOSED DELIVERED_CONTROLLER_ACCEPTED " + ref.sha256 + "\n"
+                "<!-- BEGIN BG-AUTHORITY-RESOLUTION-V1 -->\n" + c.canonical(data).decode()
+                + "<!-- END BG-AUTHORITY-RESOLUTION-V1 -->\n")
+        return self.add(identifier, issue, body)
+
+    def routes(self):
+        routes = {}
+        for issue, native in self.issues.items():
+            comments = self.comments[issue]
+            routes[e.endpoint("issue", issue)] = {**native, "comments": len(comments)}
+            for item in comments:
+                routes[e.endpoint("comment", item["id"])] = copy.deepcopy(item)
+            pages = [comments[i:i + 100] for i in range(0, len(comments), 100)] or [[]]
+            for page, batch in enumerate(pages, 1):
+                headers = () if page == len(pages) else (("Link", '<https://api.github.com'
+                    + e.endpoint("comments", issue, page=page + 1) + '>; rel="next"'),)
+                routes[e.endpoint("comments", issue, page=page)] = e.Response(200, headers, c.canonical(batch))
+        return routes
+
+
+def bootstrap_fixture(event=c.EVENT_A, *, role_changes=None, extra_config=None, no_op=()):
+    """Only local release/environment admission is stubbed by callers.
+
+    Repository, capability, remote executable bytes, release/request authority,
+    resolution/readback and complete inventories use the production readers.
+    """
+    request, snapshot = fixture(event, no_op=no_op)
+    native = NativeAuthorities()
+    cap = native.add(9001, 903, "Accepted confined synthetic observer")
+    client, _ = reader({})
+    credential = replace(client.credential, permissions=tuple(sorted(client.credential.permissions)),
+                         issuance_authority=cap)
+    cap_bindings = {"token_sha256": credential.token_sha256, "principal_id": credential.principal_id,
+                    "repository_ids": [c.REPOSITORY_ID], "permissions": dict(credential.permissions)}
+    native.accepted(cap, "capability", cap_bindings, 9002)
+    permission = native.add(9601, 906, "Accepted synthetic independent future permission")
+    mechanism = native.add(9701, 907, "Accepted synthetic independent exact-before mechanism")
+    native.accepted(permission, "future_permission",
+                    {"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}, 9602,
+                    readback_issue=916)
+    native.accepted(mechanism, "exact_before",
+                    {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False}, 9702,
+                    readback_issue=917)
+    config = {"schema": "ieltmps.bg.context.v1", "repository_id": c.REPOSITORY_ID, "host": e.API_HOST,
+        "release_root": str(ROOT), "report_root": str(ROOT.parent), "invocation_identity": "synthetic-invocation",
+        "environment": {}, "capability": {**cap_bindings, "expires_at": c.timestamp(credential.expires_at),
+            "issuance_authority": c.document(cap), "no_bypass": True, "no_deploy_keys": True,
+            "no_inherited_write": True}, "authority_records": native.frozen_resolutions(),
+        "source_records": [], "check_records": [], "obligation_records": [], "dependency_records": [],
+        "policy_refs": [], "accepted_rule_digests": [], "administration_evidence": None,
+        "future_permission": {"state": "ESTABLISHED", "authority": c.document(permission)},
+        "exact_before": {"state": "DOCUMENTED", "authority": c.document(mechanism)}, **(extra_config or {})}
+    config["authority_records"] = native.frozen_resolutions() + (extra_config or {}).get("authority_records", [])
+    files = tuple(c.ExecutableIdentity(path, c.git_blob((ROOT / path).read_bytes()),
+        len((ROOT / path).read_bytes()), c.digest_bytes((ROOT / path).read_bytes())) for path in c.EXECUTABLE_PATHS)
+    release = replace(request.controller_acceptance.release, executables=files,
+        executable_manifest_sha256=c.digest_bytes(c.canonical(files)), configuration_sha256=c.digest_bytes(c.canonical(config)))
+    release_body = "\n".join((c.CONTROLLER, c.CONTRACT_SHA256, release.source_commit, release.source_tree,
+        release.executable_manifest_sha256, release.configuration_sha256, release.python_sha256,
+        release.environment_sha256, release.invocation_identity, *c.ENTRYPOINTS, c.EVENT_A, c.EVENT_B))
+    acceptance = native.add(9101, 901, release_body)
+    request = replace(request, controller_acceptance=replace(request.controller_acceptance,
+                                                            authority=acceptance, release=release))
+    requestor = native.add(9201, 902, c.digest_bytes(c.canonical(c.request_document(request))) + " " + event)
+    changes = role_changes or {}
+    release_readback = native.effective(acceptance, 9102, "controller", e._controller_bindings(release),
+                                        **changes.get("controller", {}))
+    request_readback = native.effective(requestor, 9202, "request", e._request_bindings(request),
+                                        **changes.get("request", {}))
+    context = {"configuration": config, "request_authority": c.document(requestor),
+               "release_readback": c.document(release_readback), "request_readback": c.document(request_readback)}
+    routes = native.routes()
+    routes.update({e.endpoint("repository"): {"id": c.REPOSITORY_ID, "permissions": {"push": False}},
+        e.endpoint("installation_repositories", page=1): {"total_count": 1, "repositories": [{"id": c.REPOSITORY_ID}]},
+        e.endpoint("commit", release.source_commit): {"sha": release.source_commit, "tree": {"sha": release.source_tree}},
+        e.endpoint("tree", release.source_tree): {"sha": release.source_tree, "truncated": False,
+            "tree": [{"path": "developer", "type": "tree", "sha": "4" * 40}]},
+        e.endpoint("tree", "4" * 40): {"sha": "4" * 40, "truncated": False,
+            "tree": [{"path": "branch_governance", "type": "tree", "sha": "5" * 40}]},
+        e.endpoint("tree", "5" * 40): {"sha": "5" * 40, "truncated": False,
+            "tree": [{"path": Path(item.path).name, "type": "blob", "sha": item.git_blob} for item in files]},
+        e.endpoint("pulls", page=1): []})
+    for item in files:
+        routes[e.endpoint("blob", item.git_blob)] = {"sha": item.git_blob, "encoding": "base64",
+            "content": base64.b64encode((ROOT / item.path).read_bytes()).decode()}
+    for ref, oid in [(request.source_ref, CANDIDATE), *((name, request.before(name)) for name in request.destinations)]:
+        routes[e.endpoint("ref", ref)] = {"ref": ref if ref.startswith("refs/") else "refs/heads/" + ref,
+                                         "object": {"type": "commit", "sha": oid}}
+    routes[e.endpoint("commit", CANDIDATE)] = {"sha": CANDIDATE, "tree": {"sha": TREE}, "parents": [{"sha": BEFORE}]}
+    routes[e.endpoint("commit", BEFORE)] = {"sha": BEFORE, "tree": {"sha": TREE}, "parents": []}
+    spy = FakeEndpoints(routes)
+    client = e.ReadClient(credential, FakeClock(), spy)
+    return request, snapshot, context, client, spy, native
+
+
+def collect_bootstrap(fixture_data, *, ref_reader=None, before_collect=None):
+    request, snapshot, context, client, spy, native = fixture_data
+    with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+            mock.patch.object(e, "_local_release", return_value=ROOT):
+        binding = e.authenticate_context(e.parse_context(c.canonical(context)), request, client)
+        # Independent future-boundary fixtures authenticate through the real readers.
+        if before_collect:
+            before_collect(client, spy)
+        def rules(target, _config, _reader):
+            return ((replace(snapshot.rules[0], destination=target),), "1" * 64)
+        original_ref_reader = e._read_ref
+        with mock.patch.object(e, "_read_source", return_value=snapshot.source_acceptance), \
+                mock.patch.object(e, "_read_checks", return_value=snapshot.checks), \
+                mock.patch.object(e, "_read_obligations", return_value=snapshot.obligations), \
+                mock.patch.object(e, "_read_dependencies", return_value=snapshot.dependencies), \
+                mock.patch.object(e, "_read_rules", side_effect=rules), \
+                mock.patch.object(e, "_read_ref", side_effect=ref_reader or original_ref_reader):
+            return e.collect_observation(request, binding, client, client.clock)
+
+
+def native_check_fixture(mode="current", *, current_attempt=2):
+    """F04 native jobs and independent engineering authorities; no reader substitutes."""
+    request, snapshot = fixture()
+    native, checks, statuses, claims = NativeAuthorities(), [], [], []
+    jobs = {number: [] for number in range(1, current_attempt + 1)}
+    run_url = "https://api.github.com" + e.endpoint("run", 123)
+    run = {"id": 123, "url": run_url, "workflow_id": 328374776, "head_sha": CANDIDATE,
+           "run_number": 3, "run_attempt": current_attempt, "check_suite_id": 44,
+           "event": "push", "repository": {"id": c.REPOSITORY_ID}}
+    raw = b"accepted workflow\n"
+    content = c.ContentRef(c.REPOSITORY_ID, CANDIDATE, ".github/workflows/ci.yml",
+                          c.git_blob(raw), len(raw), c.digest_bytes(raw))
+    def add(identifier, context, app, original, *, claimed=None, status="completed", conclusion="success",
+            inherited=False, legacy=False):
+        external = app != 15368
+        url = "https://api.github.com" + e.PREFIX + "/check-runs/" + str(identifier)
+        if legacy:
+            statuses.append({"id": identifier, "context": context, "state": conclusion,
+                             "target_url": "https://api.github.com" + e.PREFIX + "/statuses/" + str(identifier)})
+        else:
+            checks.append({"id": identifier, "name": context, "app": {"id": app}, "head_sha": CANDIDATE,
+                "check_suite": {"id": 44 if not external else 45}, "status": status, "conclusion": conclusion,
+                "url": url, "html_url": "https://github.com/" + c.REPOSITORY + "/runs/" + str(identifier)})
+        bindings = {"native_id": identifier, "candidate_sha": CANDIDATE, "app_id": app, "context": context,
+            "run_id": None if external else 123, "run_attempt": None if external else (original if claimed is None else claimed),
+            "event": "NOT_APPLICABLE_EXTERNAL_APP" if external else "push",
+            "workflow_id": None if external else 328374776, "workflow_path": None if external else content.path,
+            "executing_commit": None if external else content.commit_sha,
+            "executing_blob": None if external else content.git_blob}
+        ref = native.add(10000 + identifier, 908, "Accepted exact synthetic check " + str(identifier))
+        native.accepted(ref, "check", bindings, 20000 + identifier)
+        provider = None
+        if legacy:
+            provider = native.add(30000 + identifier, 908, "Accepted legacy App provenance " + str(identifier))
+            native.accepted(provider, "legacy_app", {"native_id": identifier, "app_id": app,
+                "candidate_sha": CANDIDATE, "context": context, "native_rule_accepts": True}, 40000 + identifier)
+        claims.append({"kind": "status" if legacy else "check", "native_id": identifier,
+            "candidate_sha": CANDIDATE, "app_id": app, "context": context, "authority": c.document(ref),
+            "artifacts": [c.document(content)], "workflow_content": None if external else c.document(content),
+            "workflow_id": bindings["workflow_id"], "run_id": bindings["run_id"],
+            "run_attempt": bindings["run_attempt"], "event": bindings["event"],
+            "legacy_app_provenance": c.document(provider) if provider else None})
+        if not external:
+            job = {"id": identifier + 5000, "url": "https://api.github.com" + e.PREFIX + "/actions/jobs/" + str(identifier + 5000),
+                   "run_url": run_url, "run_id": 123, "run_attempt": original, "head_sha": CANDIDATE,
+                   "check_run_url": url, "name": context, "status": status, "conclusion": conclusion}
+            jobs[original].append(job)
+            if inherited and original != current_attempt:
+                jobs[current_attempt].append(copy.deepcopy(job))
+    for index, (context, app) in enumerate(c.C8):
+        inherited = index == 0 and mode in ("partial_inherited", "partial_misclaimed", "mixed_attempts")
+        add(2000 + index, context, app, 1 if inherited else current_attempt,
+            claimed=current_attempt if mode == "partial_misclaimed" and inherited else None,
+            inherited=inherited, status="in_progress" if index == 0 and mode == "old_pending" else "completed",
+            conclusion=None if index == 0 and mode == "old_pending" else (
+                "failure" if index == 0 and mode == "old_failure" else "success"),
+            legacy=app != 15368 and mode.startswith("legacy"))
+    if mode in ("retained_old", "old_failure", "old_pending", "historical_only"):
+        add(1900, c.ACTIONS_CONTEXTS[0], 15368, 1)
+    if mode == "duplicate_current":
+        add(2100, c.ACTIONS_CONTEXTS[0], 15368, current_attempt)
+    if mode == "historical_only":
+        checks[:] = [item for item in checks if item["id"] != 2000]
+        jobs[current_attempt][:] = [item for item in jobs[current_attempt] if item["id"] != 7000]
+    routes = {
+        e.endpoint("checks", CANDIDATE, page=1): {"total_count": len(checks), "check_runs": checks},
+        e.endpoint("statuses", CANDIDATE, page=1): statuses,
+        e.endpoint("runs", CANDIDATE, page=1): {"total_count": 1, "workflow_runs": [run]},
+        e.endpoint("run", 123): run,
+        e.endpoint("workflow", 328374776): {"id": 328374776, "path": content.path, "state": "active"},
+        e.endpoint("commit", CANDIDATE): {"sha": CANDIDATE, "tree": {"sha": TREE}},
+        e.endpoint("tree", TREE): {"sha": TREE, "truncated": False, "tree": [{"path": ".github", "type": "tree", "sha": "4" * 40}]},
+        e.endpoint("tree", "4" * 40): {"sha": "4" * 40, "truncated": False, "tree": [{"path": "workflows", "type": "tree", "sha": "5" * 40}]},
+        e.endpoint("tree", "5" * 40): {"sha": "5" * 40, "truncated": False, "tree": [{"path": "ci.yml", "type": "blob", "sha": content.git_blob}]},
+        e.endpoint("blob", content.git_blob): {"sha": content.git_blob, "encoding": "base64", "content": base64.b64encode(raw).decode()},
+    }
+    for number, batch in jobs.items():
+        routes[e.endpoint("attempt", 123, number)] = {**run, "run_attempt": number}
+        routes[e.endpoint("jobs", 123, number, page=1)] = {"total_count": len(batch), "jobs": batch}
+    routes.update(native.routes())
+    config = {"check_records": claims, "authority_records": native.frozen_resolutions()}
+    if mode == "legacy_unattributed":
+        claims[-1]["legacy_app_provenance"] = None
+    client, spy = reader(routes)
+    return request, snapshot, config, client, spy
+
+
+def independent_authority_fixture(event=c.EVENT_A, *, unavailable=(), no_op=()):
+    """F05 permission/readback 904/914 and mechanism/readback 905/915 are independent."""
+    native = NativeAuthorities()
+    permission = native.add(9401, 904, "Accepted independent synthetic permission")
+    mechanism = native.add(9501, 905, "Accepted independent synthetic exact-before")
+    native.accepted(permission, "future_permission",
+                    {"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}, 9402,
+                    readback_issue=914)
+    native.accepted(mechanism, "exact_before",
+                    {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False}, 9502,
+                    readback_issue=915)
+    source = native.add(1002, 87, "Accepted exact synthetic authority.")
+    native.accepted(source, "source", {"candidate_sha": CANDIDATE, "candidate_tree": TREE,
+        "source_ref": "refs/heads/main" if event == c.EVENT_A else "refs/heads/dev/current-mainline"}, 1005)
+    config = {"future_permission": {"state": "UNAVAILABLE", "authority": None} if "future_permission" in unavailable
+              else {"state": "ESTABLISHED", "authority": c.document(permission)},
+        "exact_before": {"state": "UNAVAILABLE", "authority": None} if "exact_before" in unavailable
+              else {"state": "DOCUMENTED", "authority": c.document(mechanism)},
+        "authority_records": native.frozen_resolutions(),
+        "source_records": [{"authority": c.document(source), "candidate_sha": CANDIDATE, "candidate_tree": TREE,
+            "provenance": [c.document(source)], "validation": [c.document(source)], "additional_validation": []}]}
+    data = bootstrap_fixture(event, extra_config=config, no_op=no_op)
+    data[4].routes.update(native.routes())
+    return (*data, native)
+
+
+def change_independent_authority(data, role, variant):
+    _, _, context, client, spy, _, native = data
+    issue, identifier, readback_issue, readback_id = ((904, 9401, 914, 9402) if role == "future_permission"
+                                                    else (905, 9501, 915, 9502))
+    if variant == "revoked":
+        native.add(9900 + issue, issue, "REVOKED " + context["configuration"][role]["authority"]["sha256"])
+        spy.routes.update(native.routes())
+    elif variant in ("authority_edit", "readback_edit"):
+        item = native.comments[issue if variant == "authority_edit" else readback_issue][0]
+        item["body"] += " EDITED"
+        spy.routes.update(native.routes())
+    elif variant == "readback_inventory":
+        native.add(9900 + readback_issue, readback_issue, "Later independent readback Issue inventory entry")
+        spy.routes.update(native.routes())
+    elif variant == "issue_body":
+        native.issues[readback_issue]["body"] += " changed"
+        spy.routes.update(native.routes())
+    elif variant == "incomplete_count":
+        spy.routes[e.endpoint("issue", readback_issue)]["comments"] += 1
+    else:
+        resource, number, status = {
+            "authority_missing": ("comment", identifier, 404), "authority_denied": ("issue", issue, 403),
+            "readback_missing": ("comment", readback_id, 404), "readback_denied": ("issue", readback_issue, 403),
+            "api_error": ("comment", readback_id, 500)}[variant]
+        spy.routes[e.endpoint(resource, number)] = e.Response(status, (), b"{}")
+
+
+def collect_independent_authority(data, *, change=None, phase=None, authenticated=None, delay=1):
+    request, base, context, client, spy, _, _ = data
+    original_transport, source_reads = client._transport, 0
+    def transport(path, headers):
+        nonlocal source_reads
+        if path == e.endpoint("ref", request.source_ref):
+            source_reads += 1
+            if phase == "final" and source_reads == 2:
+                change()
+        return original_transport(path, headers)
+    client._transport = transport
+    with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+            mock.patch.object(e, "_local_release", return_value=ROOT):
+        if phase == "authentication":
+            change()
+        binding = authenticated or e.authenticate_context(e.parse_context(c.canonical(context)), request, client)
+        original_binding = binding
+        client.clock.value += timedelta(seconds=delay)
+        if phase == "collection":
+            change()
+        def rules(target, _config, _reader):
+            return ((replace(base.rules[0], destination=target),), "1" * 64)
+        with mock.patch.object(e, "_read_checks", return_value=base.checks), \
+                mock.patch.object(e, "_read_obligations", return_value=base.obligations), \
+                mock.patch.object(e, "_read_dependencies", return_value=base.dependencies), \
+                mock.patch.object(e, "_read_rules", side_effect=rules):
+            observed = e.collect_observation(request, binding, client, client.clock)
+    return original_binding, observed, evaluate(request, observed)
+
+
+def native_protection_fixture(mode):
+    """F06 actual protection acquisition with separately frozen synthetic acceptance."""
+    request, snapshot = fixture()
+    target = request.destinations[0]
+    def rule(identifier, enforcement="active", context="Final result", source="Repository"):
+        return {"id": identifier, "target": "branch", "source_type": source, "enforcement": enforcement,
+            "conditions": {"ref_name": {"include": ["refs/heads/" + target], "exclude": []}},
+            "rules": [{"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True,
+                "required_status_checks": [{"context": context, "integration_id": 15368}]}}],
+            "bypass_actors": [], "current_user_can_bypass": "never"}
+    rows, previous, legacy, protected = [rule(1)], None, None, True
+    if mode in ("extra_evaluate", "extra_disabled", "inactive_only", "engineering_inactive"):
+        rows.append(rule(2, "evaluate" if mode == "extra_evaluate" else "disabled",
+                         c.ACTIONS_CONTEXTS[0] if mode == "engineering_inactive" else "Experimental inactive check"))
+    if mode in ("required_disabled", "required_evaluate", "drift", "absent", "protected_absence"):
+        previous = copy.deepcopy(rows)
+    if mode.startswith("required_"):
+        rows[0]["enforcement"] = "disabled" if mode == "required_disabled" else "evaluate"
+    if mode == "drift":
+        rows[0]["rules"][0]["parameters"]["strict_required_status_checks_policy"] = False
+    if mode == "unknown":
+        rows[0]["enforcement"] = "UNKNOWN_ENFORCEMENT"
+    if mode == "incomplete":
+        del rows[0]["bypass_actors"]
+    if mode == "inherited_classic":
+        rows.append(rule(2, context=c.ACTIONS_CONTEXTS[0], source="Organization"))
+        legacy = {"required_status_checks": {"strict": True, "contexts": ["GitGuardian Security Checks"],
+            "checks": [{"context": "GitGuardian Security Checks", "app_id": 46505}]},
+            "required_pull_request_reviews": None, "lock_branch": {"enabled": False}, "restrictions": None}
+    if mode in ("absent", "protected_absence"):
+        rows, protected = [], mode == "protected_absence"
+    if mode == "inactive_only":
+        rows = rows[1:]
+    if mode == "bypass":
+        rows[0]["current_user_can_bypass"] = "always"
+    if mode == "unknown_rule":
+        rows[0]["rules"].append({"type": "unknown_future_rule"})
+    def routes_for(rules, branch_protected):
+        result = {e.endpoint("repository"): {"id": c.REPOSITORY_ID, "default_branch": "main"},
+            e.endpoint("rulesets", page=1): [{"id": row["id"]} for row in rules],
+            e.endpoint("branch", target): {"name": target, "protected": branch_protected},
+            e.endpoint("protection", target): legacy if legacy is not None else e.Response(404, (), b"{}"),
+            e.endpoint("branch_rules", target, page=1): [{"type": item["type"], "ruleset_id": row["id"],
+                "parameters": item.get("parameters", {})} for row in rules if row["enforcement"] == "active"
+                for item in row["rules"]]}
+        result.update({e.endpoint("ruleset", row["id"]): row for row in rules})
+        return result
+    accepted_client, _ = reader(routes_for(previous if previous is not None else rows,
+                                          True if previous is not None else protected))
+    payload = e._rules_payload(target, accepted_client)
+    config = {"administration_evidence": None, "accepted_rule_digests": [
+        {"destination": target, "sha256": c.digest_bytes(c.canonical(payload))}]}
+    routes = routes_for(rows, protected)
+    if mode == "inaccessible":
+        routes[e.endpoint("ruleset", 1)] = e.Response(403, (), b"{}")
+    if mode == "engineering_inactive":
+        snapshot = replace(snapshot, checks=snapshot.checks[1:])
+    client, spy = reader(routes)
+    return request, snapshot, config, client, spy
+
+
+def create_store(root, request):
+    digest = request.controller_acceptance.release.configuration_sha256
+    (root / "store.json").write_bytes(c.canonical({"schema": "ieltmps.bg.observation-store.v1",
+        "repository_id": c.REPOSITORY_ID, "configuration_sha256": digest}))
+    return e.ObservationReportStore(root, digest)
+
+
+def sealed_fixture(request, snapshot):
+    raw = c.serialize_report(evaluate(request, snapshot))
+    return c.SealedReport(request.transaction_id, request.request_id,
+                         c.digest_bytes(c.canonical(c.request_document(request))), raw, c.seal_report(raw))
+
+
+class ObservationAssertions:
+    def assert_observation(self, report):
+        self.assertFalse(report.request_sent)
+        self.assertNotEqual(report.execution_admission, c.Admission.ADMITTED)
+        self.assertNotEqual(report.transition, "PARTIAL_TRANSITION")
+        self.assertEqual(c.seal_report(c.serialize_report(report)).sha256,
+                         c.digest_bytes(c.serialize_report(report)))
+        for row in report.destinations:
+            self.assertFalse(row.request_sent)
+            self.assertIn(row.transition, ("NOT_ATTEMPTED", "NO_OP"))
+            self.assertIn(row.operation_authorization, (
+                c.Authorization.NOT_REQUESTED, c.Authorization.NOT_EVALUATED_NO_MUTATION))
+            self.assertNotEqual(row.execution_admission, c.Admission.ADMITTED)
+
+    def assert_error(self, code, call):
+        with self.assertRaises(c.DecisionError) as caught:
+            call()
+        self.assertEqual(caught.exception.code, code)
+
+
+class SharedContractTest(ObservationAssertions, unittest.TestCase):
+    def test_S01_strict_raw_json_and_exact_types(self):
+        valid = c.canonical(request_data())
+        variants = [b"\xff", b"\xef\xbb\xbf" + valid, valid + b"{}", b" " * 65537,
+                    valid.replace(b'"repository_id":1291380282', b'"repository_id":true'),
+                    valid.replace(b'"repository_id":1291380282', b'"repository_id":"1291380282"'),
+                    valid.replace(b'"repository_id":1291380282', b'"repository_id":NaN'),
+                    valid.replace(b'"repository_id":1291380282', b'"repository_id":1e999'),
+                    valid.replace(b'"repository_id":1291380282', b'"repository_id":1.2'),
+                    valid.replace(b'"repository_id":1291380282', b'"repository_id":1291380282,"repository_id":1291380282'),
+                    valid.replace(b'"authorization":null', b'"authorization":null,"unknown":0')]
+        for raw in variants:
+            with self.subTest(raw=raw[:48]):
+                self.assert_error(c.Result.STOP_INVALID_INPUT, lambda raw=raw: c.parse_request(raw, c.EVENT_A))
+        exact = valid + b" " * (65536 - len(valid))
+        self.assertEqual(c.parse_request(exact, c.EVENT_A).repository_id, c.REPOSITORY_ID)
+        self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: c.parse_request(exact + b" ", c.EVENT_A))
+        for event in (c.EVENT_A, c.EVENT_B):
+            valid = c.canonical(request_data(event))
+            for key in ("authorization", "request_id"):
+                data = request_data(event)
+                item = json.dumps(key).encode() + b":" + json.dumps(data[key]).encode()
+                duplicate = valid.replace(item, item + b"," + item)
+                with self.subTest(event=event, duplicate=key):
+                    self.assertNotEqual(duplicate, valid)
+                    self.assert_error(c.Result.STOP_INVALID_INPUT,
+                                      lambda: c.parse_request(duplicate, event))
+
+    def test_S02_closed_fixed_request_and_no_admit_handler(self):
+        # Measured from the original C1-R1 implementation, before this repair.
+        original = {
+            c.EVENT_A: ((3192, "5a07d7e5c3f3d3a27082b603831a4363312cadfb8dd2926e2e5cc0bf20ebc3e5"),
+                        (3200, "a459f62a12f5e4d32f141d3d213ba34a497682b8513ab369b2e36d7a97e58a2a")),
+            c.EVENT_B: ((2967, "e0d6a12a6e302da74280056ca34dd303cc9a036519cdb41a0d08dd5a28ec0e3e"),
+                        (2969, "95c46655d0332b7bf0a6dd0f386bb62f0b93996367d598939459ea4d1fdf5919")),
+        }
+        wire_keys = {"schema", "contract_version", "event", "transaction_id", "request_id",
+                     "repository_id", "controller_acceptance", "candidate_sha", "destinations",
+                     "before_oids", "source_acceptance", "evidence_refs", "authorization"}
+        for event in (c.EVENT_A, c.EVENT_B):
+            data = request_data(event)
+            request = c.parse_request(c.canonical(data), event)
+            with self.subTest(event=event, case="immutable-null-wire-contract"):
+                self.assertEqual(set(c.REQUEST_FIELDS), wire_keys)
+                self.assertNotIn("authorization", {f.name for f in dataclasses.fields(request)})
+                self.assertNotIn("authorization", vars(request))
+                self.assertIsNone(request.authorization)
+                generic = copy.deepcopy(data)
+                generic["before_oids"] = [[target, data["before_oids"][target]]
+                                          for target in data["destinations"]]
+                for value, expected, identity in zip(
+                        (c.request_document(request), c.document(request)), (data, generic), original[event]):
+                    self.assertEqual(set(value), wire_keys)
+                    self.assertEqual(value, expected)
+                    raw = c.canonical(value)
+                    independent = (json.dumps(expected, sort_keys=True, ensure_ascii=False,
+                                              separators=(",", ":")) + "\n").encode()
+                    self.assertEqual(raw, independent)
+                    self.assertEqual((len(raw), c.digest_bytes(raw)), identity)
+                self.assertEqual(c.parse_request(c.canonical(c.request_document(request)), event), request)
+            for value in (False, 0, "", [], {}, True, 1, "synthetic", [None], {"approved": True}):
+                with self.subTest(event=event, non_null=value):
+                    self.assert_error(c.Result.STOP_INVALID_INPUT,
+                        lambda: c.parse_request(c.canonical({**data, "authorization": value}), event))
+                    with self.assertRaises(TypeError):
+                        c.ObservationRequest(**vars(request), authorization=value)
+                    with self.assertRaises(dataclasses.FrozenInstanceError):
+                        request.authorization = value
+                    with self.assertRaises(AttributeError):
+                        object.__setattr__(request, "authorization", value)
+                    self.assertIsNone(request.authorization)
+            for mutation in ({key: value for key, value in data.items() if key != "authorization"},
+                             {**data, "unknown": None}):
+                self.assert_error(c.Result.STOP_INVALID_INPUT,
+                    lambda: c.parse_request(c.canonical(mutation), event))
+        mutations = [
+            ("repository_id", 1), ("event", "BG07_ADMIT_A_V1"), ("event", "BG07_ADMIT_B_V1"),
+            ("source_ref", "refs/heads/dev/current-mainline"), ("candidate_sha", "0" * 40),
+            ("candidate_sha", CANDIDATE[:7]), ("candidate_sha", "A" * 40),
+            ("candidate_sha", "main~1"), ("destinations", list(reversed(c.DESTINATIONS_A))),
+            ("destinations", [*c.DESTINATIONS_A, "main"]), ("authorization", {"approved": True}),
+        ]
+        for key, value in mutations:
+            data = request_data()
+            data[key] = value
+            with self.subTest(field=key, value=value):
+                self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: c.parse_request(c.canonical(data), c.EVENT_A))
+        for remove in ("authorization", "source_acceptance", "controller_acceptance"):
+            data = request_data()
+            del data[remove]
+            self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: c.parse_request(c.canonical(data), c.EVENT_A))
+        for text in ("", "x" * 129, "中文", "bad/request"):
+            data = request_data()
+            data["request_id"] = text
+            self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: c.parse_request(c.canonical(data), c.EVENT_A))
+        data = request_data()
+        data["evidence_refs"] = [c.document(authority())] * 2
+        self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: c.parse_request(c.canonical(data), c.EVENT_A))
+        for bad in ("wrong-controller", False):
+            data = request_data()
+            data["controller_acceptance"]["release"]["controller"] = bad
+            self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: c.parse_request(c.canonical(data), c.EVENT_A))
+
+    def test_S03_raw_authority_authentication_and_mismatch(self):
+        ref, routes = authority_routes()
+        client, transport = reader(routes)
+        self.assertEqual(e.authenticate_authority(ref, client).verdict.state, c.Predicate.PASS)
+        self.assertEqual(len(transport.calls), 3)
+        mutations = [
+            ("user", {"id": 12}), ("author_association", "NONE"),
+            ("body", "edited"), ("issue_url", "https://api.github.com/repos/other/repo/issues/87"),
+            ("created_at", "2026-12-04T09:00:00Z"),
+        ]
+        for key, value in mutations:
+            ref, routes = authority_routes()
+            routes[e.endpoint("comment", ref.comment_id_or_issue_body_id)] = {
+                **routes[e.endpoint("comment", ref.comment_id_or_issue_body_id)], key: value}
+            client, _ = reader(routes)
+            with self.subTest(field=key):
+                self.assert_error(c.Result.STOP_AUTHORITY_CONFLICT,
+                                  lambda: e.authenticate_authority(ref, client))
+        for field, value in (("utf8_bytes", ref.utf8_bytes + 1), ("sha256", "a" * 64)):
+            client, _ = reader(authority_routes()[1])
+            self.assert_error(c.Result.STOP_AUTHORITY_CONFLICT,
+                              lambda: e.authenticate_authority(replace(ref, **{field: value}), client))
+
+        for role in ("future_permission", "exact_before"):
+            with self.subTest(scenario="F05-05/same-pass-different-inventory", role=role):
+                data = independent_authority_fixture()
+                request, _, context, client, _, _, _ = data
+                with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+                        mock.patch.object(e, "_local_release", return_value=ROOT):
+                    binding = e.authenticate_context(e.parse_context(c.canonical(context)), request, client)
+                initial = next(item for item in binding.configuration_evidence
+                               if item.kind == "INDEPENDENT_ROLE_STATE" and item.native_association == role)
+                change_independent_authority(data, role, "readback_inventory")
+                function = e._permission_verdict if role == "future_permission" else e._mechanism_verdict
+                current = function(context["configuration"][role], context["configuration"], client)
+                self.assertEqual(c.document(current), c.strict_json(initial.raw)["verdict"])
+                self.assertNotEqual(initial.sha256, client.records[-1].sha256)
+                _, observed, report = collect_independent_authority(data, authenticated=binding)
+                self.assertTrue(any(item.code == c.Result.STOP_STALE_OID and item.endpoint == role for item in observed.failures))
+                self.assertNotEqual(report.primary_result, c.Result.ELIGIBLE)
+                self.assert_observation(report)
+            with self.subTest(scenario="F05-05/same-pass-different-reference", role=role):
+                native = NativeAuthorities()
+                ref = native.add(9801, 918, "Another accepted independent role")
+                bindings = ({"single_operation_confinement": True, "no_bypass": True, "no_unrelated_write": True}
+                            if role == "future_permission" else
+                            {"mechanism": "GitHub.GraphQL.updateRefs", "beforeOid_required": True, "force": False})
+                native.accepted(ref, role, bindings, 9802, readback_issue=919)
+                other_client, _ = reader(native.routes())
+                verdict = function({"state": "ESTABLISHED" if role == "future_permission" else "DOCUMENTED",
+                                    "authority": c.document(ref)}, {"authority_records": native.frozen_resolutions()}, other_client)
+                self.assertEqual(verdict, current)
+                self.assertNotEqual(other_client.records[-1].sha256, initial.sha256)
+
+    def test_S03_pending_revoked_and_conflicting_resolution(self):
+        ref, routes = authority_routes()
+        issue = routes[e.endpoint("issue", 87)]
+        comments = tuple(routes[e.endpoint("comments", 87, page=1)])
+        good = {"status": "ACCEPTED", "publication_readback": "CLOSED", "revoked": False,
+                "contradictory": False, "issue_body_sha256": c.digest_bytes(issue["body"].encode()),
+                "comment_inventory_sha256": e._claim_inventory(comments)}
+        for field, value, result in (
+            ("status", "PENDING", c.Result.STOP_MISSING_EVIDENCE),
+            ("publication_readback", "PENDING", c.Result.STOP_MISSING_EVIDENCE),
+            ("revoked", True, c.Result.STOP_AUTHORITY_CONFLICT),
+            ("contradictory", True, c.Result.STOP_AUTHORITY_CONFLICT),
+            ("comment_inventory_sha256", "f" * 64, c.Result.STOP_STALE_OID)):
+            client, _ = reader(routes)
+            self.assert_error(result, lambda: e.authenticate_authority(ref, client, {**good, field: value}))
+        request, snapshot = fixture()
+        bad = replace(snapshot.binding, release=replace(snapshot.binding.release, configuration_sha256="f" * 64))
+        report = evaluate(request, replace(snapshot, binding=bad))
+        self.assertEqual(report.primary_result, c.Result.STOP_AUTHORITY_CONFLICT)
+        self.assert_observation(report)
+
+        for role, field in (("future_permission", "permission_boundary"), ("exact_before", "exact_before_mechanism")):
+            with self.subTest(scenario="F05-02/revoked-before-collection", role=role):
+                data = independent_authority_fixture()
+                original, observed, report = collect_independent_authority(data,
+                    change=lambda: change_independent_authority(data, role, "revoked"), phase="collection")
+                self.assertEqual(getattr(original, "future_permission_boundary" if role == "future_permission"
+                                         else "exact_before_mechanism").state, c.Predicate.PASS)
+                self.assertTrue(any(item.endpoint == role and item.code == c.Result.STOP_STALE_OID for item in observed.failures))
+                self.assertEqual(report.primary_result, c.Result.STOP_MISSING_EVIDENCE)
+                for row in report.destinations:
+                    self.assertNotEqual(getattr(row, field).state, c.Predicate.PASS)
+                    self.assertIn(c.Result.STOP_STALE_OID, [item.code for item in getattr(row, field).failures])
+                self.assert_observation(report)
+
+
+    def test_S04_missing_noncommit_refs_graph_and_pagination(self):
+        for response in (e.Response(404, (), b"{}"),
+                         {"ref": "refs/heads/main", "object": {"type": "tag", "sha": CANDIDATE}}):
+            client, _ = reader({e.endpoint("ref", "refs/heads/main"): response})
+            self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: e._read_ref("refs/heads/main", client))
+        request, snapshot = fixture()
+        incomplete = c.AncestryFact(BEFORE, CANDIDATE, None, False, "COMPLETE_PARENT_GRAPH",
+                                    commits=(c.CommitFact(CANDIDATE, ("a" * 40,)),))
+        report = evaluate(request, replace(snapshot, ancestry=tuple((target, incomplete)
+                           for target in request.destinations)))
+        self.assertEqual(report.primary_result, c.Result.STOP_MISSING_EVIDENCE)
+        truncated = replace(incomplete, proof="AUTHORITATIVE_COMPARE", ancestor=True, merge_base=BEFORE)
+        self.assertEqual(c.evaluate_ancestry(truncated, BEFORE, CANDIDATE, "diverged").state, c.Predicate.UNKNOWN)
+        for resource, args, key in (("pulls", (), None), ("checks", (CANDIDATE,), "check_runs"),
+                                    ("comments", (87,), None), ("rulesets", (), None)):
+            batch = [{"id": index + 1} for index in range(100)]
+            page = batch if key is None else {"total_count": 101, key: batch}
+            client, _ = reader({e.endpoint(resource, *args, page=1): e.Response(200, (), c.canonical(page)),
+                                e.endpoint(resource, *args, page=2): e.Response(404, (), b"{}")})
+            with self.subTest(resource=resource):
+                self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: client.collection(resource, *args, key=key))
+
+    def test_S04_complete_graph_and_all_pages_are_consumed(self):
+        routes = {e.endpoint("commit", CANDIDATE): {"sha": CANDIDATE, "parents": [{"sha": BEFORE}]},
+                  e.endpoint("commit", BEFORE): {"sha": BEFORE, "parents": []},
+                  e.endpoint("pulls", page=1): e.Response(200, (), c.canonical([{"id": i} for i in range(1, 101)])),
+                  e.endpoint("pulls", page=2): e.Response(200, (), c.canonical([{"id": 101}]))}
+        client, transport = reader(routes)
+        graph = e._read_graph(BEFORE, CANDIDATE, client)
+        self.assertEqual(c.evaluate_ancestry(graph, BEFORE, CANDIDATE, "diverged").state, c.Predicate.PASS)
+        self.assertEqual(len(client.collection("pulls")), 101)
+        self.assertIn(e.endpoint("pulls", page=2), transport.calls)
+
+    def test_S05_lifetime_boundary_final_reread_and_identity_drift(self):
+        request, snapshot = fixture()
+        for age, expected in ((300, c.Result.ELIGIBLE), (300.000001, c.Result.STOP_STALE_OID)):
+            end = NOW + timedelta(seconds=age)
+            changed = replace(snapshot, completed_at=end, revalidations=tuple(
+                replace(item, observed_at=end) for item in snapshot.revalidations))
+            report = evaluate(request, changed)
+            self.assertEqual(report.primary_result, expected)
+            self.assert_observation(report)
+        for change in (
+            replace(snapshot, source=replace(snapshot.source, commit_oid="a" * 40)),
+            replace(snapshot, destinations=tuple((name, replace(fact, commit_oid="a" * 40))
+                                                 for name, fact in snapshot.destinations)),
+            replace(snapshot, revalidations=(replace(snapshot.revalidations[0], final_sha256="2" * 64),
+                                             *snapshot.revalidations[1:])),
+            replace(snapshot, completed_at=NOW + timedelta(seconds=31)),
+        ):
+            self.assertEqual(evaluate(request, change).primary_result, c.Result.STOP_STALE_OID)
+        historical = replace(request.source_acceptance.authority, published_at="2020-01-01T00:00:00Z")
+        data = c.request_document(request)
+        data["source_acceptance"]["authority"] = c.document(historical)
+        old_request = c.parse_request(c.canonical(data), request.event)
+        old_snapshot = replace(snapshot, source_acceptance=replace(snapshot.source_acceptance, reference=historical),
+            binding=replace(snapshot.binding, request_sha256=c.digest_bytes(c.canonical(data))))
+        self.assertEqual(evaluate(old_request, old_snapshot).primary_result, c.Result.ELIGIBLE)
+
+        data = independent_authority_fixture()
+        original, observed, _ = collect_independent_authority(data)
+        for role in ("future_permission", "exact_before"):
+            for variant in ("missing_group", "digest_drift", "missing_final"):
+                with self.subTest(scenario="F05-06/required-role-reread", role=role, variant=variant):
+                    rereads = tuple(item for item in observed.revalidations if not (variant == "missing_group" and item.identity == role))
+                    if variant != "missing_group":
+                        rereads = tuple(replace(item, final_sha256=None if variant == "missing_final" else "f" * 64)
+                                        if item.identity == role else item for item in rereads)
+                    report = evaluate(data[0], replace(observed, revalidations=rereads))
+                    self.assertEqual(report.primary_result, c.Result.STOP_STALE_OID if variant == "digest_drift"
+                                     else c.Result.STOP_MISSING_EVIDENCE)
+            for seconds, expected in ((30, c.Result.ELIGIBLE), (30.000001, c.Result.STOP_STALE_OID)):
+                with self.subTest(scenario="F05-06/final-thirty-second-boundary", role=role, seconds=seconds):
+                    end = observed.completed_at + timedelta(seconds=seconds)
+                    rereads = tuple(replace(item, observed_at=observed.completed_at if item.identity == role else end)
+                                    for item in observed.revalidations)
+                    self.assertEqual(evaluate(data[0], replace(observed, completed_at=end, revalidations=rereads)).primary_result, expected)
+        for seconds, expected in ((300, c.Result.ELIGIBLE), (300.000001, c.Result.STOP_STALE_OID)):
+            with self.subTest(scenario="F05-06/oldest-read-expiry", seconds=seconds):
+                end = observed.oldest_live_read + timedelta(seconds=seconds)
+                rereads = tuple(replace(item, observed_at=end) for item in observed.revalidations)
+                changed = replace(observed, completed_at=end, revalidations=rereads)
+                self.assertEqual(evaluate(data[0], changed).primary_result, expected)
+                self.assertEqual(changed.binding.authenticated_at, original.authenticated_at)
+        with self.subTest(scenario="F05-06/no-authentication-age-renewal"):
+            data = independent_authority_fixture()
+            original, observed, report = collect_independent_authority(data, delay=301)
+            self.assertEqual(observed.oldest_live_read, original.authenticated_at)
+            self.assertIn(c.Result.STOP_STALE_OID, [item.code for item in observed.failures])
+            self.assertNotEqual(report.primary_result, c.Result.ELIGIBLE)
+
+    def test_S06_wrong_native_bindings_and_attempts(self):
+        request, snapshot = fixture()
+        mutations = [
+            {"repository_id": 1}, {"candidate_sha": "a" * 40}, {"app_integration_id": 17},
+            {"check_context": "Different context"}, {"workflow_path": None}, {"executing_blob": None},
+            {"event": "unaccepted_event"}, {"run_attempt": 1}, {"current_run_id": 999},
+            {"engineering_accepted": False}, {"provider_authenticated": False},
+        ]
+        for mutation in mutations:
+            changed = replace(snapshot.checks[0], **mutation)
+            report = evaluate(request, replace(snapshot, checks=(changed, *snapshot.checks[1:])))
+            with self.subTest(mutation=mutation):
+                self.assertEqual(report.primary_result, c.Result.STOP_REQUIRED_CHECK)
+                self.assert_observation(report)
+        duplicates = (snapshot.checks[0], replace(snapshot.checks[0], native_id=5555), *snapshot.checks[1:])
+        self.assertEqual(evaluate(request, replace(snapshot, checks=duplicates)).primary_result, c.Result.STOP_REQUIRED_CHECK)
+        mixed = replace(snapshot.checks[0], run_id=456, current_run_id=456)
+        self.assertEqual(evaluate(request, replace(snapshot, checks=(mixed, *snapshot.checks[1:]))).primary_result,
+                         c.Result.STOP_REQUIRED_CHECK)
+
+    def test_S06_newer_pending_or_failed_attempt_cannot_hide_behind_green(self):
+        request, snapshot = fixture()
+        for conclusion, status in ((None, "in_progress"), ("failure", "completed")):
+            newer = replace(snapshot.checks[0], native_id=5000, run_attempt=3, current_run_attempt=3,
+                            status=status, conclusion=conclusion, native_satisfied=False)
+            old = replace(snapshot.checks[0], superseded=True, current_run_attempt=3)
+            report = evaluate(request, replace(snapshot, checks=(old, newer, *snapshot.checks[1:])))
+            self.assertEqual(report.primary_result, c.Result.STOP_REQUIRED_CHECK)
+            self.assert_observation(report)
+
+        for label, mode in (("F04-03/old-success-current-failure", "old_failure"),
+                            ("F04-04/old-success-current-in-progress", "old_pending"),
+                            ("F04-09/mixed-original-attempts", "mixed_attempts"),
+                            ("F04-09/no-historical-success-fallback", "historical_only")):
+            with self.subTest(scenario=label):
+                req, base, config, client, _ = native_check_fixture(mode)
+                facts = e._read_checks(req, config, client)
+                report = evaluate(req, replace(base, checks=facts))
+                self.assertEqual(report.primary_result, c.Result.STOP_REQUIRED_CHECK)
+                historical = [item for item in facts if item.run_attempt == 1]
+                self.assertTrue(historical)
+                self.assertTrue(all(item.superseded for item in historical))
+                self.assert_observation(report)
+
+    def test_S07_native_and_engineering_are_independent(self):
+        request, snapshot = fixture()
+        for conclusion in ("neutral", "skipped", "failure", None):
+            changed = replace(snapshot.checks[0], conclusion=conclusion)
+            self.assertEqual(evaluate(request, replace(snapshot, checks=(changed, *snapshot.checks[1:]))).primary_result,
+                             c.Result.STOP_REQUIRED_CHECK)
+        for conclusion in ("neutral", "skipped"):
+            external = replace(snapshot.checks[-1], conclusion=conclusion)
+            self.assertEqual(evaluate(request, replace(snapshot, checks=(*snapshot.checks[:-1], external))).primary_result,
+                             c.Result.ELIGIBLE)
+            for mutation in ({"engineering_accepted": False}, {"native_satisfied": False},
+                             {"acceptance_authority": None}):
+                bad = replace(external, **mutation)
+                self.assertEqual(evaluate(request, replace(snapshot, checks=(*snapshot.checks[:-1], bad))).primary_result,
+                                 c.Result.STOP_REQUIRED_CHECK)
+        self.assertEqual(evaluate(request, replace(snapshot, checks=snapshot.checks[:-1])).primary_result,
+                         c.Result.STOP_REQUIRED_CHECK)
+        legacy = replace(snapshot.checks[-1], legacy_status=True, provider_authenticated=False)
+        self.assertEqual(evaluate(request, replace(snapshot, checks=(*snapshot.checks[:-1], legacy))).primary_result,
+                         c.Result.STOP_REQUIRED_CHECK)
+        artifact = replace(snapshot.checks[0], evidence_retained=False)
+        self.assertEqual(evaluate(request, replace(snapshot, checks=(artifact, *snapshot.checks[1:]))).primary_result,
+                         c.Result.STOP_MISSING_EVIDENCE)
+
+    def test_S08_bounded_transport_retries_recovery_and_exhaustion(self):
+        path = e.endpoint("repository")
+        for sequence, success in (
+            ([TimeoutError(), e.Response(503, (), b"{}"), {"id": c.REPOSITORY_ID}], True),
+            ([e.Response(500, (), b"{}")] * 3, False),
+            ([TimeoutError()] * 3, False),
+        ):
+            clock = FakeClock()
+            client, transport = reader({path: list(sequence)}, clock)
+            if success:
+                self.assertEqual(client.read("repository")[0]["id"], c.REPOSITORY_ID)
+            else:
+                self.assert_error(c.Result.API_ERROR, lambda: client.read("repository"))
+            self.assertEqual(clock.delays, [1, 3])
+            self.assertEqual(len(transport.calls), 3)
+
+    def test_S08_retry_after_and_nonretry_statuses(self):
+        path = e.endpoint("repository")
+        for delay, expected_calls in (("30", 2), ("31", 1), ("not-a-duration", 1)):
+            clock = FakeClock()
+            client, transport = reader({path: [e.Response(503, (("Retry-After", delay),), b"{}"),
+                                                {"id": c.REPOSITORY_ID}]}, clock)
+            if expected_calls == 2:
+                client.read("repository")
+                self.assertEqual(clock.delays, [30])
+            else:
+                self.assert_error(c.Result.API_ERROR, lambda: client.read("repository"))
+                self.assertEqual(clock.delays, [])
+            self.assertEqual(len(transport.calls), expected_calls)
+        clock = FakeClock()
+        client, transport = reader({path: e.Response(503, (("Retry-After", "30"),), b"{}")}, clock)
+        clock.value += timedelta(seconds=280)
+        self.assert_error(c.Result.API_ERROR, lambda: client.read("repository"))
+        self.assertEqual(clock.delays, [])
+        for status in (400, 401, 403, 404, 422):
+            client, transport = reader({path: e.Response(status, (), b"{}")})
+            self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: client.read("repository"))
+            self.assertEqual(len(transport.calls), 1)
+
+    def test_S09_authenticated_no_op_precedes_unneeded_failures(self):
+        request, snapshot = fixture(no_op=c.DESTINATIONS_A)
+        snapshot = replace(snapshot, checks=(), rules=tuple(replace(rule, require_pr=True, compatible=False)
+                                                            for rule in snapshot.rules))
+        report = evaluate(request, snapshot)
+        self.assertEqual(report.primary_result, c.Result.NO_OP)
+        self.assertEqual(report.operation_authorization, c.Authorization.NOT_EVALUATED_NO_MUTATION)
+        self.assertEqual(report.execution_admission, c.Admission.NO_OP)
+        for row in report.destinations:
+            self.assertEqual(row.check_qualification.state, c.Predicate.NOT_EVALUATED_NO_MUTATION)
+            self.assertTrue(row.observations)
+        self.assert_observation(report)
+
+        for event in (c.EVENT_A, c.EVENT_B):
+            targets = c.DESTINATIONS_A if event == c.EVENT_A else c.DESTINATIONS_B
+            for role in ("future_permission", "exact_before"):
+                with self.subTest(scenario="F05-08/authenticated-all-no-op", event=event, role=role):
+                    data = independent_authority_fixture(event, no_op=targets)
+                    _, observed, report = collect_independent_authority(data,
+                        change=lambda: change_independent_authority(data, role, "revoked"), phase="collection")
+                    self.assertEqual(report.primary_result, c.Result.NO_OP)
+                    self.assertFalse(any(item.identity in ("future_permission", "exact_before") for item in observed.revalidations))
+                    self.assertFalse(any(item.endpoint.startswith(role) for item in observed.failures))
+                    self.assert_observation(report)
+        for role in ("future_permission", "exact_before"):
+            with self.subTest(scenario="F05-08/mixed-no-op-update-isolation", role=role):
+                target = c.DESTINATIONS_A[0]
+                data = independent_authority_fixture(no_op=(target,))
+                _, observed, report = collect_independent_authority(data,
+                    change=lambda: change_independent_authority(data, role, "revoked"), phase="collection")
+                self.assertEqual(report.destinations[0].primary_result, c.Result.NO_OP)
+                self.assertTrue(all(row.primary_result == c.Result.STOP_MISSING_EVIDENCE for row in report.destinations[1:]))
+                self.assertTrue(all(item.destination != target for item in observed.failures if item.endpoint.startswith(role)))
+                self.assertTrue(all(item.destination != target for item in observed.revalidations if item.identity == role))
+                self.assert_observation(report)
+
+    def test_S09_equal_supplied_strings_cannot_hide_invalid_authority_or_staleness(self):
+        request, snapshot = fixture(no_op=c.DESTINATIONS_A)
+        for changed, expected in (
+            (replace(snapshot, binding=None), c.Result.STOP_MISSING_EVIDENCE),
+            (replace(snapshot, source=replace(snapshot.source, commit_oid="a" * 40)), c.Result.STOP_STALE_OID),
+            (replace(snapshot, source_acceptance=replace(snapshot.source_acceptance,
+                verdict=c.failed(c.Result.STOP_AUTHORITY_CONFLICT, "wrong author"))), c.Result.STOP_AUTHORITY_CONFLICT),
+        ):
+            report = evaluate(request, changed)
+            self.assertEqual(report.primary_result, expected)
+            self.assertNotEqual(report.execution_admission, c.Admission.NO_OP)
+
+    def test_S10_complete_ordered_reasons_independent_of_delivery_order(self):
+        request, snapshot = fixture()
+        failures = tuple(c.ReadFailure(result, result.value, "synthetic-endpoint") for result in c.FAILURE_ORDER
+                         if result != c.Result.STOP_AUTHORIZATION_MISSING)
+        first = evaluate(request, replace(snapshot, failures=failures))
+        second = evaluate(request, replace(snapshot, failures=tuple(reversed(failures))))
+        self.assertEqual(first.primary_result, c.Result.STOP_INVALID_INPUT)
+        self.assertEqual(tuple(item.code for item in first.reasons), tuple(
+            code for code in c.FAILURE_ORDER if code != c.Result.STOP_AUTHORIZATION_MISSING))
+        self.assertEqual(c.serialize_report(first), c.serialize_report(second))
+        self.assertEqual(tuple(row.destination for row in first.destinations),
+                         tuple("refs/heads/" + target for target in c.DESTINATIONS_A))
+        self.assert_observation(first)
+
+    def test_S11_technical_protection_permission_and_authorization_stay_separate(self):
+        request, snapshot = fixture()
+        changed = replace(snapshot, rules=tuple(replace(rule, require_pr=True, compatible=False)
+                                                for rule in snapshot.rules),
+            binding=replace(snapshot.binding, future_permission_boundary=c.failed(
+                c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE, "writer boundary unavailable")))
+        report = evaluate(request, changed)
+        self.assertEqual(report.technical_result, c.Result.ELIGIBLE)
+        self.assertEqual(report.primary_result, c.Result.STOP_PROTECTION_CONFLICT)
+        self.assertEqual(report.operation_authorization, c.Authorization.NOT_REQUESTED)
+        self.assertEqual(report.execution_admission, c.Admission.NOT_REQUESTED)
+        self.assertIn(c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE, [reason.code for reason in report.reasons])
+        self.assertNotIn(c.Result.STOP_AUTHORIZATION_MISSING, [reason.code for reason in report.reasons])
+        self.assert_observation(report)
+
+        for unavailable, expected in ((("future_permission",), c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE),
+                (("exact_before",), c.Result.STOP_EXACT_BEFORE_GUARANTEE_UNAVAILABLE),
+                (("future_permission", "exact_before"), c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE)):
+            with self.subTest(scenario="F05-07/explicit-unavailable-remains-separate", unavailable=unavailable):
+                data = independent_authority_fixture(unavailable=unavailable)
+                _, observed, report = collect_independent_authority(data)
+                self.assertEqual(report.technical_result, c.Result.ELIGIBLE)
+                self.assertEqual(report.primary_result, expected)
+                self.assertFalse(observed.failures)
+                self.assertTrue(all(row.freshness.state == c.Predicate.PASS for row in report.destinations))
+                self.assertEqual(report.operation_authorization, c.Authorization.NOT_REQUESTED)
+                self.assertEqual(report.execution_admission, c.Admission.NOT_REQUESTED)
+                self.assert_observation(report)
+
+
+    def test_S12_raw_serialization_sealing_and_exclusive_persistence(self):
+        request, snapshot = fixture()
+        report = evaluate(request, snapshot)
+        raw = c.serialize_report(report)
+        self.assertEqual(raw, c.canonical(c.strict_json(raw, maximum=64 * 1024 * 1024)))
+        self.assertEqual(raw, c.serialize_report(evaluate(request, snapshot)))
+        self.assertTrue(raw.endswith(b"\n"))
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))
+        changed = c.serialize_report(replace(report, unknowns=("one changed observation",)))
+        self.assertNotEqual(c.seal_report(raw), c.seal_report(changed))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = create_store(root, request)
+            sealed = sealed_fixture(request, snapshot)
+            self.assertEqual(store.append(sealed), sealed)
+            before = {path.name: path.read_bytes() for path in root.iterdir()}
+            self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: store.append(sealed))
+            self.assertEqual(before, {path.name: path.read_bytes() for path in root.iterdir()})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assert_error(c.Result.STOP_MISSING_EVIDENCE,
+                lambda: e.ObservationReportStore(root, request.controller_acceptance.release.configuration_sha256))
+            store = create_store(root, request)
+            with mock.patch.object(store, "_create", side_effect=OSError("secret diagnostic")):
+                self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: store.append(sealed_fixture(request, snapshot)))
+
+    def test_S12_same_length_single_byte_change_has_distinct_raw_digest(self):
+        request, snapshot = fixture()
+        original_report = replace(evaluate(request, snapshot), unknowns=("single-byte-A",))
+        modified_report = replace(original_report, unknowns=("single-byte-B",))
+        original_bytes = c.serialize_report(original_report)
+        modified_bytes = c.serialize_report(modified_report)
+        self.assertEqual(json.loads(original_bytes), c.document(original_report))
+        self.assertEqual(json.loads(modified_bytes), c.document(modified_report))
+        self.assertEqual(original_bytes.count(b'"single-byte-A"'), 1)
+        self.assertEqual(original_bytes.replace(b'"single-byte-A"', b'"single-byte-B"', 1),
+                         modified_bytes)
+        self.assertTrue(original_bytes.endswith(b"\n"))
+        self.assertTrue(modified_bytes.endswith(b"\n"))
+        self.assertEqual(len(original_bytes), len(modified_bytes))
+        self.assertNotEqual(original_bytes, modified_bytes)
+        self.assertEqual(sum(left != right for left, right in zip(original_bytes, modified_bytes)), 1)
+        original_identity = c.seal_report(original_bytes)
+        modified_identity = c.seal_report(modified_bytes)
+        self.assertEqual(original_identity.utf8_bytes, len(original_bytes))
+        self.assertEqual(modified_identity.utf8_bytes, len(modified_bytes))
+        self.assertEqual(original_identity.utf8_bytes, modified_identity.utf8_bytes)
+        self.assertEqual(original_identity.sha256, hashlib.sha256(original_bytes).hexdigest())
+        self.assertEqual(modified_identity.sha256, hashlib.sha256(modified_bytes).hexdigest())
+        self.assertNotEqual(original_identity.sha256, modified_identity.sha256)
+        self.assert_observation(original_report)
+        self.assert_observation(modified_report)
+
+    def test_S13_replay_returns_original_without_new_collection(self):
+        request, snapshot = fixture()
+        with tempfile.TemporaryDirectory() as directory:
+            store = create_store(Path(directory), request)
+            original = store.append(sealed_fixture(request, snapshot))
+            client, transport = reader({})
+            with mock.patch.object(e, "collect_observation", side_effect=AssertionError("replay collected evidence")):
+                replay = e.observe(request, snapshot.binding, client, client.clock, store, evaluate)
+            self.assertEqual(replay.report_bytes, original.report_bytes)
+            self.assertEqual(transport.calls, [])
+            altered = replace(request, candidate_sha="a" * 40)
+            self.assert_error(c.Result.STOP_AUTHORITY_CONFLICT,
+                lambda: e.observe(altered, snapshot.binding, client, client.clock, store, evaluate))
+
+    def test_S13_lost_torn_corrupt_records_fail_closed(self):
+        request, snapshot = fixture()
+        for mutation in ("claim-missing", "report-missing", "report-corrupt", "claim-corrupt"):
+            with tempfile.TemporaryDirectory() as directory:
+                store = create_store(Path(directory), request)
+                store.append(sealed_fixture(request, snapshot))
+                claim, report = store._paths(request.transaction_id, request.request_id)
+                target = claim if mutation.startswith("claim") else report
+                if mutation.endswith("missing"):
+                    target.unlink()
+                else:
+                    target.write_bytes(b"corrupted")
+                self.assert_error(c.Result.STOP_MISSING_EVIDENCE,
+                    lambda: store.lookup(request.transaction_id, request.request_id))
+
+    def test_S14_transport_rejects_remote_mutations_arbitrary_queries_and_redirects(self):
+        client, transport = reader({})
+        for method in ("POST", "PATCH", "PUT", "DELETE", "GET"):
+            for url in ("https://attacker.invalid/read", "https://api.github.com/graphql",
+                        "https://api.github.com" + e.PREFIX + "/git/refs/heads/main"):
+                self.assert_error(c.Result.STOP_INVALID_INPUT,
+                    lambda: client.request(method, url, b'{"query":"mutation { updateRefs }"}'))
+        for resource, args in (("graphql", ()), ("unknown", ()), ("ref", ("main; arbitrary-command",)),
+                               ("blob", ("https://attacker.invalid",))):
+            self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: client.read(resource, *args))
+        self.assertEqual(transport.calls, [])
+        redirected, spy = reader({e.endpoint("repository"): e.Response(
+            302, (("Location", "https://attacker.invalid"),), b"")})
+        self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: redirected.read("repository"))
+        self.assertEqual(len(spy.calls), 1)
+        for path in (ROOT / "developer/branch_governance").glob("*.py"):
+            tree = ast.parse(path.read_bytes())
+            imports = {item.name for node in ast.walk(tree) if isinstance(node, ast.Import) for item in node.names}
+            self.assertNotIn("subprocess", imports)
+            forbidden = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                         and isinstance(node.func, ast.Name) and node.func.id in ("eval", "exec")]
+            self.assertEqual(forbidden, [])
+
+    def test_S14_pagination_cannot_escape_host_or_skip_pages(self):
+        for next_url in ("https://attacker.invalid/page", "https://api.github.com" + e.endpoint("pulls", page=3)):
+            client, _ = reader({e.endpoint("pulls", page=1): e.Response(
+                200, (("Link", '<' + next_url + '>; rel="next"'),), c.canonical([{"id": 1}]))})
+            self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: client.collection("pulls"))
+
+    def test_S15_complete_repository_inherited_and_legacy_union(self):
+        destination = "docs/master"
+        rulesets = [
+            {"id": 1, "target": "branch", "source_type": "Repository", "enforcement": "active",
+             "conditions": {"ref_name": {"include": ["refs/heads/docs/master"], "exclude": []}},
+             "rules": [{"type": "required_status_checks", "parameters": {
+                 "strict_required_status_checks_policy": True,
+                 "required_status_checks": [{"context": "Final result", "integration_id": 15368}]}},
+                       {"type": "pull_request", "parameters": {"allowed_merge_methods": ["merge"]}}],
+             "bypass_actors": [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}],
+             "current_user_can_bypass": "never"},
+            {"id": 2, "target": "branch", "source_type": "Organization", "enforcement": "active",
+             "conditions": {"ref_name": {"include": ["~ALL"], "exclude": []}},
+             "rules": [{"type": "non_fast_forward"}], "bypass_actors": [], "current_user_can_bypass": "never"},
+        ]
+        active = [{"type": rule["type"], "ruleset_id": row["id"], "parameters": rule.get("parameters", {})}
+                  for row in rulesets for rule in row["rules"]]
+        legacy = {"required_status_checks": {"strict": True, "contexts": ["GitGuardian Security Checks"],
+                  "checks": [{"context": "GitGuardian Security Checks", "app_id": 46505}]},
+                  "required_pull_request_reviews": None, "lock_branch": {"enabled": False}, "restrictions": None}
+        routes = {e.endpoint("repository"): {"id": c.REPOSITORY_ID, "default_branch": "main"},
+                  e.endpoint("rulesets", page=1): e.Response(200, (), c.canonical([{"id": 1}, {"id": 2}])),
+                  e.endpoint("ruleset", 1): rulesets[0], e.endpoint("ruleset", 2): rulesets[1],
+                  e.endpoint("branch", destination): {"name": destination, "protected": True},
+                  e.endpoint("protection", destination): legacy,
+                  e.endpoint("branch_rules", destination, page=1): e.Response(200, (), c.canonical(active))}
+        client, _ = reader(routes)
+        payload = e._rules_payload(destination, client)
+        config = {"administration_evidence": None, "accepted_rule_digests": [
+            {"destination": destination, "sha256": c.digest_bytes(c.canonical(payload))}]}
+        client, spy = reader(routes)
+        rules, _ = e._read_rules(destination, config, client)
+        self.assertEqual({rule.source for rule in rules}, {"Repository", "Organization", "LEGACY_BRANCH_PROTECTION"})
+        self.assertTrue(any(rule.require_pr for rule in rules))
+        self.assertEqual({check.app_id for rule in rules for check in rule.checks}, {15368, 46505})
+        self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+        bad = {**routes, e.endpoint("ruleset", 2): e.Response(403, (), b"{}")}
+        client, _ = reader(bad)
+        self.assert_error(c.Result.STOP_MISSING_EVIDENCE, lambda: e._read_rules(destination, config, client))
+        changed_config = {**config, "accepted_rule_digests": [{"destination": destination, "sha256": "f" * 64}]}
+        client, _ = reader(routes)
+        self.assert_error(c.Result.STOP_STALE_OID, lambda: e._read_rules(destination, changed_config, client))
+
+        for label, mode, expected_check in (
+                ("F06-01/active-accepted-protection", "active", c.Predicate.PASS),
+                ("F06-02/active-plus-evaluate", "extra_evaluate", c.Predicate.PASS),
+                ("F06-03/active-plus-disabled", "extra_disabled", c.Predicate.PASS),
+                ("F06-04/required-protection-disabled", "required_disabled", c.Predicate.PASS),
+                ("F06-05/required-protection-evaluate", "required_evaluate", c.Predicate.PASS),
+                ("F06-06/unknown-enforcement", "unknown", c.Predicate.PASS),
+                ("F06-07/inaccessible-protection", "inaccessible", c.Predicate.PASS),
+                ("F06-07/incomplete-protection", "incomplete", c.Predicate.PASS),
+                ("F06-08/accepted-digest-drift", "drift", c.Predicate.PASS),
+                ("F06-09/inherited-and-classic-active", "inherited_classic", c.Predicate.PASS),
+                ("F06-10/required-protection-absent", "absent", c.Predicate.PASS),
+                ("F06-10/protected-unknown-classic-absence", "protected_absence", c.Predicate.PASS),
+                ("F06-10/inactive-only-is-not-safe-empty", "inactive_only", c.Predicate.PASS),
+                ("F06-11/engineering-obligation-survives", "engineering_inactive", c.Predicate.FAIL),
+                ("F06-12/observer-bypass-stop", "bypass", c.Predicate.PASS),
+                ("F06-12/unknown-rule-stop", "unknown_rule", c.Predicate.PASS)):
+            with self.subTest(scenario=label):
+                request, base, config, client, spy = native_protection_fixture(mode)
+                target = request.destinations[0]
+                try:
+                    facts, digest = e._read_rules(target, config, client)
+                except c.DecisionError as exc:
+                    self.assertIn(mode, ("required_disabled", "required_evaluate", "inaccessible", "incomplete", "drift", "absent", "protected_absence"))
+                    expected = c.Result.STOP_MISSING_EVIDENCE if mode in ("inaccessible", "incomplete", "protected_absence") else c.Result.STOP_STALE_OID
+                    self.assertEqual(exc.code, expected)
+                    facts = ()
+                    observed = replace(base, rules=tuple(item for item in base.rules if item.destination != target),
+                        rules_complete=tuple((name, name != target) for name in request.destinations),
+                        failures=(c.ReadFailure(exc.code, exc.reason, "rules:" + target, target, exc.evidence_refs),))
+                else:
+                    observed = replace(base, rules=(*facts, *(item for item in base.rules if item.destination != target)))
+                    self.assertEqual(digest, config["accepted_rule_digests"][0]["sha256"])
+                with mock.patch.object(c, "evaluate_checks", wraps=c.evaluate_checks) as check_evaluator:
+                    report = evaluate(request, observed)
+                required = check_evaluator.call_args_list[0].args[2]
+                row = report.destinations[0]
+                self.assertEqual(row.check_qualification.state, expected_check)
+                self.assertNotIn(c.RequiredCheck("Experimental inactive check", 15368), required)
+                if mode in ("extra_evaluate", "extra_disabled", "inactive_only"):
+                    self.assertTrue(any(rule.enforcement in ("evaluate", "disabled") and
+                        c.RequiredCheck("Experimental inactive check", 15368) in rule.checks for rule in report.protection_evidence))
+                    self.assertNotEqual(row.protection_compatibility.state, c.Predicate.PASS)
+                    self.assertNotEqual(row.primary_result, c.Result.ELIGIBLE)
+                if mode == "engineering_inactive":
+                    self.assertIn(c.RequiredCheck(c.ACTIONS_CONTEXTS[0], 15368), required)
+                    self.assertIn(c.Result.STOP_REQUIRED_CHECK, [reason.code for reason in row.reasons])
+                if mode in ("active", "inherited_classic"):
+                    self.assertEqual(row.primary_result, c.Result.ELIGIBLE)
+                elif mode == "bypass":
+                    self.assertEqual(row.primary_result, c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE)
+                    self.assertTrue(any(rule.observer_can_bypass for rule in report.protection_evidence))
+                else:
+                    self.assertEqual(row.primary_result, c.Result.STOP_MISSING_EVIDENCE)
+                if mode in ("required_disabled", "required_evaluate", "drift", "absent"):
+                    self.assertIn(c.Result.STOP_STALE_OID, [reason.code for reason in row.reasons])
+                if mode == "inherited_classic":
+                    self.assertEqual({rule.source for rule in facts}, {"Repository", "Organization", "LEGACY_BRANCH_PROTECTION"})
+                    self.assertIn(c.RequiredCheck("GitGuardian Security Checks", 46505), required)
+                self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+                self.assert_observation(report)
+
+    def test_S15_external_administration_requires_current_complete_read_only_provenance(self):
+        request, _ = fixture()
+        raw = c.canonical({"repository_id": c.REPOSITORY_ID, "observed_at": c.timestamp(NOW),
+            "complete": True, "reader_read_only": True, "destinations": [{
+                "destination": "docs/master", "rulesets": [], "legacy": None, "branch_rules": [],
+                "branch": {"name": "docs/master", "protected": False}, "default_branch": "main"}]})
+        ref = c.ContentRef(c.REPOSITORY_ID, CANDIDATE, "evidence.json", c.git_blob(raw), len(raw), c.digest_bytes(raw))
+        config = {"administration_evidence": {"authority": c.document(authority()),
+                                               "content": c.document(ref)}}
+        client, _ = reader({})
+        fact = c.EvidenceObject(ref.identity, "GIT_BLOB", c.REPOSITORY_ID, raw, NOW, True, "authenticated", "evidence.json")
+        with mock.patch.object(e, "_accepted", return_value=c.AuthorityFact(authority(), c.passed("accepted"))), \
+                mock.patch.object(e, "authenticate_content", return_value=fact):
+            self.assertEqual(e._administration_snapshot(config, client, "docs/master")["rulesets"], [])
+            client.clock.value += timedelta(seconds=301)
+            self.assert_error(c.Result.STOP_MISSING_EVIDENCE,
+                              lambda: e._administration_snapshot(config, client, "docs/master"))
+        config["administration_evidence"]["authority"]["author_user_id"] = 123
+        with mock.patch.object(e, "_accepted", side_effect=c.DecisionError(
+                c.Result.STOP_AUTHORITY_CONFLICT, "wrong authority")):
+            self.assert_error(c.Result.STOP_AUTHORITY_CONFLICT,
+                              lambda: e._administration_snapshot(config, client, "docs/master"))
+
+    def test_S16_observer_capability_is_independent_of_future_writer_boundary(self):
+        request, snapshot = fixture()
+        no_writer = replace(snapshot.binding, future_permission_boundary=c.failed(
+            c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE, "no future writer"))
+        report = evaluate(request, replace(snapshot, binding=no_writer))
+        self.assertEqual(report.technical_result, c.Result.ELIGIBLE)
+        self.assertEqual(report.destinations[0].observer_capability.state, c.Predicate.PASS)
+        self.assertEqual(report.primary_result, c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE)
+        no_observer = replace(snapshot.binding, observer_capability=c.failed(
+            c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE, "observer scope unproven"))
+        client, spy = reader({})
+        self.assert_error(c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE,
+            lambda: e.collect_observation(request, no_observer, client, client.clock))
+        self.assertEqual(spy.calls, [])
+        elevated = replace(client.credential, permissions=(("contents", "write"),))
+        self.assert_error(c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE, lambda: e.ReadClient(elevated))
+        admin = replace(client.credential, principal_id=c.MAINTAINER_ID)
+        self.assert_error(c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE, lambda: e.ReadClient(admin, FakeClock()))
+        config = {"configuration": {"capability": {
+            "token_sha256": client.credential.token_sha256, "repository_ids": [c.REPOSITORY_ID],
+            "permissions": dict(client.credential.permissions), "expires_at": c.timestamp(NOW + timedelta(hours=1)),
+            "principal_id": client.credential.principal_id, "issuance_authority": c.document(authority()),
+            "no_bypass": True, "no_deploy_keys": True, "no_inherited_write": True}}}
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "ambient-privileged"}, clear=True):
+            self.assert_error(c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE,
+                              lambda: e.credential_from_context(config, FakeClock()))
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assert_error(c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE,
+                              lambda: e.credential_from_context(config, FakeClock()))
+        self.assert_error(c.Result.STOP_AUTHORITY_CONFLICT,
+            lambda: e._local_release({"configuration": {"unaccepted": True}}, request))
+
+        for event in (c.EVENT_A, c.EVENT_B):
+            for role, field in (("future_permission", "permission_boundary"), ("exact_before", "exact_before_mechanism")):
+                with self.subTest(scenario="F05-09/A-B-current-verdict-and-public-wire", event=event, role=role):
+                    data = independent_authority_fixture(event)
+                    original_request = c.canonical(c.request_document(data[0]))
+                    _, observed, report = collect_independent_authority(data,
+                        change=lambda: change_independent_authority(data, role, "authority_edit"), phase="final")
+                    self.assertEqual(report.primary_result, c.Result.STOP_AUTHORITY_CONFLICT)
+                    self.assertEqual(report.path, "A" if event == c.EVENT_A else "B")
+                    self.assertTrue(all(getattr(row, field).state == c.Predicate.FAIL for row in report.destinations))
+                    wire = c.strict_json(c.serialize_report(report), maximum=16 * 1024 * 1024)
+                    self.assertEqual(wire["schema"], "ieltmps.bg.result.v1")
+                    self.assertFalse(wire["request_sent"])
+                    self.assertEqual(wire["operation_authorization"], "NOT_REQUESTED")
+                    self.assertEqual(wire["execution_admission"], "NOT_REQUESTED")
+                    self.assertNotIn("role_authorities", wire)
+                    self.assertIsNone(c.request_document(data[0])["authorization"])
+                    self.assertEqual(original_request, c.canonical(c.request_document(data[0])))
+                    self.assert_observation(report)
+
+    def test_S17_exact_candidate_inventory_and_rejections(self):
+        h = importlib.import_module("developer.tests.ci.test_ci_foundation")
+        raw = _base_manifest()
+        base_objects = _base_manifest_objects(raw)
+        self.assertEqual(len(base_objects), 920)
+        self.assertEqual(_base_tree_identity(base_objects), BASE_TREE)
+        records = raw[:-1].split(b"\0")
+        altered_records = list(records)
+        metadata, path = altered_records[0].split(b"\t")
+        altered_records[0] = metadata[:-40] + b"f" * 40 + b"\t" + path
+        malformed = (
+            raw[:-1], raw + b"\0", b"\0".join((records[0], records[0], *records[2:])) + b"\0",
+            b"\0".join(altered_records) + b"\0", raw.replace(b"100644 blob", b"100644 tree", 1),
+            raw.replace(b"100644 blob", b"100000 blob", 1),
+            raw.replace(b"\t", b"\t../", 1), raw.replace(b"\t", b"\t/", 1),
+        )
+        for changed in malformed:
+            with self.subTest(base_fixture_bytes=len(changed)), self.assertRaises(AssertionError):
+                _base_manifest_objects(changed)
+        for changed in (b"!", _BASE_MANIFEST_B64[:-4], b"A" * 65540,
+                        base64.b64encode(zlib.compress(raw[:-1])),
+                        base64.b64encode(zlib.compress(raw + b"x")),
+                        base64.b64encode(zlib.compress(raw) + b"extra")):
+            with self.subTest(encoded_fixture_bytes=len(changed)), self.assertRaises(AssertionError):
+                _base_manifest(changed)
+        with mock.patch(__name__ + "._base_tree_identity", return_value="f" * 40):
+            with self.assertRaises(AssertionError):
+                _base_manifest_objects(raw)
+
+        # Actual HEAD and actual source bytes are independently authenticated.
+        # No historical Git object is read, in either full or depth-one checkouts.
+        head, tree, paths, objects = h._r2_git_head_inventory(ROOT)
+        current_paths, errors = h.ci.deterministic_candidate_paths(ROOT)
+        self.assertEqual(errors, [])
+        self.assertIs(h._r2_bind_source_paths(immutable_tree_paths=paths,
+                                            runner_candidate_paths=current_paths), h._R2_BG_PROFILE)
+        h._r2_validate_commit_authority(h._R2_BG_PROFILE, head_commit=head, head_tree=tree)
+        self.assertIs(h._r2_profile_for_paths(paths), h._R2_BG_PROFILE)
+        h._r2_validate_git_object_authority(h._R2_BG_PROFILE, objects)
+        changed_base = {"developer/tests/ci/test_ci_foundation.py",
+                        "developer/tests/ci/test_backend_canonical_portable_result.py",
+                        "developer/tests/ci/backend_canonical_portable_result.py"}
+        preserved = {path: value for path, value in base_objects.items() if path not in changed_base}
+        self.assertEqual(len(preserved), 917)
+        self.assertEqual({path: objects[path] for path in preserved}, preserved)
+        self.assertEqual(set(objects) - set(base_objects), set(h._R2_BG_PATHS))
+        self.assertEqual(len(paths), 927)
+        self.assertEqual(h._r2_inventory_identity(paths)[1:],
+            (41147, "108e2fc40562a3d98174b6260bb1b012e98c4dd2cda121ed36515b7bfa4d2050", 669))
+        contents = {path: (ROOT / path).read_bytes().replace(b"\r\n", b"\n") for path in h._R2_BG_CONTENT}
+        h._r2_validate_bg_content(contents)
+        for path in h._R2_BG_CONTENT:
+            for mutation in ("missing", "wrong-blob", "wrong-mode", "wrong-content"):
+                with self.subTest(path=path, mutation=mutation):
+                    if mutation == "wrong-content":
+                        with self.assertRaises(AssertionError):
+                            h._r2_validate_bg_content({**contents, path: contents[path] + b"x"})
+                        continue
+                    altered = dict(objects)
+                    if mutation == "missing":
+                        del altered[path]
+                    elif mutation == "wrong-blob":
+                        altered[path] = ("100644", "blob", "f" * 40)
+                    else:
+                        altered[path] = ("100755", "blob", altered[path][2])
+                    with self.assertRaises(AssertionError):
+                        h._r2_validate_git_object_authority(h._R2_BG_PROFILE, altered)
+        for path in ("README.md", "developer/tests/ci/run_ci_foundation.py"):
+            for replacement in (("100644", "blob", "f" * 40), ("100755", "blob", objects[path][2])):
+                with self.assertRaises(AssertionError):
+                    h._r2_validate_git_object_authority(h._R2_BG_PROFILE, {**objects, path: replacement})
+        with self.assertRaises(AssertionError):
+            h._r2_profile_for_paths(tuple(sorted((*paths, "ninth-file.py"))))
+        with self.assertRaises(AssertionError):
+            h._r2_validate_git_object_authority(h._R2_RUNTIME_PROFILE, objects)
+        runtime_paths, runtime_objects = h._r2_bg_runtime_counterpart(paths, objects)
+        self.assertEqual(set(paths) - set(runtime_paths), set(h._R2_BG_PATHS))
+        self.assertEqual({path: value for path, value in runtime_objects.items()
+                          if path != h._R2_AUTHORIZED_MUTABLE_PATH},
+                         {path: value for path, value in base_objects.items()
+                          if path != h._R2_AUTHORIZED_MUTABLE_PATH})
+        h._r2_validate_git_object_authority(h._R2_RUNTIME_PROFILE, runtime_objects)
+        self.assertEqual(h._r2_counterpart_inventories(paths), h._r2_counterpart_inventories(runtime_paths))
+
+    def test_S18_dispatch_missing_empty_import_failure_failure_and_skip(self):
+        h = importlib.import_module("developer.tests.ci.test_ci_foundation")
+        self.assertEqual(tuple(name for name, _ in h._BG_MODULES), (
+            "developer.tests.ci.test_bg_eligibility_core", "developer.tests.ci.test_bg_main_to_domain",
+            "developer.tests.ci.test_bg_dev_to_preview"))
+        for disposition in ("pass", "empty", "import-error", "failure", "skip", "missing-group"):
+            with self.subTest(disposition=disposition):
+                calls = []
+                def load(name):
+                    calls.append(name)
+                    if disposition == "import-error" and len(calls) == 1:
+                        raise ImportError("synthetic missing module")
+                    groups = dict(h._BG_MODULES)[name]
+                    module = types.ModuleType(name)
+                    methods = {"__module__": name}
+                    for group in groups:
+                        def test(case, group=group):
+                            if disposition == "skip":
+                                case.skipTest("unexpected required-case skip")
+                            if disposition == "failure":
+                                case.fail("synthetic failing test")
+                            case.assertIn(group, groups)
+                        methods["test_" + group + "_fixture"] = test
+                    if disposition == "empty":
+                        methods = {"__module__": name}
+                    if disposition == "missing-group":
+                        methods.pop("test_" + groups[0] + "_fixture")
+                    module.DispatchFixture = type("DispatchFixture", (unittest.TestCase,), methods)
+                    return module
+                output = io.StringIO()
+                with mock.patch("importlib.import_module", side_effect=load):
+                    status = h._run_bg_supplementary(stream=output)
+                self.assertEqual(status, 0 if disposition == "pass" else 1)
+                self.assertEqual(set(calls), {name for name, _ in h._BG_MODULES})
+                self.assertIn("BG_TEST_ACCOUNTING", output.getvalue())
+                records = [line.split() for line in output.getvalue().splitlines() if line.strip()]
+                namespaces = [tokens[0] for tokens in records]
+                self.assertNotIn("TEST_INVENTORY", namespaces)
+                self.assertNotIn("TEST_ACCOUNTING", namespaces)
+                inventories = [tokens for tokens in records if tokens[0] == "BG_TEST_INVENTORY"
+                               and len(tokens) > 1 and tokens[1].startswith("TOTAL_DISCOVERED_IDS=")]
+                self.assertEqual(len(inventories), 1)
+                accounting = [dict(token.split("=", 1) for token in tokens[1:])
+                              for tokens in records if tokens[0] == "BG_TEST_ACCOUNTING"]
+                self.assertEqual(len(accounting), 1)
+                self.assertEqual(accounting[0]["VERDICT"], "PASS" if disposition == "pass" else "BLOCKING")
+                self.assertEqual(tuple(calls), tuple(name for name, _ in h._BG_MODULES))
+                if disposition == "pass":
+                    self.assertEqual((accounting[0]["DISCOVERED"], accounting[0]["EXECUTED"], accounting[0]["PASSED"]),
+                                     ("36", "36", "36"))
+                elif disposition == "failure":
+                    self.assertEqual(accounting[0]["FAILED"], "36")
+                elif disposition == "skip":
+                    self.assertEqual(accounting[0]["SKIPPED"], "36")
+                else:
+                    self.assertGreater(int(accounting[0]["DISCOVERY_FAILURES"]), 0)
+
+    def test_S18_reused_receipt_executes_all_three_actual_supplementary_suites(self):
+        h = importlib.import_module("developer.tests.ci.test_ci_foundation")
+        calls, executed = [], []
+        def load(name):
+            calls.append(name)
+            module = types.ModuleType(name)
+            methods = {"__module__": name}
+            for group in dict(h._BG_MODULES)[name]:
+                def test(case, group=group, module_name=name):
+                    executed.append((module_name, group))
+                    case.assertTrue(group)
+                methods["test_" + group + "_fixture"] = test
+            module.DispatchFixture = type("DispatchFixture", (unittest.TestCase,), methods)
+            return module
+        output = io.StringIO()
+        with mock.patch.object(h, "run_with_receipt", return_value=0) as legacy, \
+                mock.patch("importlib.import_module", side_effect=load), \
+                mock.patch.object(sys, "stderr", output):
+            status = h._foundation_entrypoint(["--reuse-receipt-dir", "receipt"])
+        legacy.assert_called_once_with(["--reuse-receipt-dir", "receipt"])
+        self.assertEqual(status, 0)
+        self.assertEqual(tuple(calls), tuple(name for name, _ in h._BG_MODULES))
+        self.assertEqual(len(executed), 36)
+        self.assertEqual(set(executed), {(name, group) for name, groups in h._BG_MODULES for group in groups})
+        records = [line.split() for line in output.getvalue().splitlines() if line.strip()]
+        self.assertEqual(sum(tokens[0] == "BG_TEST_ACCOUNTING" for tokens in records), 1)
+        self.assertNotIn("TEST_ACCOUNTING", [tokens[0] for tokens in records])
+
+    def test_S18_legacy_receipt_reuse_still_dispatches_bg_and_propagates_failure(self):
+        h = importlib.import_module("developer.tests.ci.test_ci_foundation")
+        with mock.patch.object(h, "run_with_receipt", return_value=0) as legacy, \
+                mock.patch.object(h, "_run_bg_supplementary", return_value=1) as bg:
+            status = h._foundation_entrypoint(["--reuse-receipt-dir", "receipt"])
+        self.assertEqual(status, 1)
+        legacy.assert_called_once_with(["--reuse-receipt-dir", "receipt"])
+        bg.assert_called_once()
+        result = types.SimpleNamespace(result=types.SimpleNamespace(wasSuccessful=lambda: False))
+        with mock.patch.object(h.unittest, "main", return_value=result), \
+                mock.patch.object(h, "_run_bg_supplementary", return_value=0) as bg:
+            self.assertEqual(h._foundation_entrypoint([]), 1)
+        bg.assert_called_once()
+        tree = ast.parse((ROOT / "developer/tests/ci/test_ci_foundation.py").read_bytes())
+        for statement in tree.body:
+            if isinstance(statement, (ast.Import, ast.ImportFrom)):
+                self.assertNotIn("test_bg_", ast.unparse(statement))
+        receipt = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                       and node.name == "run_with_receipt")
+        self.assertIn("result.testsRun == 491", ast.unparse(receipt))
+
+
+
+    def test_S03_context_authenticates_effective_release_and_manual_request(self):
+        data = bootstrap_fixture()
+        request, _, context, client, spy, _ = data
+        with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+                mock.patch.object(e, "_local_release", return_value=ROOT):
+            binding = e.authenticate_context(e.parse_context(c.canonical(context)), request, client)
+        self.assertEqual(binding.acceptance.reference, request.controller_acceptance.authority)
+        self.assertEqual(binding.requestor.reference, c.parse_authority(context["request_authority"]))
+        self.assertEqual(binding.request_sha256, c.digest_bytes(c.canonical(c.request_document(request))))
+        self.assertIsNone(c.request_document(request)["authorization"])
+        self.assertEqual(sum(item.kind == "EFFECTIVE_AUTHORITY_RESOLUTION"
+                             for item in binding.configuration_evidence), 2)
+        for issue in (901, 902, 903):
+            self.assertIn(e.endpoint("comments", issue, page=1), spy.calls)
+        self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+
+        with self.subTest(scenario="F05-01/stable-independent-authority-identities"):
+            data = independent_authority_fixture()
+            original, observed, report = collect_independent_authority(data)
+            self.assertEqual(report.primary_result, c.Result.ELIGIBLE)
+            self.assertEqual(observed.binding.authenticated_at, original.authenticated_at)
+            self.assertEqual(observed.binding.configuration_evidence, original.configuration_evidence)
+            states = {item.native_association: item for item in original.configuration_evidence
+                      if item.kind == "INDEPENDENT_ROLE_STATE"}
+            self.assertEqual(set(states), {"future_permission", "exact_before"})
+            for role, issue, readback_issue in (("future_permission", 904, 914), ("exact_before", 905, 915)):
+                state = c.strict_json(states[role].raw)
+                self.assertEqual(state["reference"]["issue_number"], issue)
+                self.assertEqual(state["readback"]["issue_number"], readback_issue)
+                self.assertEqual({entry[0] for entry in state["inventories"]}, {issue, readback_issue})
+                self.assertEqual(state["authority_sha256"], state["reference"]["sha256"])
+                self.assertEqual(state["readback_sha256"], state["readback"]["sha256"])
+                groups = [item for item in observed.revalidations if item.identity == role]
+                self.assertEqual({item.destination for item in groups}, set(data[0].destinations))
+                self.assertTrue(all(item.initial_sha256 == item.final_sha256 for item in groups))
+                self.assertEqual(data[4].calls.count(e.endpoint("comment", state["reference"]["comment_id_or_issue_body_id"])), 3)
+            self.assertEqual(observed.oldest_live_read, original.authenticated_at)
+            self.assert_observation(report)
+
+    def test_S03_preexisting_revocation_supersession_and_unresolved_readback(self):
+        for role in ("controller", "request"):
+            for key, value, expected in (("revoked", True, c.Result.STOP_AUTHORITY_CONFLICT),
+                    ("superseded", True, c.Result.STOP_AUTHORITY_CONFLICT),
+                    ("contradictory", True, c.Result.STOP_AUTHORITY_CONFLICT),
+                    ("publication_readback", "PENDING", c.Result.STOP_MISSING_EVIDENCE),
+                    ("status", "PENDING", c.Result.STOP_MISSING_EVIDENCE)):
+                with self.subTest(role=role, change=key):
+                    request, _, context, client, _, _ = bootstrap_fixture(role_changes={role: {key: value}})
+                    with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+                            mock.patch.object(e, "_local_release", return_value=ROOT):
+                        self.assert_error(expected, lambda: e.authenticate_context(context, request, client))
+                    self.assertIsNone(c.request_document(request)["authorization"])
+                    self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+
+    def test_S03_later_authority_on_later_page_cannot_hide_behind_old_digest(self):
+        for issue in (901, 902):
+            for decision in ("REVOKED", "SUPERSEDED", "CONTRADICTORY"):
+                with self.subTest(issue=issue, decision=decision):
+                    request, _, context, client, spy, native = bootstrap_fixture()
+                    for index in range(98):
+                        native.add(10000 + issue * 100 + index, issue, "Retained preceding comment " + str(index))
+                    native.add(20000 + issue * 100, issue, decision + " exact original authority before invocation")
+                    spy.routes.update(native.routes())
+                    with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+                            mock.patch.object(e, "_local_release", return_value=ROOT):
+                        self.assert_error(c.Result.STOP_STALE_OID, lambda: e.authenticate_context(context, request, client))
+                    self.assertIn(e.endpoint("comments", issue, page=2), spy.calls)
+                    self.assertEqual(request.controller_acceptance.authority.comment_id_or_issue_body_id, 9101)
+                    self.assertEqual(context["request_authority"]["comment_id_or_issue_body_id"], 9201)
+
+    def test_S03_effective_authority_missing_edited_wrong_and_incomplete_evidence(self):
+        for variant, expected in (("readback-missing", c.Result.STOP_MISSING_EVIDENCE),
+                ("incomplete-count", c.Result.STOP_MISSING_EVIDENCE),
+                ("wrong-author", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("wrong-association", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("edited-body", c.Result.STOP_AUTHORITY_CONFLICT)):
+            with self.subTest(variant=variant):
+                request, _, context, client, spy, native = bootstrap_fixture()
+                if variant == "readback-missing":
+                    spy.routes[e.endpoint("comment", 9102)] = e.Response(404, (), b"{}")
+                elif variant == "incomplete-count":
+                    spy.routes[e.endpoint("issue", 901)]["comments"] += 1
+                else:
+                    item = native.comments[901][0]
+                    if variant == "wrong-author": item["user"]["id"] = 99
+                    elif variant == "wrong-association": item["author_association"] = "NONE"
+                    else: item["body"] += " edited"
+                    spy.routes.update(native.routes())
+                with mock.patch.dict(os.environ, {e.TOKEN_ENV: client.credential.token}, clear=True), \
+                        mock.patch.object(e, "_local_release", return_value=ROOT):
+                    self.assert_error(expected, lambda: e.authenticate_context(context, request, client))
+
+        for role in ("future_permission", "exact_before"):
+            for variant in ("authority_missing", "authority_denied", "readback_missing", "readback_denied", "incomplete_count", "api_error"):
+                expected = c.Result.API_ERROR if variant == "api_error" else c.Result.STOP_MISSING_EVIDENCE
+                for phase in ("authentication", "collection", "final"):
+                    with self.subTest(scenario="F05-04/missing-inaccessible-independent-evidence", role=role, variant=variant, phase=phase):
+                        data = independent_authority_fixture()
+                        invoke = lambda: collect_independent_authority(data,
+                            change=lambda: change_independent_authority(data, role, variant), phase=phase)
+                        if phase == "authentication":
+                            self.assert_error(expected, invoke)
+                        else:
+                            _, observed, report = invoke()
+                            self.assertEqual(report.primary_result, expected)
+                            self.assertTrue(any(item.code == expected and item.endpoint.startswith(role) for item in observed.failures))
+                            field = "permission_boundary" if role == "future_permission" else "exact_before_mechanism"
+                            self.assertIn(expected, [item.code for item in getattr(report.destinations[0], field).failures])
+                            self.assert_observation(report)
+
+    def test_S03_effective_authority_is_rechecked_before_final_sealing(self):
+        data = bootstrap_fixture()
+        request, _, _, client, spy, native = data
+        initial = spy.routes[e.endpoint("comments", 902, page=1)]
+        native.add(9203, 902, "REVOKED exact manual request during observation")
+        changed = native.routes()[e.endpoint("comments", 902, page=1)]
+        def after_authentication(client, transport):
+            # Three authentication/inventory reads plus the initial state read;
+            # final revalidation then sees the new record, with truthful counts.
+            transport.routes[e.endpoint("comments", 902, page=1)] = [initial] * 4 + [changed] * 3
+            transport.queues.add(e.endpoint("comments", 902, page=1))
+            issue = transport.routes[e.endpoint("issue", 902)]
+            transport.routes[e.endpoint("issue", 902)] = [e.Response(200, (), c.canonical({**issue, "comments": 2}))] * 3 + [e.Response(200, (), c.canonical({**issue, "comments": 3}))] * 3
+            transport.queues.add(e.endpoint("issue", 902))
+        observed = collect_bootstrap(data, before_collect=after_authentication)
+        report = evaluate(request, observed)
+        # A rejected final authentication leaves required reread evidence
+        # unavailable; existing core precedence retains that primary STOP and
+        # the precise stale-authority cause. No failed evidence is fabricated.
+        self.assertEqual(report.primary_result, c.Result.STOP_MISSING_EVIDENCE)
+        self.assertTrue(any(item.endpoint == "controller:final" and item.code == c.Result.STOP_STALE_OID
+                            for item in observed.failures))
+        self.assertEqual(report.request_id, request.request_id)
+        self.assert_observation(report)
+
+        for role, field in (("future_permission", "permission_boundary"), ("exact_before", "exact_before_mechanism")):
+            for variant, expected in (("authority_edit", c.Result.STOP_AUTHORITY_CONFLICT),
+                                      ("readback_edit", c.Result.STOP_AUTHORITY_CONFLICT),
+                                      ("readback_inventory", c.Result.STOP_STALE_OID),
+                                      ("issue_body", c.Result.STOP_STALE_OID)):
+                with self.subTest(scenario="F05-03/changed-during-final-reread", role=role, variant=variant):
+                    data = independent_authority_fixture()
+                    _, observed, report = collect_independent_authority(data,
+                        change=lambda: change_independent_authority(data, role, variant), phase="final")
+                    self.assertTrue(any(item.endpoint == role + ":final" and item.code == expected for item in observed.failures))
+                    self.assertTrue(all(item.destination in data[0].destinations for item in observed.failures
+                                        if item.endpoint.startswith(role)))
+                    self.assertIn(expected, [item.code for item in getattr(report.destinations[0], field).failures])
+                    self.assertNotEqual(getattr(report.destinations[0], field).state, c.Predicate.PASS)
+                    self.assert_observation(report)
+
+    def test_S15_legacy_locks_push_restrictions_and_missing_actor_evidence(self):
+        request, snapshot = fixture()
+        target = request.destinations[0]
+        base = {"required_status_checks": None, "required_pull_request_reviews": None,
+                "lock_branch": {"enabled": False}, "restrictions": None}
+        variants = [("compatible", base, c.Result.ELIGIBLE),
+            ("locked", {**base, "lock_branch": {"enabled": True}}, c.Result.STOP_PROTECTION_CONFLICT),
+            ("deny-all", {**base, "restrictions": {"users": [], "teams": [], "apps": []}}, c.Result.STOP_PROTECTION_CONFLICT),
+            ("unproved-writer", {**base, "restrictions": {"users": [{"id": 123456}], "teams": [], "apps": []}}, c.Result.STOP_MISSING_EVIDENCE),
+            ("missing-actors", {**base, "restrictions": {"users": []}}, c.Result.STOP_MISSING_EVIDENCE),
+            ("missing-lock", {key: value for key, value in base.items() if key != "lock_branch"}, c.Result.STOP_MISSING_EVIDENCE),
+            ("missing-restrictions", {key: value for key, value in base.items() if key != "restrictions"}, c.Result.STOP_MISSING_EVIDENCE)]
+        for name, legacy, expected in variants:
+            with self.subTest(variant=name):
+                routes = {e.endpoint("repository"): {"id": c.REPOSITORY_ID, "default_branch": "main"},
+                    e.endpoint("rulesets", page=1): [], e.endpoint("branch_rules", target, page=1): [],
+                    e.endpoint("branch", target): {"name": target, "protected": True},
+                    e.endpoint("protection", target): legacy}
+                client, spy = reader(routes)
+                payload = e._rules_payload(target, client)
+                config = {"administration_evidence": None, "accepted_rule_digests": [{"destination": target,
+                          "sha256": c.digest_bytes(c.canonical(payload))}]}
+                try:
+                    rules, _ = e._read_rules(target, config, client)
+                except c.DecisionError as exc:
+                    self.assertEqual(expected, c.Result.STOP_MISSING_EVIDENCE)
+                    self.assertEqual(exc.code, expected)
+                else:
+                    report = evaluate(request, replace(snapshot, rules=(*rules, *snapshot.rules[1:])))
+                    self.assertEqual(report.destinations[0].primary_result, expected)
+                    self.assertEqual(report.destinations[0].topology.state, c.Predicate.PASS)
+                    self.assertEqual(report.destinations[0].technical_result, c.Result.ELIGIBLE)
+                    self.assert_observation(report)
+                self.assertIn(e.endpoint("protection", target), spy.calls)
+                self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+
+
+def synthetic_cli(test, module, event, snapshot_mutator=None):
+    """Inject trusted fixtures at Python boundaries; the CLI has no trust flag."""
+    request, snapshot = fixture(event)
+    if snapshot_mutator:
+        snapshot = snapshot_mutator(snapshot)
+    client, transport = reader({})
+    with tempfile.TemporaryDirectory() as directory:
+        external = Path(directory)
+        request_file, context_file = external / "request.json", external / "context.json"
+        request_file.write_bytes(c.canonical(c.request_document(request)))
+        context_file.write_bytes(b"{}")
+        create_store(external, request)
+        context = {"configuration": {"report_root": str(external)}}
+        output = types.SimpleNamespace(buffer=io.BytesIO())
+        argv = ["--request", str(request_file), "--context", str(context_file), "--report-dir", str(external)]
+        with mock.patch.object(e, "parse_context", return_value=context), \
+                mock.patch.object(e, "_local_release", return_value=ROOT), \
+                mock.patch.object(e, "credential_from_context", return_value=client.credential), \
+                mock.patch.object(e, "ReadClient", return_value=client), \
+                mock.patch.object(e, "authenticate_context", return_value=snapshot.binding), \
+                mock.patch.object(e, "collect_observation", return_value=snapshot) as collection, \
+                mock.patch.object(sys, "stdout", output):
+            status = module.main(argv)
+            first = output.buffer.getvalue()
+            output.buffer = io.BytesIO()
+            repeated = module.main(argv)
+            test.assertEqual(output.buffer.getvalue(), first)
+            test.assertEqual(repeated, status)
+            test.assertEqual(collection.call_count, 1)
+        test.assertEqual(transport.calls, [])
+        report = c.strict_json(first, maximum=64 * 1024 * 1024)
+        test.assertFalse(report["request_sent"])
+        return status, report
+
+
+class ReaderIntegrationTest(ObservationAssertions, unittest.TestCase):
+    def test_S03_git_raw_content_commit_path_and_blob_identity(self):
+        raw = b"frozen evidence\n"
+        ref = c.ContentRef(c.REPOSITORY_ID, CANDIDATE, "evidence.txt", c.git_blob(raw), len(raw), c.digest_bytes(raw))
+        routes = {
+            e.endpoint("commit", CANDIDATE): {"sha": CANDIDATE, "tree": {"sha": TREE}},
+            e.endpoint("tree", TREE): {"sha": TREE, "truncated": False,
+                                      "tree": [{"path": "evidence.txt", "type": "blob", "sha": ref.git_blob}]},
+            e.endpoint("blob", ref.git_blob): {"sha": ref.git_blob, "encoding": "base64",
+                                              "content": base64.b64encode(raw).decode()},
+        }
+        client, _ = reader(routes)
+        self.assertEqual(e.authenticate_content(ref, client).raw, raw)
+        for resource, mutation, expected in (
+            ("tree", {"truncated": True}, c.Result.STOP_MISSING_EVIDENCE),
+            ("blob", {"content": base64.b64encode(b"edited").decode()}, c.Result.STOP_AUTHORITY_CONFLICT),
+        ):
+            path = e.endpoint(resource, TREE if resource == "tree" else ref.git_blob)
+            client, _ = reader({**routes, path: {**routes[path], **mutation}})
+            self.assert_error(expected, lambda: e.authenticate_content(ref, client))
+
+    def test_S06_authenticated_native_workflow_run_job_attempt_binding(self):
+        request, snapshot = fixture()
+        name = c.ACTIONS_CONTEXTS[0]
+        url = "https://api.github.com/repos/" + c.REPOSITORY + "/check-runs/2000"
+        native = {"id": 2000, "name": name, "app": {"id": 15368}, "head_sha": CANDIDATE,
+                  "check_suite": {"id": 44}, "status": "completed", "conclusion": "success",
+                  "url": url, "html_url": "https://github.com/" + c.REPOSITORY + "/runs/2000"}
+        run = {"id": 123, "workflow_id": 328374776, "head_sha": CANDIDATE, "run_number": 3,
+               "run_attempt": 2, "check_suite_id": 44, "event": "push", "repository": {"id": c.REPOSITORY_ID},
+               "url": "https://api.github.com" + e.endpoint("run", 123)}
+        raw = b"accepted workflow"
+        content = c.ContentRef(c.REPOSITORY_ID, CANDIDATE, ".github/workflows/ci.yml",
+                              c.git_blob(raw), len(raw), c.digest_bytes(raw))
+        claim = {"kind": "check", "native_id": 2000, "candidate_sha": CANDIDATE, "app_id": 15368,
+                 "context": name, "authority": c.document(authority(1004)), "artifacts": [c.document(content)],
+                 "workflow_content": c.document(content), "workflow_id": 328374776, "run_id": 123,
+                 "run_attempt": 2, "event": "push", "legacy_app_provenance": None}
+        routes = {
+            e.endpoint("checks", CANDIDATE, page=1): {"total_count": 1, "check_runs": [native]},
+            e.endpoint("statuses", CANDIDATE, page=1): [],
+            e.endpoint("runs", CANDIDATE, page=1): {"total_count": 1, "workflow_runs": [run]},
+            e.endpoint("run", 123): run, e.endpoint("attempt", 123, 2): run,
+            e.endpoint("attempt", 123, 1): {**run, "run_attempt": 1},
+            e.endpoint("jobs", 123, 1, page=1): {"total_count": 0, "jobs": []},
+            e.endpoint("jobs", 123, 2, page=1): {"total_count": 1, "jobs": [{"id": 7000, "check_run_url": url,
+                "url": "https://api.github.com" + e.PREFIX + "/actions/jobs/7000", "run_id": 123,
+                "run_url": run["url"], "run_attempt": 2, "head_sha": CANDIDATE}]},
+            e.endpoint("workflow", 328374776): {"id": 328374776, "path": ".github/workflows/ci.yml", "state": "active"},
+        }
+        accepted = c.AuthorityFact(authority(1004), c.passed("independently accepted exact execution"))
+        blob = c.EvidenceObject(content.identity, "GIT_BLOB", c.REPOSITORY_ID, raw, NOW, True,
+                                "authenticated", content.path)
+        for mutation, expected in (({}, c.Result.ELIGIBLE), ({"run_attempt": 1}, c.Result.STOP_REQUIRED_CHECK),
+                                   ({"event": "pull_request"}, c.Result.STOP_REQUIRED_CHECK),
+                                   ({"workflow_id": 12345}, c.Result.STOP_REQUIRED_CHECK)):
+            client, spy = reader(routes)
+            with mock.patch.object(e, "_accepted", return_value=accepted), \
+                    mock.patch.object(e, "authenticate_content", return_value=blob):
+                facts = e._read_checks(request, {"check_records": [{**claim, **mutation}]}, client)
+            report = evaluate(request, replace(snapshot, checks=(*facts, *snapshot.checks[1:])))
+            self.assertEqual(report.primary_result, expected)
+            self.assertIn(e.endpoint("attempt", 123, 2), spy.calls)
+            self.assertIn(e.endpoint("jobs", 123, 2, page=1), spy.calls)
+            self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+            self.assert_observation(report)
+
+        # F04-01/02/05/07/10: genuine reader/evaluator evidence, including retained history.
+        for label, mode, attempt, expected in (
+                ("F04-01/single-current-attempt", "current", 1, c.Result.ELIGIBLE),
+                ("F04-02/same-run-retained-history", "retained_old", 2, c.Result.ELIGIBLE),
+                ("F04-05/duplicate-current", "duplicate_current", 2, c.Result.STOP_REQUIRED_CHECK),
+                ("F04-07/inherited-original-attempt", "partial_inherited", 2, c.Result.STOP_REQUIRED_CHECK),
+                ("F04-07/misleading-current-acceptance", "partial_misclaimed", 2, c.Result.STOP_REQUIRED_CHECK),
+                ("F04-10/external-app-null-fields", "current", 2, c.Result.ELIGIBLE),
+                ("F04-10/legacy-bound-provider", "legacy", 2, c.Result.ELIGIBLE),
+                ("F04-10/legacy-missing-provider", "legacy_unattributed", 2, c.Result.STOP_REQUIRED_CHECK)):
+            with self.subTest(scenario=label):
+                req, base, config, client, spy = native_check_fixture(mode, current_attempt=attempt)
+                facts = e._read_checks(req, config, client)
+                report = evaluate(req, replace(base, checks=facts))
+                self.assertEqual(report.primary_result, expected)
+                self.assertEqual(len(facts), len(spy.routes[e.endpoint("checks", CANDIDATE, page=1)]["check_runs"])
+                                 + len(spy.routes[e.endpoint("statuses", CANDIDATE, page=1)]))
+                for number in range(1, attempt + 1):
+                    self.assertEqual(spy.calls.count(e.endpoint("attempt", 123, number)), 1)
+                    self.assertEqual(spy.calls.count(e.endpoint("jobs", 123, number, page=1)), 1)
+                if mode == "retained_old":
+                    old = next(item for item in facts if item.native_id == 1900)
+                    self.assertEqual((old.run_id, old.run_attempt, old.current_run_attempt, old.superseded), (123, 1, 2, True))
+                    self.assertFalse(next(item for item in facts if item.native_id == 2000).superseded)
+                if mode.startswith("partial_"):
+                    inherited = next(item for item in facts if item.native_id == 2000)
+                    self.assertEqual((inherited.run_attempt, inherited.superseded), (1, True))
+                external = next(item for item in facts if item.app_integration_id == 46505)
+                self.assertEqual((external.workflow_id, external.run_id, external.run_attempt), (None, None, None))
+                self.assertEqual(external.legacy_status, mode.startswith("legacy"))
+                self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+                self.assert_observation(report)
+
+        # F04-06/08: no optional-field inference, URL shortcut or contradictory native attribution.
+        for label, variant, expected in (
+                ("F04-06/missing-job", "missing_job", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/nonmatching-job-url", "wrong_url", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/missing-optional-run-attempt", "missing_attempt", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/unavailable-attempt", "unavailable_attempt", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/unavailable-jobs", "unavailable_jobs", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/incomplete-job-collection", "incomplete_jobs", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/attempt-bound", "attempt_bound", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-06/no-original-membership", "missing_original", c.Result.STOP_MISSING_EVIDENCE),
+                ("F04-08/wrong-native-run", "wrong_run", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/wrong-native-commit", "wrong_commit", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/nonpositive-attempt", "zero_attempt", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/contradictory-inherited-attempt", "contradictory_attempt", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/duplicate-association", "duplicate_association", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/current-job-in-earlier-collection", "earlier_current", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/wrong-attempt-detail", "wrong_detail", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/noncanonical-check-url", "noncanonical", c.Result.STOP_AUTHORITY_CONFLICT),
+                ("F04-08/cross-repository-job-url", "job_repository", c.Result.STOP_AUTHORITY_CONFLICT)):
+            with self.subTest(scenario=label):
+                req, base, config, client, spy = native_check_fixture(
+                    "partial_inherited" if variant in ("missing_original", "contradictory_attempt") else "current")
+                jobs_path = e.endpoint("jobs", 123, 2, page=1)
+                batch = spy.routes[jobs_path]["jobs"]
+                job = batch[0]
+                if variant == "missing_job":
+                    batch.pop(0); spy.routes[jobs_path]["total_count"] -= 1
+                elif variant == "wrong_url": job["check_run_url"] += "?untrusted=1"
+                elif variant == "missing_attempt": del job["run_attempt"]
+                elif variant == "unavailable_attempt": spy.routes[e.endpoint("attempt", 123, 1)] = e.Response(403, (), b"{}")
+                elif variant == "unavailable_jobs": spy.routes[jobs_path] = e.Response(403, (), b"{}")
+                elif variant == "incomplete_jobs": spy.routes[jobs_path]["total_count"] += 1
+                elif variant == "attempt_bound": spy.routes[e.endpoint("run", 123)]["run_attempt"] = 1001
+                elif variant == "missing_original": spy.routes[e.endpoint("jobs", 123, 1, page=1)] = {"total_count": 0, "jobs": []}
+                elif variant == "wrong_run": job["run_id"] = 999
+                elif variant == "wrong_commit": job["head_sha"] = "a" * 40
+                elif variant == "zero_attempt": job["run_attempt"] = 0
+                elif variant == "contradictory_attempt": job["run_attempt"] = 2
+                elif variant == "duplicate_association":
+                    batch.append({**job, "id": 7777, "url": "https://api.github.com" + e.PREFIX + "/actions/jobs/7777"})
+                    spy.routes[jobs_path]["total_count"] += 1
+                elif variant == "earlier_current":
+                    spy.routes[e.endpoint("jobs", 123, 1, page=1)] = {"total_count": 1, "jobs": [copy.deepcopy(job)]}
+                elif variant == "wrong_detail": spy.routes[e.endpoint("attempt", 123, 2)]["workflow_id"] = 999
+                elif variant == "noncanonical": spy.routes[e.endpoint("checks", CANDIDATE, page=1)]["check_runs"][0]["url"] += "?untrusted=1"
+                elif variant == "job_repository": job["run_url"] = "https://api.github.com/repos/other/repository/actions/runs/123"
+                self.assert_error(expected, lambda: e._read_checks(req, config, client))
+                self.assertTrue(all(method == "GET" for method, _, _ in client.trace))
+
+    def test_S04_collection_retains_partial_rows_and_final_source_drift(self):
+        for partial in (True, False):
+            data = bootstrap_fixture()
+            request, snapshot, _, _, spy, _ = data
+            counts = {}
+            original = e._read_ref
+            def ref_read(full_ref, client):
+                counts[full_ref] = counts.get(full_ref, 0) + 1
+                if partial and full_ref == "refs/heads/ui/master":
+                    raise c.DecisionError(c.Result.API_ERROR, "one destination unavailable")
+                fact = original(full_ref, client)
+                if full_ref == request.source_ref and not partial and counts[full_ref] > 1:
+                    return replace(fact, commit_oid="a" * 40)
+                return fact
+            observed = collect_bootstrap(data, ref_reader=ref_read)
+            report = evaluate(request, observed)
+            self.assertEqual(report.primary_result, c.Result.API_ERROR if partial else c.Result.STOP_STALE_OID)
+            self.assertEqual(len(report.destinations), 4)
+            if partial:
+                self.assertEqual(report.destinations[0].technical_result, c.Result.ELIGIBLE)
+                self.assertEqual(report.destinations[1].primary_result, c.Result.API_ERROR)
+            self.assert_observation(report)
+
+    def test_S15_observed_bypass_capability_is_not_read_only_confinement(self):
+        request, snapshot = fixture()
+        changed = replace(snapshot, rules=(replace(snapshot.rules[0], observer_can_bypass=True), *snapshot.rules[1:]))
+        report = evaluate(request, changed)
+        self.assertEqual(report.primary_result, c.Result.STOP_PERMISSION_BOUNDARY_UNAVAILABLE)
+        self.assertEqual(report.destinations[0].observer_capability.state, c.Predicate.FAIL)
+        self.assertEqual(report.destinations[0].permission_boundary.state, c.Predicate.PASS)
+        self.assert_observation(report)
+
+    def test_S12_mutation_admission_cannot_be_sealed_or_replayed(self):
+        request, snapshot = fixture()
+        valid = c.strict_json(c.serialize_report(evaluate(request, snapshot)), maximum=64 * 1024 * 1024)
+        for location in ("top", "row"):
+            data = copy.deepcopy(valid)
+            target = data if location == "top" else data["destinations"][0]
+            target["execution_admission"] = "ADMITTED"
+            self.assert_error(c.Result.STOP_INVALID_INPUT, lambda: c.seal_report(c.canonical(data)))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
