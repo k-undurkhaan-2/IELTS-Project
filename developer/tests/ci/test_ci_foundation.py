@@ -5872,8 +5872,73 @@ class SanitizationAndEvidenceTest(unittest.TestCase):
         # 22 references; the 705 commands and 476-test inventory are unchanged.
         # The G2 security policy adds one protected target and 21 references.
         # Branch Governance adds one protected target and 21 references.
-        self.assertEqual(len(target_universe), 915)
-        self.assertEqual(target_reference_count, 19961)
+        diagnostic_workflow = ".github/workflows/issue126-bounded-diagnostic.yml"
+        if diagnostic_workflow in candidate_paths:
+            # Issue126 v1.3 R11; A-R2 Ubuntu admission 98e117e76fc173bb48a947a0411cbe56
+            # e47a47d93a576eb7c677674278c61df2. The B-R2 freeze binds these exact
+            # non-self source bytes and every unaffected historical target. The
+            # test's own complete bytes are bound externally, avoiding a circular
+            # self/tree digest. No environment flag or file-existence admission.
+            admitted_sources = {
+                "developer/tests/ci/run_ci_foundation.py": "f03f3e7bb640769ec8ff8d3dd0670298900490ad76d31101bf88bf6731d07eed",
+                "developer/tests/ci/test_standalone_packaging.py": "aabed50fae1a62a157345a24f84bde9fb86af0192e6bf9420014645adacf46f5",
+                ".github/workflows/issue126-bounded-diagnostic.yml": "7c0da8267b6cb131f8805711fe84bba1b988b06849498ed26e404d0333b56016"
+            }
+            for relative, expected_sha256 in admitted_sources.items():
+                self.assertEqual(
+                    hashlib.sha256((ci.REPO_ROOT / relative).read_bytes()).hexdigest(),
+                    expected_sha256,
+                )
+            registered_paths = {*admitted_sources, "developer/tests/ci/test_ci_foundation.py"}
+            self.assertTrue(registered_paths.issubset(candidate_paths))
+            self.assertEqual(len(candidate_paths), 916)
+            # This projection authenticates unchanged bytes; discovery and the
+            # actual plan retain all four registered paths, including this test.
+            unaffected_targets = []
+            for relative in candidate_paths:
+                if relative not in registered_paths:
+                    data = (ci.REPO_ROOT / relative).read_bytes()
+                    unaffected_targets.append([relative, len(data), hashlib.sha256(data).hexdigest()])
+            self.assertEqual(
+                hashlib.sha256(json.dumps(unaffected_targets, separators=(",", ":")).encode()).hexdigest(),
+                "bb0964a8dfc427679b121b0c109355c5877cfa001a04bff53995a28ac44306d2",
+            )
+            # A separate control isolates only the admitted workflow increment;
+            # it does not replace, prune or execute the actual diagnostic plan.
+            original_paths = [path for path in candidate_paths if path != diagnostic_workflow]
+            original_plan = ci.build_profile_command_plan(
+                "all", tools=tools, candidate_paths=original_paths, baseline=baseline,
+                current_platform="ubuntu",
+                static_invocation_id=ci.deterministic_static_invocation_id(ci.REPO_ROOT),
+                repo_root=ci.REPO_ROOT,
+            )
+            original_targets = {target["path"] for spec in original_plan for target in spec["targets"]}
+            self.assertEqual(len(original_plan), 705)
+            self.assertEqual(len({spec["commandClass"] for spec in original_plan}), 16)
+            self.assertEqual(len(original_targets), 915)
+            self.assertEqual(sum(len(spec["targets"]) for spec in original_plan), 19961)
+            reference_ordinals = (10, 11, 14, 685, 686, 687, 688, 689, 690, 691, 692,
+                                  693, 694, 695, 696, 697, 698, 699, 700, 701, 702)
+            for original, diagnostic in zip(original_plan, plan):
+                self.assertEqual(
+                    {key: value for key, value in original.items() if key != "targets"},
+                    {key: value for key, value in diagnostic.items() if key != "targets"},
+                )
+                self.assertEqual(
+                    [target for target in diagnostic["targets"] if target["path"] != diagnostic_workflow],
+                    original["targets"],
+                )
+                added = [target for target in diagnostic["targets"] if target["path"] == diagnostic_workflow]
+                self.assertEqual(len(added), 1 if diagnostic["ordinal"] in reference_ordinals else 0)
+                for target in added:
+                    self.assertEqual(target["size"], 11085)
+                    self.assertEqual(target["sha256"], admitted_sources[diagnostic_workflow])
+            self.assertEqual(target_universe, original_targets | {diagnostic_workflow})
+            self.assertEqual(len(target_universe), 916)
+            self.assertEqual(target_reference_count, 19982)
+        else:
+            self.assertEqual(len(target_universe), 915)
+            self.assertEqual(target_reference_count, 19961)
         self.assertTrue({
             ".github/SECURITY.md",
             "CONTRIBUTING.md",

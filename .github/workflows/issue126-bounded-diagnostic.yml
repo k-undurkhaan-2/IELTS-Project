@@ -1,0 +1,190 @@
+name: Issue 126 bounded encrypted diagnostic
+
+on:
+  push:
+    branches:
+      - codex/issue126-bounded-diagnostic
+
+permissions:
+  contents: read
+
+jobs:
+  windows-compatibility-producer:
+    name: Issue 126 instrumented Windows diagnostic
+    if: >-
+      ${{ github.repository == 'k-undurkhaan-2/IELTS-Project' &&
+          github.event_name == 'push' && github.event.created == true &&
+          github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact diagnostic event
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          ref: ${{ github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12.10"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.20.0"
+
+      - name: Install locked developer dependencies for diagnostic production
+        run: npm --prefix developer ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install locked backend dependencies for diagnostic production
+        run: npm --prefix backend ci --ignore-scripts --no-audit --no-fund
+
+      - name: Admit exact source and environment in this VM
+        id: admission
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            $root = Join-Path $env:RUNNER_TEMP 'issue126-diagnostic'
+            if (Test-Path -LiteralPath $root) { throw 'diagnostic root collision' }
+            $null = New-Item -ItemType Directory -Path $root
+            $null = New-Item -ItemType Directory -Path (Join-Path $root 'export')
+            $code = @'
+          import sys
+          sys.path.insert(0, 'developer/tests/ci')
+          import run_ci_foundation as ci
+          # Stage C/D must freeze this exact acceptance contract before publication.
+          # Empty/unaccepted values intentionally stop before the Producer.
+          contract = {
+              "state": "ACCEPTED",
+              "tools": {
+                  "python": {
+                      "bytes": 104952,
+                      "sha256": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a"
+                  },
+                  "node": {
+                      "bytes": 93381448,
+                      "sha256": "5c976096e04e5c2c1f091938926234cc9fbebfe9787ddd149351b3b0ecc707b5"
+                  },
+                  "npm": {
+                      "bytes": 56,
+                      "sha256": "3ce7cba6f5128dd5f54c98b6a5036b0f850496878cc2e21044b675fe3c594e3e"
+                  },
+                  "git": {
+                      "bytes": 43864,
+                      "sha256": "eb67dcd0f977339831558d5cbd0e8896c3b3b78eef50f707df403830e2c6e696"
+                  },
+                  "bash": {
+                      "bytes": 43880,
+                      "sha256": "037a82064724a6dd3c4e08ba1901968425699119f1b2e89d185db3ac1e840449"
+                  },
+                  "powershell": {
+                      "bytes": 301384,
+                      "sha256": "e94166ed9f376559c1359bafb08bc49e463a494c330f67644ec1d9f1ffeb5ee5"
+                  }
+              },
+              "imageVersion": "20261207.335.1",
+              "osVersion": "10.0.26100",
+              "dependencyClosureDigest": "24c6fe963bd27b3621b982af46e88b6816c11e3a35e9eb07ebce1890f70be396",
+              "acceptedDifferences": [
+                  "DIAGNOSTIC_SOURCE",
+                  "HOSTED_IMAGE",
+                  "FRESH_EXECUTION_BINDINGS"
+              ]
+          }
+          try:
+              ci.issue126_admit(contract)
+          except Exception:
+              raise SystemExit('Issue 126 source/environment admission rejected') from None
+          '@
+            python -B -c $code
+            if ($LASTEXITCODE -ne 0) { throw 'source/environment admission rejected' }
+          } catch { throw 'Issue 126 admission failed closed' }
+
+      - name: Authenticate public recipient and Age distribution
+        id: encryption_tool
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          try {
+            $root = Join-Path $env:RUNNER_TEMP 'issue126-diagnostic'
+            $recipient = 'age1pq1xdg823ehfkz6shnt82la7295fkqtr4932d6m5yay2sn986fypyd3advnd23g0ytnyysgqewy864g0c25cdksdv2rw7t4vhqqgcxxgqen207es8xtufd8ezc8xfnqe9pchgw7v0ae3pzjufpqxcsp5v0ptq0mn9hf65cy0fz5snftxe22cfekze487adfn6rp7aagwcs8fvyqxg66f8yudpfvafymt2r4tcr3zguc2s2d29603qt3wg58kzd0gr9vt087nsgwvd5rh8gjfa2dw4qzjkwnpe4xhwprddz34x55d3k6ue7euvcjnnq4qljrnj4pryj3pg9cuaeng94xy3ztelsth2wc39dujsyjvq5u8rjy36fpetl8nxq5hucdvd4qhay9xnqzvrutcchhf0ym2ndg7pg6274ah3vmz3hnpzagv96ed59vfgjg9s6qwg7uuxydyadfznlpxqz93yg8z4wck3vclqgrw3ztz0en9vrmts3zdeju9234e4cftp0eejnkqf2ugc45mmr9cyg2c5mu3seakqyrkj3p8yg8j5esz6jd0qeydfdfx7fljmz3ykzhxyfnc3kewk3t634uqf3j8fdjhrmmd9ca8gs2w2aq0edn56c3gp8ncxuy43rp0fzpj0m356kzgxw598qteym53ygk0kzqg053whrceq0fgzergj643naslslpp30mccwdhsklyvs239ez0rjtnxqq9w62lff3gap2z6zmauxe2trntwlz2sl32spu9ezh6w8yfc8yw86a83jasfs3x6gqh0p2g97fgkz8lfpc5jgrafwx65njqyjccwzas5m04zxzpqt3fsvxptz2wysthvgcaxpg6e4pudgy0yg49vss52z6axjq8h2fd3qs2x5052wrkzlu3krp2e2kd0fvz7wqyf7lxx84sxsxwsyvs0x698ut5dw3qsytklzzfgghkva4hn6a2s5csq6heaa4ejny4gterf734xqw7eql9qd67kv8wglswn6qd5p4hv8v8f4duq3c6y89whz70vnr3v2fhsnrv6z6t5rzz9rheppwj99dhlxxu46qwke5078d0fm4nnpvx7ty59dtg0c3nxpj5d6h7cg5v6cwx0qhyjxhtpg2xvsq27k5dsuuwmzelx6czda930n88zdeg34g5nvfcfsneaqyq05u8q235494fkzhyn5qpr04w3sshjuq9svjcaxfwz35vh2v9v98a8y2r9f06lwtcy88vj2a4tg573hjpw4g92ax8kcc9hyhtg48zvs8kc4v0u49gu3vsr6ngupfa9fzay33jdkgzw7hd4n9y35sd27khun98ymzjt3gywdpsqcpefyre7zetnzqa4xyxnackjmvgk8zwjt72vr8xnwzf33ycq0pndktd2atuy93hldpfnryyyc7schv3jz7casxkjn8jz9dx2uspwzlts4gn7jvnheuhmjjv8wrpdprxsjfhft9c9g8wffv9f84yl8wtwg23v4uvq092am5zx7u099rg3z9f0mhejrut2vggu9ydgj9kac4myyc7hgtef5nds0xvwp9u5nd5ff4mnwn3vutdg95q7qwggy6h4qpdaj3p5c9s0m86w022c3z8rjptkaj9mcapnhxds9qq9m0pue4jm4m0zc5xejr9vsf83dja43hac4v8agzrdmvpswgvderesy6h6qrtljwcrpt9j2mk9ndd9mr36gry34g9q2mxpup8p7yaj23z4nh5jmv0pk8qu6p6q399m326jnxqnewfv89xtqg0yy54q5y6c9e4hfsytafugf5w7anaxr3jgw8df622y40jpyxfhxrcgrwcfjjut0yt9ef0a2kyd9xpg8teyk93t7ktesg5fvcs703zkacsh97x06ry69z2gs8plgtz8tyjhtw66plv2c3v0lu6crptuu65a39'
+            $recipientBytes = [Text.Encoding]::UTF8.GetBytes($recipient + [char]10)
+            $recipientHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($recipientBytes)).ToLowerInvariant()
+            if ($recipientBytes.Length -ne 1960 -or $recipientHash -cne '97e768a9fadbd4c8d97d5936060f66c35df7d9162720e9c5342c4cfe5f2707b6') { throw 'recipient rejected' }
+            $recipientPath = Join-Path $root 'recipient.txt'
+            $stream = [IO.File]::Open($recipientPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+            try { $stream.Write($recipientBytes) } finally { $stream.Dispose() }
+            $archivePath = Join-Path $root 'age-v1.4.0-windows-amd64.zip'
+            if (Test-Path -LiteralPath $archivePath) { throw 'archive collision' }
+            Invoke-WebRequest -Uri 'https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-windows-amd64.zip' -OutFile $archivePath
+            if ((Get-Item -LiteralPath $archivePath).Length -ne 20272849 -or
+                (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant() -cne '127128b0b996b289f83515cf623665c720260cbfbb3546fbf5954e5f50b7b45f') { throw 'archive rejected' }
+            # Read only age.exe from the authenticated archive; never extract age-keygen.
+            $ageRoot = Join-Path $root 'age'
+            $null = New-Item -ItemType Directory -Path $ageRoot
+            $zip = [IO.Compression.ZipFile]::OpenRead($archivePath)
+            try {
+              $entries = @($zip.Entries | Where-Object { $_.FullName -ceq 'age/age.exe' })
+              if ($entries.Count -ne 1 -or $entries[0].Length -ne 7209984) { throw 'Age entry rejected' }
+              $inputStream = $entries[0].Open()
+              $outputStream = [IO.File]::Open((Join-Path $ageRoot 'age.exe'), [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+              try { $inputStream.CopyTo($outputStream) } finally { $inputStream.Dispose(); $outputStream.Dispose() }
+            } finally { $zip.Dispose() }
+            $agePath = Join-Path $ageRoot 'age.exe'
+            if ((Get-Item -LiteralPath $agePath).Length -ne 7209984 -or
+                (Get-FileHash -LiteralPath $agePath -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9524968f96e3295ff5366c722aa60270e6833f3e4f6886660558fba34fc377a7') { throw 'Age executable rejected' }
+          } catch { throw 'Issue 126 public encryption-tool admission failed closed' }
+
+      - name: Run the original Producer once
+        id: producer
+        continue-on-error: true
+        run: python -B developer/tests/ci/run_ci_foundation.py --profile all
+
+      - name: Screen, bind and encrypt diagnostic evidence
+        id: encrypted_export
+        if: ${{ always() && steps.admission.outcome == 'success' && steps.encryption_tool.outcome == 'success' && (steps.producer.outcome == 'success' || steps.producer.outcome == 'failure') }}
+        shell: pwsh
+        env:
+          ISSUE126_PRODUCER_STEP_OUTCOME: ${{ steps.producer.outcome }}
+        run: |
+          $code = @'
+          import os, sys
+          sys.path.insert(0, 'developer/tests/ci')
+          import run_ci_foundation as ci
+          try:
+              ci.issue126_prepare_bundle(os.environ['ISSUE126_PRODUCER_STEP_OUTCOME'])
+              ci.issue126_encrypt()
+          except Exception:
+              raise SystemExit('Issue 126 encrypted export failed closed') from None
+          '@
+          python -B -c $code
+          if ($LASTEXITCODE -ne 0) { throw 'Issue 126 encrypted export failed closed' }
+
+      - name: Upload only ciphertext and admitted public identity
+        if: ${{ always() && steps.encrypted_export.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: issue126-encrypted-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/issue126-diagnostic/export/diagnostic.age
+            ${{ runner.temp }}/issue126-diagnostic/export/public.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Preserve original Producer outcome
+        if: ${{ always() }}
+        shell: pwsh
+        env:
+          ISSUE126_PRODUCER_STEP_OUTCOME: ${{ steps.producer.outcome }}
+        run: |
+          if ($env:ISSUE126_PRODUCER_STEP_OUTCOME -cne 'success') {
+            throw 'Issue 126 original Producer did not succeed; export cannot change that result'
+          }

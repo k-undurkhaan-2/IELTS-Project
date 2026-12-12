@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import atexit
 import functools
 import hashlib
 from html.parser import HTMLParser
@@ -63,6 +64,171 @@ CANDIDATE_OVERLAY_PATHS = [
     "developer/tests/ci/run_static_suite.py",
     "developer/tests/ci/test_standalone_packaging.py",
 ]
+
+
+
+# This source-bound journal has no raw-output sink and changes no child inputs.
+# It is active only in an existing protected snapshot containing the derivative.
+_ISSUE126_F03 = None
+_ISSUE126_NESTED = []
+_ISSUE126_REQUIRED_RELEASE = False
+_ISSUE126_VALID = True
+_ISSUE126_F03_ALLOWED = frozenset({
+    "F03", "NOT_STARTED", "TEMP_ROOT", "TOOLS", "COPY", "GIT", "ZIP_SHIM",
+    "MANIFEST", "DEFAULT_RELEASE", "SOURCE_HASHES", "EXTRACT", "READY",
+    "TEST_METHODS", "TEARDOWN", "IN_PROGRESS", "COMPLETE", "EXCEPTION",
+    "NOT_OBSERVED", "NO_COMPLETED_PROCESS", "COMPLETED_PROCESS",
+    "EXIT_ZERO_REQUIRED", "CALLER_INTERPRETED_PROBE", "windows", "unix",
+    "NONE", "NODE_REQUIREMENT", "ZIP_REQUIREMENT", "ZIPINFO_REQUIREMENT",
+    "BUNDLE_INPUT_MISSING", "STAGING_RESULT_INVALID", "CLEANUP_PATH_REFUSAL",
+    "ARCHIVE_DUPLICATE", "ARCHIVE_PATH_REJECTION", "INTERNAL_OPERATION_UNOBSERVED",
+    "UNIX_RELEASE_SUBPROCESS_RETURN", "WINDOWS_RELEASE_SUBPROCESS_RETURN",
+    "INSUFFICIENT_PRIVACY_ADMISSIBLE_DIAGNOSTICS", "REPLACEMENT_DECODED_COMBINED",
+    "SOURCE_BOUND_FIXED_MESSAGE", "RETURN_ONLY", "NOT_INFERRED",
+    "BOTH_MESSAGES_ORDER_OBSERVED", "CLEANUP_MESSAGE_OBSERVED",
+    "CATALOGUE_NOT_DISPATCH", "GENERATED_ZIP_SHIM_NOT_DISPATCH_PROOF",
+})
+
+
+def _issue126_f03_safe(record):
+    if type(record) is not dict or set(record) != {
+        "kind", "fixtureStage", "fixtureOutcome", "testMethodsBegan", "nestedResult",
+        "nestedPlatform", "nestedReturn", "operationExpectation", "failureCategory",
+        "categoryBasis", "streamKind", "cleanupObservation", "innerOperation",
+        "utilityIdentity", "observedCalls", "diagnosticValid",
+    }:
+        return False
+    for key, value in record.items():
+        if key in {"testMethodsBegan", "diagnosticValid"}:
+            if type(value) is not bool:
+                return False
+        elif key == "nestedReturn":
+            if value is not None and (type(value) is not int or not -(2**31) <= value < 2**32):
+                return False
+        elif key == "observedCalls":
+            if type(value) is not int or not 0 <= value < 20_000:
+                return False
+        elif type(value) is not str or value not in _ISSUE126_F03_ALLOWED:
+            return False
+    # No arbitrary string, path, message, repr, exception or digest is admitted.
+    return len(json.dumps(record, ensure_ascii=True).encode("utf-8")) <= 2048
+
+
+def _issue126_f03_emit():
+    try:
+        if _ISSUE126_F03 is None or not _ISSUE126_VALID:
+            return
+        records = [_ISSUE126_F03, *_ISSUE126_NESTED]
+        if len(records) > 25 or not all(_issue126_f03_safe(r) for r in records):
+            return
+        data = (json.dumps({"schemaVersion": 1, "records": records},
+                           ensure_ascii=True, sort_keys=True) + "\n").encode("utf-8")
+        if len(data) > 65536:
+            return
+        metadata = REPO_ROOT.lstat()
+        if (not stat.S_ISDIR(metadata.st_mode) or stat.S_ISLNK(metadata.st_mode)
+                or getattr(metadata, "st_file_attributes", 0) & 0x400):
+            return
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(REPO_ROOT / ".issue126-f03.json", flags, 0o600)
+        try:
+            metadata = os.fstat(descriptor)
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+                return
+            with os.fdopen(descriptor, "wb", closefd=False) as destination:
+                destination.write(data)
+                destination.flush()
+                os.fsync(destination.fileno())
+        finally:
+            os.close(descriptor)
+    except Exception:
+        pass  # Missing handoff rejects export, never changes the unittest exit.
+
+
+def _issue126_f03_stage(stage, outcome="IN_PROGRESS"):
+    global _ISSUE126_VALID
+    try:
+        if _ISSUE126_F03 is not None:
+            _ISSUE126_F03.update(fixtureStage=stage, fixtureOutcome=outcome)
+            if stage == "TEST_METHODS":
+                _ISSUE126_F03["testMethodsBegan"] = True
+    except Exception:
+        _ISSUE126_VALID = False
+
+
+def _issue126_f03_return(platform, result):
+    global _ISSUE126_VALID
+    try:
+        if _ISSUE126_F03 is None:
+            return
+        if len(_ISSUE126_NESTED) >= 24:
+            _ISSUE126_VALID = False
+            return
+        _ISSUE126_F03["observedCalls"] += 1
+        record = dict(_ISSUE126_F03)
+        record.update(nestedPlatform=platform,
+                      operationExpectation="EXIT_ZERO_REQUIRED" if _ISSUE126_REQUIRED_RELEASE else "CALLER_INTERPRETED_PROBE")
+        if result is None:
+            record.update(nestedResult="NO_COMPLETED_PROCESS", nestedReturn=None,
+                          failureCategory="INSUFFICIENT_PRIVACY_ADMISSIBLE_DIAGNOSTICS")
+        else:
+            record.update(nestedResult="COMPLETED_PROCESS", nestedReturn=result.returncode,
+                          categoryBasis="RETURN_ONLY")
+            if result.returncode and _ISSUE126_REQUIRED_RELEASE:
+                record["failureCategory"] = ("UNIX_RELEASE_SUBPROCESS_RETURN" if platform == "unix"
+                                             else "WINDOWS_RELEASE_SUBPROCESS_RETURN")
+                # Only the original bounded, replacement-decoded combined string
+                # is consulted. No output, dynamic suffix or string digest is kept.
+                if platform == "unix" and type(result.stdout) is str and len(result.stdout) <= 1_048_576:
+                    messages = (
+                        ("NODE_REQUIREMENT", "ERROR: node is required to build bundles and enforce the standalone release manifest."),
+                        ("ZIP_REQUIREMENT", "ERROR: zip is required to create the release archive."),
+                        ("ZIPINFO_REQUIREMENT", "ERROR: zipinfo is required to verify the release archive."),
+                        ("BUNDLE_INPUT_MISSING", "ERROR: scripts/build-bundles.mjs not found!"),
+                        ("STAGING_RESULT_INVALID", "ERROR: standalone release manifest helper returned an invalid staging directory: "),
+                        ("CLEANUP_PATH_REFUSAL", "ERROR: refusing to clean unexpected staging directory: "),
+                        ("ARCHIVE_DUPLICATE", "ERROR: release zip contains duplicate entry: "),
+                        ("ARCHIVE_PATH_REJECTION", "ERROR: release zip contains an unsafe entry path"),
+                        ("ARCHIVE_PATH_REJECTION", "ERROR: release zip contains forbidden path prefix: "),
+                        ("ARCHIVE_PATH_REJECTION", "ERROR: release zip contains forbidden entries matching: "),
+                    )
+                    matches = []
+                    for category, prefix in messages:
+                        match = re.search(r"(?m)^" + re.escape(prefix), result.stdout)
+                        if match is not None:
+                            matches.append((match.start(), category))
+                    matches.sort()
+                    primary = next((item for item in matches if item[1] != "CLEANUP_PATH_REFUSAL"), None)
+                    cleanup = next((item for item in matches if item[1] == "CLEANUP_PATH_REFUSAL"), None)
+                    if matches:
+                        record.update(failureCategory=matches[0][1], categoryBasis="SOURCE_BOUND_FIXED_MESSAGE")
+                    if primary is not None and cleanup is not None and primary[0] < cleanup[0]:
+                        record["cleanupObservation"] = "BOTH_MESSAGES_ORDER_OBSERVED"
+                    elif cleanup is not None:
+                        record["cleanupObservation"] = "CLEANUP_MESSAGE_OBSERVED"
+        if not _issue126_f03_safe(record):
+            _ISSUE126_VALID = False
+            return
+        _ISSUE126_NESTED.append(record)
+    except Exception:
+        _ISSUE126_VALID = False
+
+
+try:
+    if (os.environ.get("CI_PROTECTED_TARGET_SNAPSHOT") == "1"
+            and (REPO_ROOT / ".github/workflows/issue126-bounded-diagnostic.yml").is_file()):
+        _ISSUE126_F03 = {
+            "kind": "F03", "fixtureStage": "NOT_STARTED", "fixtureOutcome": "IN_PROGRESS",
+            "testMethodsBegan": False, "nestedResult": "NOT_OBSERVED", "nestedPlatform": "NOT_OBSERVED",
+            "nestedReturn": None, "operationExpectation": "NOT_OBSERVED", "failureCategory": "NONE",
+            "categoryBasis": "NOT_OBSERVED", "streamKind": "REPLACEMENT_DECODED_COMBINED",
+            "cleanupObservation": "NOT_INFERRED", "innerOperation": "INTERNAL_OPERATION_UNOBSERVED",
+            "utilityIdentity": "CATALOGUE_NOT_DISPATCH", "observedCalls": 0,
+            "diagnosticValid": True,
+        }
+        atexit.register(_issue126_f03_emit)
+except Exception:
+    _ISSUE126_F03 = None
 
 
 class _IndexAssetParser(HTMLParser):
@@ -229,38 +395,63 @@ def _msys_path(file_path: Path | str) -> str:
 class StandalonePackagingTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.temp_dir = tempfile.TemporaryDirectory(prefix="st-")
-        cls.temp_root = Path(cls.temp_dir.name)
-        cls.source_root = cls.temp_root / "s"
-        cls.receipt_root = cls.temp_root / "r"
-        cls.receipt_root.mkdir()
-        cls.node = Path(_command("node", "NODE_EXE"))
-        cls.native_platform = "windows" if os.name == "nt" else "unix"
-        cls.powershell = _command("powershell", "POWERSHELL_EXE", required=os.name == "nt")
-        cls.bash = _command("bash", "BASH_EXE", required=os.name != "nt")
-        cls.platforms = tuple(
-            platform for platform, shell in (("windows", cls.powershell), ("unix", cls.bash))
-            if shell is not None
-        )
-        cls.git = _trusted_git_command()
-        cls._copy_candidate_tree(cls.source_root)
-        cls._initialize_temporary_git_repo(cls.source_root)
-        cls.zip_shim_dir = cls._create_zip_shim()
-        cls.manifest = json.loads((cls.source_root / MANIFEST_PATH).read_text(encoding="utf-8"))
+        try:
+            _issue126_f03_stage("TEMP_ROOT")
+            cls.temp_dir = tempfile.TemporaryDirectory(prefix="st-")
+            cls.temp_root = Path(cls.temp_dir.name)
+            cls.source_root = cls.temp_root / "s"
+            cls.receipt_root = cls.temp_root / "r"
+            cls.receipt_root.mkdir()
+            _issue126_f03_stage("TOOLS")
+            cls.node = Path(_command("node", "NODE_EXE"))
+            cls.native_platform = "windows" if os.name == "nt" else "unix"
+            cls.powershell = _command("powershell", "POWERSHELL_EXE", required=os.name == "nt")
+            cls.bash = _command("bash", "BASH_EXE", required=os.name != "nt")
+            cls.platforms = tuple(
+                platform for platform, shell in (("windows", cls.powershell), ("unix", cls.bash))
+                if shell is not None
+            )
+            cls.git = _trusted_git_command()
+            _issue126_f03_stage("COPY")
+            cls._copy_candidate_tree(cls.source_root)
+            _issue126_f03_stage("GIT")
+            cls._initialize_temporary_git_repo(cls.source_root)
+            _issue126_f03_stage("ZIP_SHIM")
+            cls.zip_shim_dir = cls._create_zip_shim()
+            _issue126_f03_stage("MANIFEST")
+            cls.manifest = json.loads((cls.source_root / MANIFEST_PATH).read_text(encoding="utf-8"))
 
-        cls.default_releases = {
-            platform: cls._build_release(platform, f"focused-default-{platform}")
-            for platform in cls.platforms
-        }
-        cls.native_release = cls.default_releases[cls.native_platform]
-        cls.source_file_hashes = _source_file_hashes(cls.source_root, cls.manifest["files"])
-        cls.extract_root = cls.temp_root / "x"
-        with zipfile.ZipFile(io.BytesIO(cls.native_release["archive_bytes"])) as archive:
-            archive.extractall(cls.extract_root)
+            _issue126_f03_stage("DEFAULT_RELEASE")
+            cls.default_releases = {
+                platform: cls._build_release(platform, f"focused-default-{platform}")
+                for platform in cls.platforms
+            }
+            cls.native_release = cls.default_releases[cls.native_platform]
+            _issue126_f03_stage("SOURCE_HASHES")
+            cls.source_file_hashes = _source_file_hashes(cls.source_root, cls.manifest["files"])
+            _issue126_f03_stage("EXTRACT")
+            cls.extract_root = cls.temp_root / "x"
+            with zipfile.ZipFile(io.BytesIO(cls.native_release["archive_bytes"])) as archive:
+                archive.extractall(cls.extract_root)
+            _issue126_f03_stage("READY", "COMPLETE")
+        except BaseException:
+            if _ISSUE126_F03 is not None:
+                _issue126_f03_stage(_ISSUE126_F03["fixtureStage"], "EXCEPTION")
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:
-        cls.temp_dir.cleanup()
+        _issue126_f03_stage("TEARDOWN")
+        try:
+            cls.temp_dir.cleanup()
+        except BaseException:
+            _issue126_f03_stage("TEARDOWN", "EXCEPTION")
+            raise
+        _issue126_f03_stage("TEARDOWN", "COMPLETE")
+
+    def setUp(self) -> None:
+        super().setUp()
+        _issue126_f03_stage("TEST_METHODS", "COMPLETE")
 
     @classmethod
     def _copy_candidate_tree(cls, destination: Path) -> None:
@@ -412,17 +603,22 @@ with zipfile.ZipFile(pathlib.Path(archive_arg), "w", compression=zipfile.ZIP_DEF
         else:
             raise ValueError(f"unknown release platform: {platform}")
 
-        result = subprocess.run(
-            command,
-            cwd=source_root,
-            env=env,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=240,
-        )
+        try:
+            result = subprocess.run(
+                command,
+                cwd=source_root,
+                env=env,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=240,
+            )
+        except BaseException:
+            _issue126_f03_return(platform, None)
+            raise
+        _issue126_f03_return(platform, result)
         archive_path = source_root / f"dist/ielts-practice-{version}.zip"
         receipt_path = source_root / f"dist/ielts-practice-{version}.release-receipt.json"
         return result, archive_path, receipt_path
@@ -436,12 +632,18 @@ with zipfile.ZipFile(pathlib.Path(archive_arg), "w", compression=zipfile.ZIP_DEF
         root: Path | None = None,
         overrides: dict[str, str] | None = None,
     ) -> dict[str, object]:
-        result, archive_path, receipt_path = cls._run_release(
-            platform,
-            version,
-            root=root,
-            overrides=overrides,
-        )
+        global _ISSUE126_REQUIRED_RELEASE
+        previous = _ISSUE126_REQUIRED_RELEASE
+        _ISSUE126_REQUIRED_RELEASE = True
+        try:
+            result, archive_path, receipt_path = cls._run_release(
+                platform,
+                version,
+                root=root,
+                overrides=overrides,
+            )
+        finally:
+            _ISSUE126_REQUIRED_RELEASE = previous
         if result.returncode:
             raise AssertionError(
                 f"{platform} release command failed ({result.returncode}):\n{result.stdout}"

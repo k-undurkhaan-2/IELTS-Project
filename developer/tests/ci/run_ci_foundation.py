@@ -1872,6 +1872,622 @@ _STATIC_MACHINE_REPORT_PRIVACY_ERROR = "static machine report failed evidence pr
 _STATIC_AUTHORIZED_PATH_MARKER = "__CI_STATIC_AUTHORIZED_PATH__"
 
 
+# Issue #126 diagnostic data is never qualification producerObservations.
+ISSUE126_PATHS = (
+    "developer/tests/ci/run_ci_foundation.py",
+    "developer/tests/ci/test_standalone_packaging.py",
+    ".github/workflows/issue126-bounded-diagnostic.yml",
+    "developer/tests/ci/test_ci_foundation.py",
+)
+ISSUE126_PARENT = "78326b918751ad950d8336688ef85738552e1823"
+ISSUE126_SIDECAR_MAX = 65_536
+ISSUE126_RECORD_MAX = 2_048
+ISSUE126_RECORD_COUNT = 32
+ISSUE126_PLAN_MAX = 1_048_576
+ISSUE126_BUNDLE_MAX = 1_310_720
+_ISSUE126_SCHEMA_SEGMENTS = frozenset({
+    "schemaVersion", "documentKind", "invocationId", "commandPlanDigest",
+    "commandResults", "observations", "argv", "resolvedExecutablePath",
+    "name", "status", "detail", "reason", "error", "stdout", "stderr",
+    "exitCode", "executed", "results", "checks", "files", "path", "message",
+    "KEY_SLOT", "UNKNOWN_KEY", "INDEX_OUT_OF_BOUND", "DEPTH_LIMIT",
+})
+_ISSUE126_REASONS = frozenset({
+    "NONE", "TEXT_LENGTH", "UTF8_OR_TEXT_BUDGET", "UTF8_ENCODING",
+    "C1_CONTROL", "UNCONDITIONAL_PRIVACY_COMPOUND", "EXECUTABLE_PATTERN",
+    "PATH_TEXT_PREDICATE", "DEPTH_OR_ITEM_BUDGET", "NONFINITE_FLOAT",
+    "MAPPING_BUDGET", "KEY_TYPE_OR_PRIVACY", "CHILD_FALSE_PROPAGATION",
+    "LIST_BUDGET_OR_CHILD", "UNSUPPORTED_TYPE",
+})
+_ISSUE126_F03_ENUMS = frozenset({
+    "F03", "NOT_STARTED", "TEMP_ROOT", "TOOLS", "COPY", "GIT", "ZIP_SHIM",
+    "MANIFEST", "DEFAULT_RELEASE", "SOURCE_HASHES", "EXTRACT", "READY",
+    "TEST_METHODS", "TEARDOWN", "IN_PROGRESS", "COMPLETE", "EXCEPTION",
+    "NOT_OBSERVED", "NO_COMPLETED_PROCESS", "COMPLETED_PROCESS",
+    "EXIT_ZERO_REQUIRED", "CALLER_INTERPRETED_PROBE", "windows", "unix",
+    "NONE", "NODE_REQUIREMENT", "ZIP_REQUIREMENT", "ZIPINFO_REQUIREMENT",
+    "BUNDLE_INPUT_MISSING", "STAGING_RESULT_INVALID", "CLEANUP_PATH_REFUSAL",
+    "ARCHIVE_DUPLICATE", "ARCHIVE_PATH_REJECTION", "INTERNAL_OPERATION_UNOBSERVED",
+    "UNIX_RELEASE_SUBPROCESS_RETURN", "WINDOWS_RELEASE_SUBPROCESS_RETURN",
+    "INSUFFICIENT_PRIVACY_ADMISSIBLE_DIAGNOSTICS", "REPLACEMENT_DECODED_COMBINED",
+    "SOURCE_BOUND_FIXED_MESSAGE", "RETURN_ONLY", "NOT_INFERRED",
+    "BOTH_MESSAGES_ORDER_OBSERVED", "CLEANUP_MESSAGE_OBSERVED",
+    "CATALOGUE_NOT_DISPATCH", "GENERATED_ZIP_SHIM_NOT_DISPATCH_PROOF",
+})
+_ISSUE126_F03_KEYS = frozenset({
+    "kind", "fixtureStage", "fixtureOutcome", "testMethodsBegan", "nestedResult",
+    "nestedPlatform", "nestedReturn", "operationExpectation", "failureCategory",
+    "categoryBasis", "streamKind", "cleanupObservation", "innerOperation",
+    "utilityIdentity", "observedCalls", "diagnosticValid",
+})
+
+
+def issue126_record_is_safe(record: Any) -> bool:
+    """Closed, primitive-only record schema, followed by original privacy rules."""
+    try:
+        if type(record) is not dict:
+            return False
+        if record.get("kind") == "F02":
+            if set(record) != {"kind", "stage", "preflight", "scoped", "outcome",
+                               "cause", "location", "keySlot", "falsePropagation",
+                               "pathException", "pathMask", "executableScope"}:
+                return False
+            if record["stage"] not in {"RAW_REPORT_ADMISSION", "CANONICAL_REPORT_ADMISSION"}:
+                return False
+            if any(record[k] not in {"TRUE", "FALSE", "NOT_REACHED", "NOT_EVALUATED"}
+                   for k in ("preflight", "scoped", "outcome")):
+                return False
+            if record["cause"] not in _ISSUE126_REASONS:
+                return False
+            if any(record[k] not in {"NOT_EVALUATED", "TRUE", "FALSE_CONTINUE", "APPLIED"}
+                   for k in ("pathException", "pathMask", "executableScope")):
+                return False
+            location = record["location"]
+            if type(location) is not list or len(location) > 20:
+                return False
+            if any(not ((type(x) is int and 0 <= x < 20_000)
+                        or (type(x) is str and x in _ISSUE126_SCHEMA_SEGMENTS)) for x in location):
+                return False
+            if type(record["keySlot"]) is not int or not -1 <= record["keySlot"] < 20_000:
+                return False
+            if type(record["falsePropagation"]) is not bool:
+                return False
+        elif record.get("kind") == "F03":
+            if set(record) != _ISSUE126_F03_KEYS:
+                return False
+            for key, value in record.items():
+                if key in {"testMethodsBegan", "diagnosticValid"}:
+                    if type(value) is not bool:
+                        return False
+                elif key == "nestedReturn":
+                    if value is not None and (type(value) is not int or not -(2**31) <= value < 2**32):
+                        return False
+                elif key == "observedCalls":
+                    if type(value) is not int or not 0 <= value < 20_000:
+                        return False
+                elif type(value) is not str or value not in _ISSUE126_F03_ENUMS:
+                    return False
+        else:
+            return False
+        return (_evidence_publication_json_is_safe(record)
+                and len(_json_bytes(record)) <= ISSUE126_RECORD_MAX)
+    except Exception:
+        return False
+
+
+class _Issue126PrivacyProbe:
+    """Observe original evaluations; never retain a report, value, key or frame."""
+
+    def __init__(self, stage: str) -> None:
+        self.valid = True
+        self.record = {"kind": "F02", "stage": stage, "preflight": "NOT_REACHED",
+                       "scoped": "NOT_EVALUATED", "outcome": "NOT_REACHED",
+                       "cause": "NONE", "location": [], "keySlot": -1,
+                       "falsePropagation": False, "pathException": "NOT_EVALUATED",
+                       "pathMask": "NOT_EVALUATED", "executableScope": "NOT_EVALUATED"}
+        self.text_context = {key: "NOT_EVALUATED" for key in
+                             ("pathException", "pathMask", "executableScope")}
+
+    def note(self, key: str, value: str) -> None:
+        try:
+            self.record[key] = value
+        except Exception:
+            self.valid = False
+
+    def text(self, key: str | None = None, value: str = "NOT_EVALUATED") -> None:
+        try:
+            if key is None:
+                self.text_context = {k: "NOT_EVALUATED" for k in self.text_context}
+            else:
+                self.text_context[key] = value
+        except Exception:
+            self.valid = False
+
+    def reject(self, reason: str, location: tuple[str | int, ...], slot: int = -1) -> None:
+        try:
+            if self.record["cause"] != "NONE":
+                self.record["falsePropagation"] = True
+                return
+            safe_location: list[str | int] = []
+            for segment in location[:20]:
+                if type(segment) is int:
+                    safe_location.append(segment if 0 <= segment < 20_000 else "INDEX_OUT_OF_BOUND")
+                elif type(segment) is str and segment in _ISSUE126_SCHEMA_SEGMENTS:
+                    safe_location.append(segment)
+                else:
+                    safe_location.append("UNKNOWN_KEY")
+                    break  # Never retain descendants of an unknown schema location.
+            if len(location) > 20:
+                safe_location[-1:] = ["DEPTH_LIMIT"]
+            self.record.update(cause=reason, location=safe_location,
+                               keySlot=slot if 0 <= slot < 20_000 else -1,
+                               **self.text_context)
+        except Exception:
+            self.valid = False
+
+
+def _issue126_probe(runner: Any, stage: str) -> _Issue126PrivacyProbe | None:
+    try:
+        journal = getattr(runner, "issue126_diagnostic", None)
+        if journal is not None:
+            if len(journal.probes) >= 2:
+                journal.valid = False
+                return None
+            probe = _Issue126PrivacyProbe(stage)
+            journal.probes.append(probe)
+            return probe
+    except Exception:
+        pass
+    return None
+
+
+def _issue126_native_subject(source: Mapping[str, str]) -> bool:
+    return all(source.get(k) == v for k, v in {
+        "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "k-undurkhaan-2/IELTS-Project",
+        "GITHUB_REF": "refs/heads/codex/issue126-bounded-diagnostic",
+        "GITHUB_EVENT_NAME": "push", "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_JOB": "windows-compatibility-producer",
+        "GITHUB_WORKFLOW_REF": "k-undurkhaan-2/IELTS-Project/.github/workflows/issue126-bounded-diagnostic.yml@refs/heads/codex/issue126-bounded-diagnostic",
+        "RUNNER_OS": "Windows",
+    }.items())
+
+
+def _issue126_directory(path: Path) -> Path:
+    metadata = path.lstat()
+    if not stat.S_ISDIR(metadata.st_mode) or stat.S_ISLNK(metadata.st_mode) or _is_reparse_point(metadata):
+        raise ValueError("diagnostic directory admission failed")
+    if path.resolve(strict=True) != path.absolute():
+        raise ValueError("diagnostic directory alias rejected")
+    return path
+
+
+def _issue126_root() -> Path:
+    temporary = Path(os.environ["RUNNER_TEMP"])
+    if not temporary.is_absolute():
+        raise ValueError("diagnostic temporary authority is not absolute")
+    _issue126_directory(temporary)
+    root = _issue126_directory(temporary / "issue126-diagnostic")
+    if _path_is_within(root, REPO_ROOT.resolve(strict=True)):
+        raise ValueError("diagnostic output overlaps source authority")
+    return root
+
+
+def _issue126_read(path: Path, cap: int) -> bytes:
+    def identity(metadata: os.stat_result) -> dict[str, Any]:
+        if (not stat.S_ISREG(metadata.st_mode) or stat.S_ISLNK(metadata.st_mode)
+                or _is_reparse_point(metadata) or metadata.st_nlink != 1
+                or not 0 <= metadata.st_size <= cap):
+            raise ValueError("diagnostic file admission failed")
+        value = _stable_file_identity(metadata)
+        value.update(size=metadata.st_size, links=metadata.st_nlink,
+                     mode=metadata.st_mode, attributes=getattr(metadata, "st_file_attributes", 0))
+        if os.name == "nt":
+            birth = getattr(metadata, "st_birthtime_ns", None)
+            if type(birth) is not int or birth < 0:
+                raise ValueError("diagnostic Windows creation identity unavailable")
+            value["birthTimeNs"] = str(birth)
+        return value
+
+    def same_file(path_stat: os.stat_result, opened_stat: os.stat_result) -> bool:
+        left, right = identity(path_stat), identity(opened_stat)
+        # Path stat can infer executable permission from the filename on Windows;
+        # cross-API identity uses file type. Same-API checks retain the full mode.
+        left["mode"], right["mode"] = stat.S_IFMT(path_stat.st_mode), stat.S_IFMT(opened_stat.st_mode)
+        if (os.name == "nt" and path_stat.st_ctime_ns == path_stat.st_birthtime_ns):
+            # CPython 3.12.10 lstat exposes creation time here while fstat can
+            # expose change time. Only this identified representation is bridged.
+            # Both original ctimes remain mandatory in same-API comparisons below.
+            left["creationOrChangeTimeNs"] = left["birthTimeNs"]
+            right["creationOrChangeTimeNs"] = right["birthTimeNs"]
+        return left == right
+
+    metadata = path.lstat()
+    before = identity(metadata)
+    if path.resolve(strict=True) != path.absolute():
+        raise ValueError("diagnostic file alias rejected")
+    with path.open("rb") as handle:
+        opened = os.fstat(handle.fileno())
+        opened_before = identity(opened)
+        if not same_file(metadata, opened):
+            raise ValueError("diagnostic file changed before read")
+        data = handle.read(cap + 1)
+        opened_after = os.fstat(handle.fileno())
+        path_after = path.lstat()
+        if (len(data) != metadata.st_size
+                or identity(opened_after) != opened_before
+                or identity(path_after) != before
+                or not same_file(path_after, opened_after)
+                or path.resolve(strict=True) != path.absolute()):
+            raise ValueError("diagnostic file changed during read")
+    return data
+
+
+def _issue126_write(root: Path, name: str, value: Any, cap: int) -> None:
+    # Every plaintext sink, including the encryption input, is screened here.
+    if name not in {"diagnostics.json", "plan.json", "environment.json", "bundle.json", "public.json"}:
+        raise ValueError("diagnostic sink is outside the fixed inventory")
+    _issue126_directory(root)
+    if not _issue126_document_is_safe(name, value):
+        raise ValueError("diagnostic privacy admission failed")
+    data = _json_bytes(value)
+    if len(data) > cap:
+        raise ValueError("diagnostic byte limit exceeded")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(root / name, flags, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode) or os.fstat(fd).st_nlink != 1:
+            raise ValueError("diagnostic sink is not exclusive")
+        with os.fdopen(fd, "wb", closefd=False) as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    finally:
+        os.close(fd)
+
+
+def _issue126_collect_f03(capture: Any, snapshot: Path) -> None:
+    if capture.command_id != "standalone-packaging":
+        return
+    try:
+        data = _issue126_read(snapshot / ".issue126-f03.json", ISSUE126_SIDECAR_MAX)
+        document = strict_json_loads(data.decode("utf-8"), label="Issue126 F03")
+        if (type(document) is not dict or set(document) != {"schemaVersion", "records"}
+                or type(document["schemaVersion"]) is not int or document["schemaVersion"] != 1
+                or type(document["records"]) is not list or not 1 <= len(document["records"]) <= 25
+                or not all(issue126_record_is_safe(r) and r["kind"] == "F03"
+                           and r["diagnosticValid"] for r in document["records"])):
+            raise ValueError("F03 schema rejected")
+        capture.issue126_f03 = document["records"]
+    except Exception:
+        capture.issue126_f03 = None
+
+
+class _Issue126Journal:
+    def __init__(self) -> None:
+        self.probes: list[_Issue126PrivacyProbe] = []
+        self.valid = True
+
+    def finish(self, runner: Any, summary: Any) -> None:
+        # Failure leaves no complete bundle. Never alter the original return.
+        if not _issue126_native_subject(runner.source_environment) or type(summary) is not dict:
+            return
+        records = [probe.record for probe in self.probes]
+        captures = []
+        for capture in runner.captures:
+            if capture.command_id not in {"static-suite", "standalone-packaging"}:
+                continue
+            original = next((r for r in runner.command_results if r["commandId"] == capture.command_id), None)
+            if original is None:
+                raise ValueError("original capture binding unavailable")
+            fields = ("commandId", "ordinal", "exitCode", "executed", "containment",
+                      "processTreeStatus", "stdoutBytesObserved", "stderrBytesObserved",
+                      "stdoutSha256", "stderrSha256", "outputLimitStatus", "timeoutStatus",
+                      "resolvedExecutableSha256", "resolvedExecutableSize")
+            captures.append({key: original[key] for key in fields})
+            if capture.command_id == "standalone-packaging":
+                record = getattr(capture, "issue126_f03", None)
+                if record is None:
+                    raise ValueError("required F03 handoff unavailable")
+                records.extend(record)
+        if (not self.valid or len(records) > ISSUE126_RECORD_COUNT or not all(issue126_record_is_safe(r) for r in records)
+                or len(self.probes) != 2 or not all(p.valid for p in self.probes) or len(captures) != 2):
+            raise ValueError("diagnostic record completeness failed")
+        binding_fields = ("runId", "runAttempt", "repository", "eventName", "producerJobId",
+                          "producerInvocationId", "checkoutCommit", "checkoutTree", "commandPlanDigest")
+        binding = {key: runner.execution_binding[key] for key in binding_fields}
+        plan = []
+        for spec in runner.command_plan:
+            if set(spec) != _DIAGNOSTIC_AUTHORITY_FIELDS:
+                raise ValueError("source plan shape is not admitted")
+            plan.append({"ordinal": spec["ordinal"], "commandClass": spec["commandClass"],
+                         "sourceCommandIdentitySha256": hashlib.sha256(_canonical_frame(spec)).hexdigest()})
+        root = _issue126_root()
+        _issue126_write(root, "plan.json", {"commandPlanDigest": runner.command_plan_digest,
+                         "orderedSourceCommands": plan}, ISSUE126_PLAN_MAX)
+        sidecar = {"schemaVersion": 1, "qualificationAuthority": "NONE", "binding": binding,
+                   "historicalParent": ISSUE126_PARENT, "records": records, "captures": captures,
+                   "originalStatus": summary["status"],
+                   "runtimeClosureDigest": runner.runtime_closure_digest,
+                   "dependencyClosureDigest": runner.dependency_closure_digest,
+                   "limits": {"sidecarBytes": ISSUE126_SIDECAR_MAX, "records": ISSUE126_RECORD_COUNT,
+                              "recordBytes": ISSUE126_RECORD_MAX, "schemaDepth": 20, "indexExclusive": 20_000,
+                              "jobMinutes": 45, "nestedReleaseSeconds": 240},
+                   "coverage": "SOURCE_BOUND_F02_AND_F03_ONLY",
+                   "instrumentationEffects": "NOT_MEASURED_IN_HOSTED_RUN_STAGE_C_REQUIRED",
+                   "utilityDispatch": "INTERNAL_OPERATION_UNOBSERVED"}
+        _issue126_write(root, "diagnostics.json", sidecar, ISSUE126_SIDECAR_MAX)
+
+
+def _issue126_finish(runner: Any, summary: Any) -> None:
+    try:
+        journal = getattr(runner, "issue126_diagnostic", None)
+        if journal is not None:
+            journal.finish(runner, summary)
+    except Exception:
+        # Missing/partial handoff fails the independent export gate closed.
+        # No exception text, report, stderr or other private content is emitted.
+        pass
+
+
+ISSUE126_RECIPIENT_SHA256 = "97e768a9fadbd4c8d97d5936060f66c35df7d9162720e9c5342c4cfe5f2707b6"
+ISSUE126_AGE_SHA256 = "9524968f96e3295ff5366c722aa60270e6833f3e4f6886660558fba34fc377a7"
+_ISSUE126_TOOLS = frozenset({"python", "node", "npm", "git", "bash", "powershell"})
+_ISSUE126_DIFFERENCES = frozenset({"DIAGNOSTIC_SOURCE", "HOSTED_IMAGE", "FRESH_EXECUTION_BINDINGS"})
+
+
+def _issue126_shape(value: Any, schema: Any) -> bool:
+    if type(schema) is dict:
+        return (type(value) is dict and set(value) == set(schema)
+                and all(_issue126_shape(value[k], s) for k, s in schema.items()))
+    if schema is bool:
+        return type(value) is bool
+    if schema == "record":
+        return issue126_record_is_safe(value)
+    kind, *parameters = schema
+    if kind == "enum":
+        return type(value) is str and value in parameters[0]
+    if kind == "hex":
+        return type(value) is str and re.fullmatch(r"[0-9a-f]{%d}" % parameters[0], value) is not None
+    if kind == "digits":
+        return type(value) is str and re.fullmatch(parameters[0], value) is not None
+    if kind == "int":
+        return type(value) is int and parameters[0] <= value <= parameters[1]
+    if kind == "optional":
+        return value is None or _issue126_shape(value, parameters[0])
+    if kind == "list":
+        return (type(value) is list and parameters[0] <= len(value) <= parameters[1]
+                and all(_issue126_shape(v, parameters[2]) for v in value))
+    return False
+
+
+def _issue126_schemas() -> dict[str, Any]:
+    sha, commit = ("hex", 64), ("hex", 40)
+    size = ("int", 0, 2**40)
+    identity = {"bytes": size, "sha256": sha}
+    binding = {"runId": ("digits", r"[1-9][0-9]{0,19}"), "runAttempt": ("enum", {"1"}),
+               "repository": ("enum", {"k-undurkhaan-2/IELTS-Project"}), "eventName": ("enum", {"push"}),
+               "producerJobId": ("enum", {"windows-compatibility-producer"}),
+               "producerInvocationId": sha, "checkoutCommit": commit, "checkoutTree": commit,
+               "commandPlanDigest": sha}
+    capture = {"commandId": ("enum", {"static-suite", "standalone-packaging"}),
+               "ordinal": ("int", 0, 4096), "exitCode": ("optional", ("int", -(2**31), 2**32 - 1)),
+               "executed": bool, "containment": ("enum", {"windows-job-object", "not-started"}),
+               "processTreeStatus": ("enum", {"contained-clean", "cleanup-failed", "setup-failed", "not-started"}),
+               "stdoutBytesObserved": size, "stderrBytesObserved": size, "stdoutSha256": sha, "stderrSha256": sha,
+               "outputLimitStatus": ("enum", {"within-limit", "OUTPUT-LIMIT-EXCEEDED"}),
+               "timeoutStatus": ("enum", {"within-limit", "TIMED-OUT"}),
+               "resolvedExecutableSha256": sha, "resolvedExecutableSize": size}
+    plan = {"commandPlanDigest": sha, "orderedSourceCommands": ("list", 1, 4096,
+            {"ordinal": ("int", 0, 4096), "commandClass": ("enum", _REPLAY_DIAGNOSTIC_COMMAND_CLASSES),
+             "sourceCommandIdentitySha256": sha})}
+    environment = {"schemaVersion": ("int", 1, 1), "admission": ("enum", {"ACCEPTED"}),
+                   "subjectCommit": commit, "subjectTree": commit, "workflowBlob": commit,
+                   "sourceFiles": {p: identity for p in ISSUE126_PATHS},
+                   "tools": {role: identity for role in _ISSUE126_TOOLS},
+                   "utilityObservation": ("enum", {"CATALOGUE_NOT_DISPATCH"}),
+                   "imageVersion": ("digits", r"[0-9.]{1,40}"), "osVersion": ("digits", r"[0-9.]{1,40}"),
+                   "acceptedDifferences": ("list", 3, 3, ("enum", _ISSUE126_DIFFERENCES)),
+                   "runtimeClosureDigest": sha, "dependencyClosureDigest": sha,
+                   "acceptanceContractSha256": sha}
+    diagnostic = {"schemaVersion": ("int", 1, 1), "qualificationAuthority": ("enum", {"NONE"}),
+                  "binding": binding, "historicalParent": ("enum", {ISSUE126_PARENT}),
+                  "records": ("list", 3, ISSUE126_RECORD_COUNT, "record"),
+                  "captures": ("list", 2, 2, capture), "originalStatus": ("enum", {"PASS", "FAIL"}),
+                  "runtimeClosureDigest": sha, "dependencyClosureDigest": sha,
+                  "limits": {"sidecarBytes": ("int", 65536, 65536), "records": ("int", 32, 32),
+                             "recordBytes": ("int", 2048, 2048), "schemaDepth": ("int", 20, 20),
+                             "indexExclusive": ("int", 20000, 20000), "jobMinutes": ("int", 45, 45),
+                             "nestedReleaseSeconds": ("int", 240, 240)},
+                  "coverage": ("enum", {"SOURCE_BOUND_F02_AND_F03_ONLY"}),
+                  "instrumentationEffects": ("enum", {"NOT_MEASURED_IN_HOSTED_RUN_STAGE_C_REQUIRED"}),
+                  "utilityDispatch": ("enum", {"INTERNAL_OPERATION_UNOBSERVED"})}
+    members = {"diagnostics.json": diagnostic, "plan.json": plan, "environment.json": environment}
+    bundle = {"schemaVersion": ("int", 1, 1), "members": members,
+              "memberIdentities": {k: identity for k in members},
+              "producerStepOutcome": ("enum", {"success", "failure"}),
+              "subjectRelationship": ("enum", {"INSTRUMENTED_DERIVATIVE_NOT_HISTORICAL_REPLAY"})}
+    public = {"schemaVersion": ("int", 1, 1), "repository": binding["repository"],
+              "runId": binding["runId"], "runAttempt": binding["runAttempt"],
+              "jobId": binding["producerJobId"], "subjectCommit": commit,
+              "artifactName": ("digits", r"issue126-encrypted-diagnostic-[1-9][0-9]{0,19}-1"),
+              "ciphertext": identity, "recipientSha256": ("enum", {ISSUE126_RECIPIENT_SHA256}),
+              "ageExecutableSha256": ("enum", {ISSUE126_AGE_SHA256}),
+              "ageVersion": ("enum", {"v1.4.0"}), "qualificationAuthority": ("enum", {"NONE"})}
+    return {**members, "bundle.json": bundle, "public.json": public}
+
+
+def _issue126_document_is_safe(name: str, value: Any) -> bool:
+    try:
+        return (_issue126_shape(value, _issue126_schemas()[name])
+                and _evidence_publication_json_is_safe(value))
+    except Exception:
+        return False
+
+
+def _issue126_identity(path: Path, cap: int) -> dict[str, Any]:
+    data = _issue126_read(path, cap)
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def _issue126_git(git: str, arguments: list[str]) -> str:
+    result = subprocess.run([git, *arguments], cwd=REPO_ROOT, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, timeout=30, check=False)
+    if result.returncode != 0 or len(result.stdout) > 65536:
+        raise ValueError("diagnostic source admission failed")
+    return result.stdout.decode("utf-8", errors="strict").rstrip("\r\n")
+
+
+def _issue126_subject(git: str) -> dict[str, Any]:
+    if not _issue126_native_subject(os.environ) or os.environ.get("GITHUB_REPOSITORY_ID") != "1291380282":
+        raise ValueError("native diagnostic subject rejected")
+    event = strict_json_loads(_issue126_read(Path(os.environ["GITHUB_EVENT_PATH"]), 8_388_608).decode("utf-8"),
+                              label="native push event")
+    sha = os.environ.get("GITHUB_SHA", "")
+    if (re.fullmatch(r"[0-9a-f]{40}", sha) is None or event.get("created") is not True
+            or event.get("deleted") is not False or event.get("after") != sha
+            or event.get("ref") != os.environ["GITHUB_REF"]
+            or event.get("repository", {}).get("id") != 1291380282
+            or os.environ.get("GITHUB_WORKFLOW_SHA") != sha
+            or _issue126_git(git, ["rev-parse", "HEAD"]) != sha
+            or _issue126_git(git, ["show", "-s", "--format=%P", "HEAD"]) != ISSUE126_PARENT):
+        raise ValueError("diagnostic event or exact parent rejected")
+    expected = sorted(["M\t" + p for p in (*ISSUE126_PATHS[:2], ISSUE126_PATHS[3])]
+                      + ["A\t" + ISSUE126_PATHS[2]])
+    if sorted(_issue126_git(git, ["diff", "--no-renames", "--name-status", ISSUE126_PARENT, "HEAD"]).splitlines()) != expected:
+        raise ValueError("diagnostic four-path boundary rejected")
+    if (_issue126_git(git, ["diff", "--no-ext-diff", "--name-only", "HEAD"])
+            or _issue126_git(git, ["ls-files", "--others", "--exclude-standard"])):
+        raise ValueError("diagnostic checkout drift rejected")
+    for relative in ISSUE126_PATHS:
+        if (_issue126_git(git, ["hash-object", "--no-filters", "--", relative])
+                != _issue126_git(git, ["rev-parse", "HEAD:" + relative])):
+            raise ValueError("diagnostic source bytes differ from the event tree")
+    parent = _issue126_git(git, ["cat-file", "-p", ISSUE126_PARENT]).split("\n\n", 1)[0].splitlines()
+    if [line for line in parent if line.startswith(("tree ", "parent "))] != [
+            "tree 2a6642aa549d3fcc89559346ec0ebbeb3a05fc11",
+            "parent a459e9114c72d4a768846ab62f5a2d166815dfc2",
+            "parent c63857656d7dc352308c5029c7c7b894971f249d"]:
+        raise ValueError("historical relationship rejected")
+    return {"subjectCommit": sha, "subjectTree": _issue126_git(git, ["rev-parse", "HEAD^{tree}"]),
+            "workflowBlob": _issue126_git(git, ["rev-parse", "HEAD:" + ISSUE126_PATHS[2]]),
+            "sourceFiles": {p: _issue126_identity(REPO_ROOT / p, 2_097_152) for p in ISSUE126_PATHS}}
+
+
+def issue126_admit(contract: Any) -> None:
+    """Launcher-only conditional admission. Unbound Stage C/D inputs stop here."""
+    identity = {"bytes": ("int", 1, 2**30), "sha256": ("hex", 64)}
+    contract_schema = {"state": ("enum", {"ACCEPTED"}),
+                       "tools": {role: identity for role in _ISSUE126_TOOLS},
+                       "imageVersion": ("digits", r"[0-9.]{1,40}"), "osVersion": ("digits", r"[0-9.]{1,40}"),
+                       "dependencyClosureDigest": ("hex", 64),
+                       "acceptedDifferences": ("list", 3, 3, ("enum", _ISSUE126_DIFFERENCES))}
+    if (not _issue126_shape(contract, contract_schema) or not _evidence_publication_json_is_safe(contract)
+            or set(contract["acceptedDifferences"]) != _ISSUE126_DIFFERENCES):
+        raise ValueError("Stage C/D exact environment acceptance is unbound")
+    tools, errors = resolve_trusted_tools(_ISSUE126_TOOLS, source_environment=os.environ)
+    if errors or set(tools) != _ISSUE126_TOOLS or Path(tools["python"]).resolve() != Path(sys.executable).resolve():
+        raise ValueError("diagnostic tool authority rejected")
+    identities = {role: _issue126_identity(Path(tools[role]), 2**30) for role in _ISSUE126_TOOLS}
+    image_version, os_version = os.environ.get("ImageVersion", ""), platform.version()
+    if (identities != contract["tools"] or image_version != contract["imageVersion"]
+            or os_version != contract["osVersion"]):
+        raise ValueError("diagnostic environment constraints rejected")
+    subject = _issue126_subject(tools["git"])
+    environment = child_process_environment(tools, source_environment=os.environ)
+    closure = RuntimeDependencyClosure.build("all", tools, environment, source_environment=os.environ)
+    try:
+        if (platform.python_version() != "3.12.10" or platform.python_implementation() != "CPython"
+                or closure.document["nodeExecutable"]["version"] != "v24.20.0"
+                or closure.document["npmEntrypoint"]["version"] != "11.19.0"
+                or closure.dependency_digest != contract["dependencyClosureDigest"]):
+            raise ValueError("diagnostic runtime/dependency constraints rejected")
+        document = {"schemaVersion": 1, "admission": "ACCEPTED", **subject, "tools": identities,
+                    "utilityObservation": "CATALOGUE_NOT_DISPATCH", "imageVersion": image_version,
+                    "osVersion": os_version, "acceptedDifferences": contract["acceptedDifferences"],
+                    "runtimeClosureDigest": closure.runtime_digest, "dependencyClosureDigest": closure.dependency_digest,
+                    "acceptanceContractSha256": hashlib.sha256(_json_bytes(contract)).hexdigest()}
+        _issue126_write(_issue126_root(), "environment.json", document, ISSUE126_SIDECAR_MAX)
+    finally:
+        closure.close()
+
+
+def issue126_prepare_bundle(producer_outcome: str) -> None:
+    root = _issue126_root()
+    if not _issue126_native_subject(os.environ):
+        raise ValueError("diagnostic export subject rejected")
+    members, identities = {}, {}
+    for name, cap in (("diagnostics.json", ISSUE126_SIDECAR_MAX), ("plan.json", ISSUE126_PLAN_MAX),
+                      ("environment.json", ISSUE126_SIDECAR_MAX)):
+        data = _issue126_read(root / name, cap)
+        value = strict_json_loads(data.decode("utf-8"), label="screened diagnostic member")
+        # No unknown/rejected member is hashed or admitted to the bundle.
+        if not _issue126_document_is_safe(name, value) or data != _json_bytes(value):
+            raise ValueError("diagnostic member rejected")
+        members[name] = value
+        identities[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    diagnostic, environment, plan = (members[n] for n in ("diagnostics.json", "environment.json", "plan.json"))
+    binding = diagnostic["binding"]
+    if (binding["checkoutCommit"] != environment["subjectCommit"] or binding["checkoutCommit"] != os.environ["GITHUB_SHA"]
+            or binding["checkoutTree"] != environment["subjectTree"] or binding["runId"] != os.environ["GITHUB_RUN_ID"]
+            or binding["commandPlanDigest"] != plan["commandPlanDigest"]
+            or any(diagnostic[k] != environment[k] for k in ("runtimeClosureDigest", "dependencyClosureDigest"))
+            or {r["stage"] for r in diagnostic["records"] if r["kind"] == "F02"}
+               != {"RAW_REPORT_ADMISSION", "CANONICAL_REPORT_ADMISSION"}
+            or not any(r["kind"] == "F03" and r["diagnosticValid"] for r in diagnostic["records"])
+            or {r["commandId"] for r in diagnostic["captures"]} != {"static-suite", "standalone-packaging"}
+            or [r["ordinal"] for r in plan["orderedSourceCommands"]] != list(range(len(plan["orderedSourceCommands"])))):
+        raise ValueError("diagnostic member binding rejected")
+    tools, errors = resolve_trusted_tools(_ISSUE126_TOOLS, source_environment=os.environ)
+    if errors or _issue126_subject(tools["git"]) != {k: environment[k] for k in
+            ("subjectCommit", "subjectTree", "workflowBlob", "sourceFiles")}:
+        raise ValueError("diagnostic post-Producer source identity rejected")
+    if {role: _issue126_identity(Path(tools[role]), 2**30) for role in _ISSUE126_TOOLS} != environment["tools"]:
+        raise ValueError("diagnostic post-Producer tool identity rejected")
+    _issue126_write(root, "bundle.json", {"schemaVersion": 1, "members": members, "memberIdentities": identities,
+                     "producerStepOutcome": producer_outcome,
+                     "subjectRelationship": "INSTRUMENTED_DERIVATIVE_NOT_HISTORICAL_REPLAY"}, ISSUE126_BUNDLE_MAX)
+
+
+def issue126_encrypt() -> None:
+    """Only admitted JSON becomes plaintext encryption input; no raw fallback."""
+    root = _issue126_root()
+    data = _issue126_read(root / "bundle.json", ISSUE126_BUNDLE_MAX)
+    bundle = strict_json_loads(data.decode("utf-8"), label="screened diagnostic bundle")
+    if not _issue126_document_is_safe("bundle.json", bundle) or data != _json_bytes(bundle):
+        raise ValueError("encryption input rejected")
+    for name, member in bundle["members"].items():
+        raw = _json_bytes(member)
+        if bundle["memberIdentities"][name] != {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}:
+            raise ValueError("encryption member identity rejected")
+    recipient = _issue126_read(root / "recipient.txt", 1960)
+    if len(recipient) != 1960 or hashlib.sha256(recipient).hexdigest() != ISSUE126_RECIPIENT_SHA256:
+        raise ValueError("public recipient rejected")
+    age = root / "age" / "age.exe"
+    _issue126_directory(age.parent)
+    if _issue126_identity(age, 7209984) != {"bytes": 7209984, "sha256": ISSUE126_AGE_SHA256}:
+        raise ValueError("Age executable rejected")
+    export = _issue126_directory(root / "export")
+    cipher = export / "diagnostic.age"
+    if list(export.iterdir()):
+        raise ValueError("ciphertext export root must be empty")
+    # Send exactly the bytes admitted above, avoiding a plaintext-file reopen.
+    result = subprocess.run([str(age), "-R", str(root / "recipient.txt"), "-o", str(cipher)],
+                            input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
+    if result.returncode != 0:
+        raise ValueError("Age encryption failed")
+    cipher_identity = _issue126_identity(cipher, ISSUE126_BUNDLE_MAX + 65536)
+    if cipher_identity["bytes"] <= len(data) or not _issue126_read(cipher, ISSUE126_BUNDLE_MAX + 65536).startswith(b"age-encryption.org/v1\n"):
+        raise ValueError("ciphertext identity rejected")
+    binding = bundle["members"]["diagnostics.json"]["binding"]
+    public = {"schemaVersion": 1, "repository": binding["repository"], "runId": binding["runId"],
+              "runAttempt": binding["runAttempt"], "jobId": binding["producerJobId"],
+              "subjectCommit": binding["checkoutCommit"],
+              "artifactName": "issue126-encrypted-diagnostic-" + binding["runId"] + "-1",
+              "ciphertext": cipher_identity, "recipientSha256": ISSUE126_RECIPIENT_SHA256,
+              "ageExecutableSha256": ISSUE126_AGE_SHA256, "ageVersion": "v1.4.0", "qualificationAuthority": "NONE"}
+    _issue126_write(export, "public.json", public, 4096)
+
+
 def _static_evidence_path_text_is_safe(value: str) -> bool:
     """Classify bounded reference starts, not punctuation inside relative paths."""
     if len(value) > MAX_EVIDENCE_STRING_BYTES:
@@ -1997,6 +2613,7 @@ def _evidence_publication_json_is_safe(
     failure_path_prefixes: Mapping[tuple[str | int, ...], str] | None = None,
     scoped_executable_paths: Mapping[tuple[str | int, ...], str] | None = None,
     defer_path_admission: bool = False,
+    _diagnostic: _Issue126PrivacyProbe | None = None,
 ) -> bool:
     """Inspect bounded concrete JSON, including keys, without changing evidence.
 
@@ -2008,23 +2625,31 @@ def _evidence_publication_json_is_safe(
     remaining = MAX_EVIDENCE_COLLECTION_ITEMS
     remaining_text_bytes = MAX_STATIC_MACHINE_STDOUT_BYTES
 
+    def reject(reason: str, location: tuple[str | int, ...], slot: int = -1) -> bool:
+        if _diagnostic is not None:
+            _diagnostic.reject(reason, location, slot)
+        return False
+
     def safe_text(
         text: str, *, authorized_path: bool = False,
         path_authority: "FailurePathAuthority | None" = None, path_prefix: str = "",
         executable_path: str | None = None,
+        location: tuple[str | int, ...] = (), key_slot: int = -1,
     ) -> bool:
         nonlocal remaining_text_bytes
+        if _diagnostic is not None:
+            _diagnostic.text()
         if len(text) > MAX_EVIDENCE_STRING_BYTES:
-            return False
+            return reject("TEXT_LENGTH", location, key_slot)
         try:
             size = len(text.encode("utf-8", errors="strict"))
             remaining_text_bytes -= size
             if size > MAX_EVIDENCE_STRING_BYTES or remaining_text_bytes < 0:
-                return False
+                return reject("UTF8_OR_TEXT_BUDGET", location, key_slot)
         except UnicodeError:
-            return False
+            return reject("UTF8_ENCODING", location, key_slot)
         if any(0x80 <= ord(character) <= 0x9F for character in text):
-            return False
+            return reject("C1_CONTROL", location, key_slot)
         line_view = text.replace("\r\n", "\n")
         privacy_view = line_view.replace("\\", "/")
         # Check original content before masking any authorized path identity.
@@ -2039,9 +2664,11 @@ def _evidence_publication_json_is_safe(
                 privacy_view,
             )
         ):
-            return False
+            return reject("UNCONDITIONAL_PRIVACY_COMPOUND", location, key_slot)
         if authorized_path or defer_path_admission:
             return True
+        if _diagnostic is not None:
+            _diagnostic.text("pathException", "FALSE_CONTINUE")
         inspection_view = text
         if path_authority is not None:
             # This temporary view proves exact existing authority only. It is
@@ -2054,7 +2681,13 @@ def _evidence_publication_json_is_safe(
             )
             for marker, _ in restorations:
                 inspection_view = inspection_view.replace(marker, _STATIC_AUTHORIZED_PATH_MARKER)
+            if _diagnostic is not None:
+                _diagnostic.text("pathMask", "APPLIED")
+        elif _diagnostic is not None:
+            _diagnostic.text("pathMask", "FALSE_CONTINUE")
         if executable_path:
+            if _diagnostic is not None:
+                _diagnostic.text("executableScope", "TRUE")
             # Canonical failure details preserve the trusted executable. Use
             # precisely the same bounded tool patterns as FailurePathAuthority,
             # only in its existing scopes, and never grant a directory prefix.
@@ -2064,10 +2697,15 @@ def _evidence_publication_json_is_safe(
                 try:
                     patterns = _failure_path_patterns(parent, parent, basename)
                 except ValueError:
-                    return False
+                    return reject("EXECUTABLE_PATTERN", location, key_slot)
                 for pattern in patterns:
                     inspection_view = re.sub(pattern.pattern, _STATIC_AUTHORIZED_PATH_MARKER, inspection_view)
-        return _static_evidence_path_text_is_safe(inspection_view)
+        elif _diagnostic is not None:
+            _diagnostic.text("executableScope", "FALSE_CONTINUE")
+        result = _static_evidence_path_text_is_safe(inspection_view)
+        if not result:
+            return reject("PATH_TEXT_PREDICATE", location, key_slot)
+        return result
 
     def inspect(
         item: Any, path: tuple[str | int, ...], depth: int,
@@ -2075,8 +2713,10 @@ def _evidence_publication_json_is_safe(
         executable_path: str | None = None,
     ) -> bool:
         nonlocal remaining
+        if _diagnostic is not None:
+            _diagnostic.text()
         if depth > MAX_EVIDENCE_JSON_DEPTH or remaining <= 0:
-            return False
+            return reject("DEPTH_OR_ITEM_BUDGET", path)
         remaining -= 1
         if failure_path_authorities is not None:
             path_authority = failure_path_authorities.get(path, path_authority)
@@ -2089,34 +2729,40 @@ def _evidence_publication_json_is_safe(
                 and item == authorized_path_values[path]
             ), path_authority=path_authority, path_prefix=(
                 failure_path_prefixes.get(path, "") if failure_path_prefixes else ""
-            ), executable_path=executable_path)
+            ), executable_path=executable_path, location=path)
         if item is None or type(item) in (bool, int):
             return True
         if type(item) is float:
-            return math.isfinite(item)
+            result = math.isfinite(item)
+            return result if result else reject("NONFINITE_FLOAT", path)
         if type(item) is dict:
             # Keys are not canonicalized by the failure-path contract, so they
             # receive no path exception. Charge keys and values to one budget.
             if len(item) > remaining // 2:
-                return False
-            for key, child in item.items():
+                return reject("MAPPING_BUDGET", path)
+            for slot, (key, child) in enumerate(item.items()):
                 remaining -= 1
-                if type(key) is not str or not safe_text(key):
-                    return False
+                if _diagnostic is not None:
+                    _diagnostic.text()
+                if type(key) is not str or not safe_text(key, location=(*path, "KEY_SLOT"), key_slot=slot):
+                    return reject("KEY_TYPE_OR_PRIVACY", (*path, "KEY_SLOT"), slot)
                 if not inspect(child, (*path, key), depth + 1, path_authority, executable_path):
-                    return False
+                    return reject("CHILD_FALSE_PROPAGATION", path)
             return True
         if type(item) is list:
-            return len(item) <= remaining and all(
+            result = len(item) <= remaining and all(
                 inspect(child, (*path, index), depth + 1, path_authority, executable_path)
                 for index, child in enumerate(item)
             )
-        return False
+            return result if result else reject("LIST_BUDGET_OR_CHILD", path)
+        return reject("UNSUPPORTED_TYPE", path)
 
     return inspect(value, (), 0)
 
 
-def _static_machine_report_evidence_is_safe(report: Any, executable_path: Any) -> bool:
+def _static_machine_report_evidence_is_safe(
+    report: Any, executable_path: Any, *, _diagnostic: _Issue126PrivacyProbe | None = None,
+) -> bool:
     # The static registry has exactly one nested command. Its two absolute
     # executable fields must still match the independently checked parent plan.
     paths = ({
@@ -2124,7 +2770,12 @@ def _static_machine_report_evidence_is_safe(report: Any, executable_path: Any) -
         ("commandResults", 0, "resolvedExecutablePath"): executable_path,
     } if type(executable_path) is str else {})
     # Prove structure and unconditional privacy before inspecting scope details.
-    if not _evidence_publication_json_is_safe(report, defer_path_admission=True):
+    preflight = _evidence_publication_json_is_safe(report, defer_path_admission=True, _diagnostic=_diagnostic)
+    if _diagnostic is not None:
+        _diagnostic.note("preflight", "TRUE" if preflight else "FALSE")
+    if not preflight:
+        if _diagnostic is not None:
+            _diagnostic.note("outcome", "FALSE")
         return False
     executables = {}
     if type(executable_path) is str and type(report) is dict:
@@ -2136,16 +2787,26 @@ def _static_machine_report_evidence_is_safe(report: Any, executable_path: Any) -
             if ((scope in R11_KNOWN_DEBT_FAILURE_TARGETS and scope not in R03_FAILURE_TARGETS)
                     or _static_result_has_failure_path_authority(result)):
                 executables[("observations", index)] = executable_path
-    return _evidence_publication_json_is_safe(report, authorized_path_values=paths,
-                                             scoped_executable_paths=executables)
+    scoped = _evidence_publication_json_is_safe(report, authorized_path_values=paths,
+                                               scoped_executable_paths=executables, _diagnostic=_diagnostic)
+    if _diagnostic is not None:
+        _diagnostic.note("scoped", "TRUE" if scoped else "FALSE")
+        _diagnostic.note("outcome", "TRUE" if scoped else "FALSE")
+    return scoped
 
 
 def _raw_static_machine_report_evidence_is_safe(
     report: Any, executable_path: Any, authority: Any,
+    *, _diagnostic: _Issue126PrivacyProbe | None = None,
 ) -> bool:
     # Bound the original structure before scope selection can inspect nested
     # release details. This pass alone never authorizes a path or retention.
-    if not _evidence_publication_json_is_safe(report, defer_path_admission=True):
+    preflight = _evidence_publication_json_is_safe(report, defer_path_admission=True, _diagnostic=_diagnostic)
+    if _diagnostic is not None:
+        _diagnostic.note("preflight", "TRUE" if preflight else "FALSE")
+    if not preflight:
+        if _diagnostic is not None:
+            _diagnostic.note("outcome", "FALSE")
         return False
     paths = ({
         ("commandResults", 0, "argv", 0): executable_path,
@@ -2167,10 +2828,15 @@ def _raw_static_machine_report_evidence_is_safe(
                     authorities[("observations", index)] = selected
                     if scope in RELEASE_ONLY_SKIP_FAILURE_TARGETS:
                         prefixes[("observations", index, "detail", "reason")] = "missing_checklist:"
-    return _evidence_publication_json_is_safe(
+    scoped = _evidence_publication_json_is_safe(
         report, authorized_path_values=paths,
         failure_path_authorities=authorities, failure_path_prefixes=prefixes,
+        _diagnostic=_diagnostic,
     )
+    if _diagnostic is not None:
+        _diagnostic.note("scoped", "TRUE" if scoped else "FALSE")
+        _diagnostic.note("outcome", "TRUE" if scoped else "FALSE")
+    return scoped
 
 
 def _static_machine_record_evidence_is_safe(record: Mapping[str, Any]) -> bool:
@@ -18096,6 +18762,7 @@ def execute_planned_static_suite(
             executable_lease=executable_lease,
         )
         capture.failure_path_authority = failure_path_authority
+        _issue126_collect_f03(capture, snapshot_root)
         if capture.stdout_raw is not None:
             capture.identity_stdout_raw = _translate_snapshot_output_bytes(
                 capture.stdout_raw,
@@ -19711,8 +20378,11 @@ class FoundationRunner:
         invocation_exact = capture.argv == argv
         if not invocation_exact:
             report_errors.append("static machine invocation argv identity is not exact")
+        raw_probe = _issue126_probe(self, "RAW_REPORT_ADMISSION")
+        canonical_probe = _issue126_probe(self, "CANONICAL_REPORT_ADMISSION")
         if report is not None and not report_errors and not _raw_static_machine_report_evidence_is_safe(
             report, argv[0], capture.failure_path_authority,
+            _diagnostic=raw_probe,
         ):
             capture.validated_static_machine_report = None
             report_errors.append(_STATIC_MACHINE_REPORT_PRIVACY_ERROR)
@@ -19746,7 +20416,7 @@ class FoundationRunner:
                 canonical_results.append(canonical_result)
                 canonical_observation_bindings.append(binding)
             canonical_report["observations"] = canonical_results
-            if _static_machine_report_evidence_is_safe(canonical_report, argv[0]):
+            if _static_machine_report_evidence_is_safe(canonical_report, argv[0], _diagnostic=canonical_probe):
                 _canonicalize_static_machine_capture(capture, canonical_report)
                 capture.validated_static_machine_report = copy.deepcopy(canonical_report)
             else:
@@ -25869,6 +26539,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     runner_error: str | None = None
     try:
+        if _issue126_native_subject(source_environment) and args.profile == "all" and not args.verify_only:
+            runner.issue126_diagnostic = _Issue126Journal()
+    except Exception:
+        pass
+    try:
         comparison = runner.run()
     except Exception as exc:  # pragma: no cover - last-resort evidence path
         runner_error = f"{type(exc).__name__}: {exc}"
@@ -25885,6 +26560,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         status = "PASS" if not runner.violations and not hard_failures else "FAIL"
         print(f"CI foundation profile={args.profile} verify-only status={status}")
         return policy_status_exit_code(status)
+    diagnostic_summary = None
     try:
         summary = write_evidence(
             runner,
@@ -25893,11 +26569,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             output_dir=evidence_output_dir,
             evidence_authority_root=evidence_authority_root,
         )
+        diagnostic_summary = summary
     except Exception as exc:  # pragma: no cover - evidence failure must be loud
         print(f"CI foundation evidence error: {type(exc).__name__}: {sanitize_text(str(exc))}", file=sys.stderr)
         return EXIT_RUNNER_ERROR
     finally:
         runner.cleanup_task_resources()
+        _issue126_finish(runner, diagnostic_summary)
     print(f"CI foundation profile={args.profile} status={summary['status']}")
     if summary["executionBinding"]["bindingMode"] == "local":
         print(
