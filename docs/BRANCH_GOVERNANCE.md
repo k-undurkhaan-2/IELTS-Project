@@ -162,11 +162,12 @@ all historical evidence, remain evidence. The changed conclusion is governance
 interpretation: partial dev integration may be valid when explicitly blocked
 from preview, main promotion, and deployment.
 
-Issue #64 remains open with cross-domain convergence pending. This amendment
-does not modify or reclassify the issue, integrate Security or Docs into dev,
-create an integration candidate, or close the obligation. Convergence will be
-replanned under separate authority, using the validation and
-technical atomicity threshold above.
+The pre-execution amendment recorded Issue #64 as open with cross-domain
+convergence pending; it did not modify or reclassify the issue, integrate
+Security or Docs into dev, create an integration candidate, or close the
+obligation. Subsequent acceptance and closure retain their exact historical
+scope. The later #64/#79 evidence and current operation-specific obligations
+are reconciled under [Interim independently governed manual operations](#interim-independently-governed-manual-operations).
 
 ## Experimental preview channel
 
@@ -208,9 +209,10 @@ preview_promotion_authority: separately_granted
 ```
 
 Eligibility and validation must refer to the exact source SHA selected for
-promotion. The exact workflow checks remain future CI/deployment implementation
-under `CI_DOMAIN_FOLLOWUP`; passing these policy conditions does not itself
-authorize deployment.
+promotion. Future automation remains `CI_DOMAIN_FOLLOWUP`; the registered
+manual route must already satisfy all applicable native Required Checks and
+engineering validation under [Interim independently governed manual operations](#interim-independently-governed-manual-operations).
+Passing these policy conditions does not itself authorize deployment.
 
 ### Persistent local preview workspace
 
@@ -304,10 +306,58 @@ synchronization. A future implementation may check daily and/or allow manual
 dispatch. No refresh is required when eligibility is false or no new canonical
 baseline exists. This document does not create a schedule or workflow.
 
-No ruleset bypass is authorized by this policy. Any future automation identity
-privileges require separate authorization, least privilege, an auditable
-record, and a scope bounded to baseline refresh. Future CI implementation
-belongs to `ci/master`; repository configuration remains separately governed.
+No ruleset bypass is authorized for automation. The sole manual exception is
+the human Main-to-domain PR-requirement exception defined in
+[Interim independently governed manual operations](#interim-independently-governed-manual-operations).
+Any future automation identity privileges require separate authorization,
+least privilege, an auditable record, and a scope bounded to baseline refresh.
+Future CI implementation belongs to `ci/master`; repository configuration
+remains separately governed.
+
+## Interim independently governed manual operations
+
+This section gives effect, upon separately accepted Documentation publication, to
+[Umbrella-v1.3 Sections 4-6](https://github.com/k-undurkhaan-2/IELTS-Project/issues/81#issuecomment-7581357443),
+[IG-S2 indefinite deferral](https://github.com/k-undurkhaan-2/IELTS-Project/issues/81#issuecomment-7582154542)
+and the [IG-S3B registrations](https://github.com/k-undurkhaan-2/IELTS-Project/issues/81#issuecomment-7588276081).
+The exact canonical `manual-contracts-v1` is the 13,457-byte UTF-8 artifact in
+[Issue #122, Canonical manual operation contract](https://github.com/k-undurkhaan-2/IELTS-Project/issues/122),
+SHA-256 `e580f859d9ba8bb6a6ef7a523faabd13c037785193877ba562f7340a420682ba`.
+Its C1/C2/C3/C5 govern manual refresh; C1/C2/C4/C5 govern the separately registered
+[manual Preview workstream #123](https://github.com/k-undurkhaan-2/IELTS-Project/issues/123).
+Those complete clauses remain mandatory; this section supplies no standing
+execution permission and does not replace the exact contracts.
+
+While BG automation and its dependent completion nodes are indefinitely deferred under the effective Umbrella-v1.3 amendment, independently registered manual operations may proceed under their own exact contracts and per-operation Maintainer approvals. They do not execute or satisfy deferred BG nodes. Normal task -> subject domain -> dev/current-mainline -> main development and promotion remain unchanged.
+
+Manual canonical refresh is limited to accepted exact main -> docs/master, ui/master, ci/master or security/server-security, and only where the existing domain head is an ancestor of the accepted Main SHA. Open target PRs and relevant conflicting workspace/operation activity stop admission. Divergence stops refresh and belongs to separately governed integration or reconciliation.
+
+The existing no-bypass policy continues for automation. For a manual exact descendant-only refresh, the Maintainer may separately authorize a named existing human Maintainer to use an existing Domain Ruleset bypass solely for the mechanical PR requirement. This exception requires exact destination/before/after/actor/rules/contract/evidence identity, expiry and single use. Approval must be a distinct explicit Maintainer act over completed evidence; possession of an administrative token is not approval. Platform bypass capability remains broader than this governance authorization; every other applicable validation/protection condition must independently pass. No check waiver, forced update, deletion, new permission or Ruleset change is granted.
+
+Manual Preview promotion is limited to an eligible exact dev/current-mainline SHA -> deploy/preview, with accepted integration, destination ancestry, no directly applicable unsatisfied obligations, complete native required checks and applicable engineering validation, active protection and separate authorization. Missing native required evidence is STOP_REQUIRED_CHECK; historical PR-head composite acceptance does not create a check at the selected Dev SHA. No Preview protection bypass is granted. An actor route that bypasses Preview protections is not admitted; use an already authorized protection-respecting path or stop for a separately bounded decision. Preview remains a non-development, non-canonical channel.
+
+Both operations require the C2 server-enforced exact-before-OID condition together with non-force semantics: one GitHub GraphQL updateRefs entry through local gh over HTTPS, binding the existing destination beforeOid=B, accepted afterOid=C and force=false. No creation, deletion, force-with-lease substitution or unconditional update after preflight is admitted. C1 freshness, human reservation and conflict checks, immediate revalidation, and C5 independent remote readback and factual failure/partial/unknown accounting remain mandatory. Identical source/destination is NO_OP with zero write requests. No automatic retry, rollback, compensation or successor dispatch is authorized. No deferred Controller, A1 or D1 is a prerequisite for this manual route.
+
+Current Preview obligation assessment must use the exact #64 convergence chain
+[6059877592](https://github.com/k-undurkhaan-2/IELTS-Project/issues/64#issuecomment-6059877592),
+[6168084148](https://github.com/k-undurkhaan-2/IELTS-Project/issues/64#issuecomment-6168084148),
+[6168806858](https://github.com/k-undurkhaan-2/IELTS-Project/issues/64#issuecomment-6168806858),
+the #79 technical acceptance/delivery chain
+[7346732262](https://github.com/k-undurkhaan-2/IELTS-Project/issues/79#issuecomment-7346732262),
+[7349984074](https://github.com/k-undurkhaan-2/IELTS-Project/issues/79#issuecomment-7349984074),
+[7350851154](https://github.com/k-undurkhaan-2/IELTS-Project/issues/79#issuecomment-7350851154),
+[7351813195](https://github.com/k-undurkhaan-2/IELTS-Project/issues/79#issuecomment-7351813195),
+and the [BG-06 fourteen-row register](https://github.com/k-undurkhaan-2/IELTS-Project/issues/85#issuecomment-7377641808)
+with its [v1.2 corrective overlay](https://github.com/k-undurkhaan-2/IELTS-Project/issues/85#issuecomment-7378763181).
+Preserve their narrow accepted scopes, historical failures and downstream
+obligations. Issue closure alone does not qualify a new candidate or waive any
+gate. Apply the [Umbrella-v1.2 dependency-admission fields](https://github.com/k-undurkhaan-2/IELTS-Project/issues/81#issuecomment-7378547104)
+to each asserted prerequisite; real-resource and recovery obligations attach to
+their applicable build/runtime consumers, not generically to a pure ref update.
+
+Ref promotion, image/artifact preparation, real-resource provisioning and runtime deployment have separate authority and acceptance boundaries. Existing persistent Preview workspace restrictions remain effective. The automation/cleanup follow-up sequence remains deferred under its original dependencies; it does not block independently registered manual feasibility or branch operations once their own gates are met. Resumption of automation requires separate reassessment and explicit authorization.
+
+Implementation requires a separately authorized exact Documentation scope, review/validation and accepted publication through docs/master and the normal Dev/Main integration/promotion path. Record the actual accepted source/commit, policy identity, delivery and operation applicability before manual ref execution; older Main/Dev document bytes must not be represented as this later accepted Documentation policy. Current domain divergence, missing Preview GitGuardian evidence, deployment-feasibility completion and deferred automation are not prerequisites to implementing this policy; all directly applicable later-operation gates remain effective. This section does not amend CI_POLICY.md, runbooks, Rulesets, the original registry or the accepted BG-07 automation Contract.
 
 ## Local persistent workspace policy
 
@@ -412,9 +462,13 @@ work.
 
 ## Separately governed follow-up sequence
 
-The separately governed follow-up sequence retains this order, each step
-under its own authority. Steps 1–2 are complete and accepted; steps 3–5
-remain pending:
+The historical follow-up sequence below retains its separately governed
+authority boundaries. Steps 1–2 are complete and accepted. Step 3's later
+technical dispositions are governed by the exact #64/#79 evidence and BG-06
+register cited above. Automation and dependent cleanup remain indefinitely
+deferred under effective Umbrella-v1.3 and IG-S2, with original BG dependencies
+unchanged. This historical sequence does not add prerequisites to the
+independently registered manual workstreams:
 
 1. `REMOTE_PERSISTENT_TOPOLOGY_COMPLETION`: **COMPLETE / ACCEPTED**.
    `deploy/preview` was created and protected, and its non-authority role was

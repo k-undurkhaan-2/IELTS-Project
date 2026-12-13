@@ -363,6 +363,30 @@ with zipfile.ZipFile(pathlib.Path(archive_arg), "w", compression=zipfile.ZIP_DEF
             newline="\n",
         )
         wrapper.chmod(0o755)
+        zipinfo_script = shim_dir / "zipinfo-shim.py"
+        zipinfo_script.write_text(
+            """
+import sys
+import zipfile
+
+args = sys.argv[1:]
+if len(args) != 2 or args[0] != "-1":
+    print("unsupported TEMP zipinfo shim invocation", file=sys.stderr)
+    raise SystemExit(2)
+
+with zipfile.ZipFile(args[1], "r") as archive:
+    names = "".join(entry.filename + "\\n" for entry in archive.infolist())
+sys.stdout.buffer.write(names.encode("utf-8"))
+""".lstrip(),
+            encoding="utf-8",
+        )
+        zipinfo_wrapper = shim_dir / "zipinfo"
+        zipinfo_wrapper.write_text(
+            f'#!/bin/bash\nexec "{_msys_path(Path(sys.executable))}" "{_msys_path(zipinfo_script)}" "$@"\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        zipinfo_wrapper.chmod(0o755)
         return shim_dir
 
     @classmethod
@@ -1134,6 +1158,32 @@ with zipfile.ZipFile(pathlib.Path(archive_arg), "w", compression=zipfile.ZIP_DEF
         self.assertNotIn("READING_ZIP_INPUTS", shell_source)
         self.assertNotIn("LISTENING_ZIP_INPUTS", shell_source)
         self.assertTrue(helper_name.endswith(".mjs"))
+
+        # Git Bash does not guarantee zipinfo; validate the fixture fallback's
+        # real archive listing, including order, directories and Unicode bytes.
+        listing_archive = self.receipt_root / "zipinfo-contract.zip"
+        expected_names = ["nested/", "nested/space name.txt", "nested/中文.txt"]
+        with zipfile.ZipFile(listing_archive, "w") as archive:
+            for name in expected_names:
+                archive.writestr(name, b"fixture")
+        shim = self.zip_shim_dir / "zipinfo-shim.py"
+        listed = subprocess.run(
+            [sys.executable, str(shim), "-1", str(listing_archive)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+        )
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertEqual(listed.stdout, ("\n".join(expected_names) + "\n").encode("utf-8"))
+        malformed = self.receipt_root / "zipinfo-invalid.zip"
+        malformed.write_bytes(b"not a ZIP archive")
+        for arguments in (["-2", str(listing_archive)], ["-1"],
+                          ["-1", str(malformed)], ["-1", str(malformed) + ".missing"]):
+            with self.subTest(zipinfo_arguments=arguments):
+                rejected = subprocess.run(
+                    [sys.executable, str(shim), *arguments],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+                )
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertEqual(rejected.stdout, b"")
 
 
 if __name__ == "__main__":
