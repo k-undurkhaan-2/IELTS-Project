@@ -2781,6 +2781,69 @@ finally:
     return content
 
 
+# Issue #122 MR1-DEV-INTEGRATION-SCOPE-v2: separately registered source
+# composition, not a replacement for any historical fixture profile. The sole
+# mutable test sentinel is still bound to actual index and execution bytes.
+_R2_MR1_MANIFEST_SHA256 = "4d519ca1a626cf023095e912bef657169a71ac39705f80f070aa318a16a2a137"
+_R2_MR1_DEV_COMMIT = "3e5c641adeb4408de9bf06f435989fcfeff4c40d"
+_R2_MR1_DEV_TREE = "2172cca78247472652979650e9c813d738c1621e"
+_R2_MR1_DOCS_COMMIT = "7e694c589b979e85e487ed5ebdd677180ee24183"
+_R2_MR1_BRANCH = b"refs/heads/codex/mr1-dev-integration"
+_R2_MR1_CONTENT = {
+    "CONTRIBUTING.md": {
+        "gitBlob": "a26eee6affd19bb25b3afcbe98872e52154cec63",
+        "size": 11377,
+        "sha256": "963a2f18c5e64322efd7864b175a431c2209308301d972957a6e88c7d545f893"
+    },
+    "developer/tests/ci/test_standalone_packaging.py": {
+        "gitBlob": "e7434cdc02a00ee24c2b2aa5c6c23d4b12c52192",
+        "size": 49621,
+        "sha256": "504293739d51dd1a538864cd4946471dec473969134f81deeeb04f607381cae6"
+    },
+    "docs/BRANCH_GOVERNANCE.md": {
+        "gitBlob": "11be355c3fe5628f37a98e0e77aef7de7ceb03ae",
+        "size": 26073,
+        "sha256": "cf4c726b0e4bc8ec9ce4d87221006249efd2b9df0bc9d56497f56d2e8187450f"
+    },
+    "docs/STATUS.md": {
+        "gitBlob": "1f8bbe6afb045b4c24d17b4b8c8516578f258b85",
+        "size": 19164,
+        "sha256": "9a40757c515c1572322fb87cc7cd827c2a4a919496d54b62e8a3877a83b2b06b"
+    }
+}
+_R2_MR1_HISTORICAL_DEV_CONTENT = {
+    "CONTRIBUTING.md": {
+        "gitBlob": "7631e27960e65d4bf0a7761fee8a9313a41716df",
+        "size": 11355,
+        "sha256": "3aebfc3a007d88acb0d144265bf32a0d508be06cae619cf3c6efa12e407f3079"
+    },
+    "developer/tests/ci/test_standalone_packaging.py": {
+        "gitBlob": "a2b8549131cc0f0a9c86f916bbbe1773e6cb8fe8",
+        "size": 47316,
+        "sha256": "be0c0409ae836ea0c44438f4900c3543aa8c2e837f0bce30dc7311c9096d28db"
+    },
+    "docs/BRANCH_GOVERNANCE.md": {
+        "gitBlob": "f3a57e6c35d679641a409f149d586e64c8d774ce",
+        "size": 5301,
+        "sha256": "cdd91ce394c4913d1b5fa4ac12be584e6896f2b80b4e1afd46b41bb55b5507e5"
+    },
+    "docs/STATUS.md": {
+        "gitBlob": "8bf6dafce9955dd7ad974a668218fc9d505a3785",
+        "size": 14344,
+        "sha256": "37dda39ec5b0f49e5c26386a8efe6404eb8c3c33d427d448905eec3eefd5634d"
+    }
+}
+
+
+def _r2_mr1_prospective_anchor(identity, branch, prospective_tree):
+    if not re.fullmatch(r"[0-9a-f]{40}", prospective_tree):
+        raise AssertionError("MR1 prospective tree identity is malformed")
+    if tuple(identity) != (_R2_MR1_DEV_COMMIT, _R2_MR1_DEV_TREE):
+        raise AssertionError("MR1 prospective tree requires the exact approved Dev predecessor")
+    if branch != _R2_MR1_BRANCH:
+        raise AssertionError("MR1 prospective tree uses an unauthorized branch")
+
+
 def _r2_dev_prospective_anchor(identity, branch, prospective_tree):
     if not re.fullmatch(r"[0-9a-f]{40}", prospective_tree):
         raise AssertionError("I1/P2 prospective tree identity is malformed")
@@ -2828,9 +2891,22 @@ def _r2_git_head_inventory(
     ):
         raise AssertionError("trusted Git returned malformed R2 object identities")
     prospective_tree = os.environ.get("IELTMPS_I79_CANDIDATE_TREE")
+    mr1_tree = os.environ.get("IELTMPS_MR1_CANDIDATE_TREE")
+    if mr1_tree is not None:
+        if prospective_tree is not None:
+            raise AssertionError("MR1 and historical prospective authorities cannot be mixed")
+        prospective_tree = mr1_tree
     if prospective_tree is not None:
         branch = (_r2_bounded_git(repo_root, "symbolic-ref", "HEAD").stdout_raw or b"").strip()
-        _r2_dev_prospective_anchor(identity_lines, branch, prospective_tree)
+        if mr1_tree is None:
+            _r2_dev_prospective_anchor(identity_lines, branch, prospective_tree)
+        else:
+            _r2_mr1_prospective_anchor(identity_lines, branch, prospective_tree)
+            merge_head = (_r2_bounded_git(
+                repo_root, "rev-parse", "--verify", "MERGE_HEAD^{commit}",
+            ).stdout_raw or b"").strip()
+            if merge_head != _R2_MR1_DOCS_COMMIT.encode("ascii"):
+                raise AssertionError("MR1 pending second parent is not the approved Documentation source")
         verified = (_r2_bounded_git(repo_root, "rev-parse", "--verify", prospective_tree + "^{tree}").stdout_raw or b"").strip()
         if verified != prospective_tree.encode("ascii"):
             raise AssertionError("I1 prospective tree is not an exact tree object")
@@ -2881,12 +2957,18 @@ def _r2_git_head_inventory(
     if prospective_tree is not None:
         raw_index = (_r2_bounded_git(repo_root, "ls-files", "--stage", "-z").stdout_raw or b"")
         _r2_dev_candidate_index(raw_index, object_entries)
-        _r2_validate_git_object_authority(_R2_DEV_PROFILE, object_entries)
+        _r2_validate_prospective_composition(object_entries, mr1=mr1_tree is not None)
+        if mr1_tree is not None:
+            _r2_checkout_execution_authority(_R2_DEV_PROFILE, object_entries, repo_root)
         if identity_lines[0] in (
             "48d388ec01020e98742a26399e57ee7a996653c1",
             "92b89ea218cc813103886d3c57024e9361addd26",
         ):
             _r2_checkout_execution_authority(_R2_DEV_PROFILE, object_entries, repo_root)
+    elif identity_lines[0] == _R2_MR1_DEV_COMMIT:
+        # Omitting the MR1 hook cannot make its modified checkout a historical
+        # Dev execution. A genuine unchanged historical checkout still passes.
+        _r2_checkout_execution_authority(_R2_DEV_PROFILE, object_entries, repo_root)
     return identity_lines[0], identity_lines[1], paths, object_entries
 
 
@@ -2902,6 +2984,12 @@ def _r2_validate_commit_authority(
         or not re.fullmatch(r"[0-9a-f]{40}", head_tree)
     ):
         raise AssertionError("R2 Git source identity is malformed")
+    if profile is _R2_DEV_PROFILE and head_commit == _R2_MR1_DEV_COMMIT:
+        proposed = os.environ.get("IELTMPS_MR1_CANDIDATE_TREE")
+        if proposed is not None or head_tree != _R2_MR1_DEV_TREE:
+            if not proposed or head_tree != proposed or not re.fullmatch(r"[0-9a-f]{40}", proposed):
+                raise AssertionError("uncommitted MR1 fixture requires the externally frozen candidate tree")
+        return
     if profile is _R2_DEV_PROFILE and head_commit in (
         profile.authority_commit, "48d388ec01020e98742a26399e57ee7a996653c1",
         "92b89ea218cc813103886d3c57024e9361addd26",
@@ -2973,9 +3061,10 @@ def _r2_validate_git_object_authority(
         profile is _R2_SECURITY_PROFILE
         and manifest_digest == _R2_A9_SECURITY_MANIFEST_SHA256
     )
+    mr1_dev = profile is _R2_DEV_PROFILE and manifest_digest == _R2_MR1_MANIFEST_SHA256
     if not (
         a5_security_combined or a6_ordinary or a6_security_combined
-        or a7_security_a4 or a8_security or a9_security
+        or a7_security_a4 or a8_security or a9_security or mr1_dev
     ) and manifest_digest not in (
         profile.tree_manifest_sha256,
         profile.a1_integrated_tree_manifest_sha256,
@@ -3020,6 +3109,8 @@ def _r2_validate_git_object_authority(
         content_authority = {**content_authority, **_R2_STAGING_LINUX24_CONTENT_DELTA, **_R2_RUNTIME_CONTENT}
     if profile is _R2_DEV_PROFILE:
         content_authority = _R2_DEV_CONTENT_AUTHORITY
+        if mr1_dev:
+            content_authority = {**content_authority, **_R2_MR1_CONTENT}
     for relative, expected in content_authority.items():
         entry = object_entries.get(relative)
         if entry is None or entry[2] != expected["gitBlob"]:
@@ -3028,9 +3119,31 @@ def _r2_validate_git_object_authority(
 
 
 
+def _r2_validate_prospective_composition(objects, *, mr1):
+    authority = _r2_validate_git_object_authority(_R2_DEV_PROFILE, objects)
+    expected = ({**_R2_DEV_CONTENT_AUTHORITY, **_R2_MR1_CONTENT}
+                if mr1 else _R2_DEV_CONTENT_AUTHORITY)
+    if authority != expected:
+        raise AssertionError("prospective source composition does not match its separate authority")
+
+
+def _r2_mr1_historical_dev_projection(objects):
+    """Restore exact historical inputs only after authenticating the full source.
+
+    This fixture projection never supplies live checkout, index, trust or command
+    authority. Those continue to bind the unprojected executing inventory.
+    """
+    _r2_validate_git_object_authority(_R2_DEV_PROFILE, objects)
+    historical = dict(objects)
+    for path, content in _R2_MR1_HISTORICAL_DEV_CONTENT.items():
+        historical[path] = ("100644", "blob", content["gitBlob"])
+    _r2_validate_git_object_authority(_R2_DEV_PROFILE, historical)
+    return historical
+
+
 def _r2_dev_historical_projection(objects, authority):
     """Project only a fully authenticated Dev inventory onto one frozen input."""
-    _r2_validate_git_object_authority(_R2_DEV_PROFILE, objects)
+    objects = _r2_mr1_historical_dev_projection(objects)
     if authority == "security":
         removals, replacements, profile = (_R2_DEV_SECURITY_REMOVALS,
             _R2_DEV_SECURITY_OBJECTS, _R2_SECURITY_PROFILE)
@@ -3056,12 +3169,17 @@ def _r2_fixture_content_authorities(
         historical = _r2_dev_historical_projection(object_entries, "security")
         ordinary, security = _r2_fixture_content_authorities(_R2_SECURITY_PROFILE, historical)
         # Exact input blobs are historical fixtures; actual checkout binding is separate.
+        historical_content = {
+            path: content for path, content in _R2_MR1_HISTORICAL_DEV_CONTENT.items()
+            if path in historical
+        }
+        historical_content.update(_R2_DEV_SECURITY_CONTENT)
         ordinary_historical = {
-            path: content for path, content in _R2_DEV_SECURITY_CONTENT.items()
+            path: content for path, content in historical_content.items()
             if path not in _R2_ADDED_JAVASCRIPT_PATHS
         }
         return ({**ordinary_historical, **ordinary},
-                {**_R2_DEV_SECURITY_CONTENT, **security})
+                {**historical_content, **security})
     ordinary = _R2_ORDINARY_CONTENT_AUTHORITY
     security = _R2_SECURITY_CONTENT_DELTA
     if source_profile is _R2_SECURITY_PROFILE and all(
@@ -34031,6 +34149,31 @@ class DevIntegrationProfileTest(unittest.TestCase):
         self.assertEqual(_r2_expected_command_ids(paths)["all"][-1], "lockfile-integrity")
         self.assertEqual(len(_r2_expected_command_ids(paths)["all"]), 707)
         self.assertEqual(len(_r2_expected_command_ids(paths)["static"]), 679)
+        historical = _r2_mr1_historical_dev_projection(objects)
+        mr1 = {**historical, **{
+            path: ("100644", "blob", content["gitBlob"])
+            for path, content in _R2_MR1_CONTENT.items()
+        }}
+        for entries, digest, content in (
+            (historical, _R2_DEV_MANIFEST_SHA256, _R2_DEV_CONTENT_AUTHORITY),
+            (mr1, _R2_MR1_MANIFEST_SHA256, {**_R2_DEV_CONTENT_AUTHORITY, **_R2_MR1_CONTENT}),
+        ):
+            with self.subTest(registered_manifest=digest):
+                raw_manifest = "".join(
+                    f"{path}\t{mode}\t{kind}\t"
+                    + (_R2_MUTABLE_OBJECT_SENTINEL if path == _R2_AUTHORIZED_MUTABLE_PATH else oid)
+                    + "\n" for path, (mode, kind, oid) in sorted(entries.items())
+                ).encode("utf-8")
+                self.assertEqual(len(raw_manifest), 89835)
+                self.assertEqual(hashlib.sha256(raw_manifest).hexdigest(), digest)
+                self.assertEqual(_r2_validate_git_object_authority(_R2_DEV_PROFILE, entries), content)
+        self.assertEqual(_R2_DEV_PROFILE.tree_manifest_sha256, _R2_DEV_MANIFEST_SHA256)
+        self.assertNotEqual(_R2_MR1_MANIFEST_SHA256, _R2_DEV_MANIFEST_SHA256)
+        _r2_validate_prospective_composition(historical, mr1=False)
+        _r2_validate_prospective_composition(mr1, mr1=True)
+        for entries, is_mr1 in ((historical, True), (mr1, False)):
+            with self.subTest(cross_authority=is_mr1), self.assertRaises(AssertionError):
+                _r2_validate_prospective_composition(entries, mr1=is_mr1)
 
         raw = b"".join(f"{mode} {oid} 0\t{path}\0".encode()
                        for path, (mode, _kind, oid) in sorted(objects.items()))
@@ -34064,7 +34207,17 @@ class DevIntegrationProfileTest(unittest.TestCase):
 
     def test_modified_blob_and_mode_reject(self):
         _, objects = self.inventory()
-        for path in ("README.md", "backend/test/backend.test.js", ".github/workflows/ci.yml",
+        historical = _r2_mr1_historical_dev_projection(objects)
+        for count in (1, 2, 3):
+            for selected in itertools.combinations(_R2_MR1_CONTENT, count):
+                partial = {**historical, **{
+                    path: ("100644", "blob", _R2_MR1_CONTENT[path]["gitBlob"]) for path in selected
+                }}
+                with self.subTest(partial_mr1=selected), self.assertRaises(AssertionError):
+                    _r2_validate_git_object_authority(_R2_DEV_PROFILE, partial)
+                with self.subTest(projected_forgery=selected), self.assertRaises(AssertionError):
+                    _r2_dev_historical_projection(partial, "security")
+        for path in (*_R2_MR1_CONTENT, "README.md", "backend/test/backend.test.js", ".github/workflows/ci.yml",
                      "backend/src/publicListeningFrontend.js", "backend/test/publicListeningFrontend.test.js",
                      ".github/workflows/issue79-runtime-verification.yml"):
             mode, kind, oid = objects[path]
@@ -34074,8 +34227,15 @@ class DevIntegrationProfileTest(unittest.TestCase):
 
     def test_historical_security_projection_is_exact(self):
         _, objects = self.inventory()
+        before = dict(objects)
         historical = _r2_dev_historical_projection(objects, "security")
         self.assertEqual(len(historical), 916)
+        old_dev = _r2_mr1_historical_dev_projection(objects)
+        self.assertEqual(historical, _r2_dev_historical_projection(old_dev, "security"))
+        self.assertEqual(objects, before)
+        for path in ("docs/STATUS.md", "developer/tests/ci/test_standalone_packaging.py"):
+            expected = _R2_DEV_SECURITY_OBJECTS.get(path, old_dev[path])
+            self.assertEqual(historical[path], expected)
         _r2_validate_git_object_authority(_R2_SECURITY_PROFILE, historical)
         ordinary_content, security_content = _r2_fixture_content_authorities(
             _R2_DEV_PROFILE, objects)
@@ -34106,6 +34266,12 @@ class DevIntegrationProfileTest(unittest.TestCase):
         _, objects = self.inventory()
         historical = _r2_dev_historical_projection(objects, "ci")
         self.assertEqual(len(historical), 920)
+        self.assertEqual(historical, _r2_dev_historical_projection(
+            _r2_mr1_historical_dev_projection(objects), "ci"))
+        old_dev = _r2_mr1_historical_dev_projection(objects)
+        for path in ("docs/STATUS.md", "developer/tests/ci/test_standalone_packaging.py"):
+            expected = _R2_DEV_CI_OBJECTS.get(path, old_dev[path])
+            self.assertEqual(historical[path], expected)
         _r2_validate_git_object_authority(_R2_RUNTIME_PROFILE, historical)
         workflow = ".github/workflows/issue79-runtime-verification.yml"
         self.assertEqual(historical[workflow],
@@ -34130,6 +34296,37 @@ class DevIntegrationProfileTest(unittest.TestCase):
         self.assertEqual(ci.check_workflow_text(text.replace("\n", "\r\n"), expected_context=ci.WORKFLOW_CONTEXTS["integrated-dev-35"]), [])
         self.assertTrue(ci._a6_git_required(ci.REPO_ROOT, "Linux"))
         _head, tree, _paths, _objects = _r2_git_head_inventory()
+        mr1_anchor = (_R2_MR1_DEV_COMMIT, _R2_MR1_DEV_TREE)
+        _r2_mr1_prospective_anchor(mr1_anchor, _R2_MR1_BRANCH, tree)
+        with mock.patch.dict(os.environ, {"IELTMPS_MR1_CANDIDATE_TREE": tree}):
+            _r2_validate_commit_authority(_R2_DEV_PROFILE, head_commit=mr1_anchor[0], head_tree=tree)
+            for wrong in ("f" * 40, _R2_MR1_DEV_TREE):
+                if wrong != tree:
+                    with self.subTest(mr1_commit_tree=wrong), self.assertRaises(AssertionError):
+                        _r2_validate_commit_authority(_R2_DEV_PROFILE, head_commit=mr1_anchor[0], head_tree=wrong)
+        for identity in (("f" * 40, mr1_anchor[1]), (mr1_anchor[0], "f" * 40),
+                         (_R2_MR1_DOCS_COMMIT, mr1_anchor[1])):
+            with self.subTest(mr1_anchor=identity), self.assertRaises(AssertionError):
+                _r2_mr1_prospective_anchor(identity, _R2_MR1_BRANCH, tree)
+        for wrong in (b"refs/heads/main", b"refs/heads/dev/current-mainline",
+                      b"refs/heads/codex/issue-79-dev-integration-v1", _R2_MR1_BRANCH + b"-other"):
+            with self.subTest(mr1_branch=wrong), self.assertRaises(AssertionError):
+                _r2_mr1_prospective_anchor(mr1_anchor, wrong, tree)
+        for wrong in ("", "invalid", "f" * 40, _R2_MR1_DEV_TREE, _R2_MR1_DOCS_COMMIT):
+            with self.subTest(mr1_tree=wrong), mock.patch.dict(os.environ):
+                os.environ.pop("IELTMPS_I79_CANDIDATE_TREE", None)
+                os.environ["IELTMPS_MR1_CANDIDATE_TREE"] = wrong
+                with self.assertRaises(AssertionError):
+                    _r2_git_head_inventory()
+        with mock.patch.dict(os.environ, {"IELTMPS_MR1_CANDIDATE_TREE": tree,
+                                          "IELTMPS_I79_CANDIDATE_TREE": tree}), self.assertRaises(AssertionError):
+            _r2_git_head_inventory()
+        if _head == _R2_MR1_DEV_COMMIT and tree != _R2_MR1_DEV_TREE:
+            with mock.patch.dict(os.environ):
+                os.environ.pop("IELTMPS_MR1_CANDIDATE_TREE", None)
+                os.environ.pop("IELTMPS_I79_CANDIDATE_TREE", None)
+                with self.assertRaises(AssertionError):
+                    _r2_git_head_inventory()
         branch = b"refs/heads/codex/issue-79-dev-integration-v1"
         anchors = (
             ("554f375527b95d9081bc2ded08d92478d40f74d5", "4e837e2f763005840ed0948fb1470f66f38d78c3"),
@@ -34327,6 +34524,20 @@ class DevIntegrationProfileTest(unittest.TestCase):
             _r2_bind_checkout_content(path, objects[path], data + b"\n", attributes=attributes, autocrlf="false")
         self.assertEqual(_R2_AUTHORIZED_MUTABLE_PATH, "developer/tests/ci/test_ci_foundation.py")
         self.assertEqual(_R2_MUTABLE_OBJECT_SENTINEL, "AUTHORIZED-TEST-CONTENT")
+        for relative in _R2_MR1_CONTENT:
+            live = (ci.REPO_ROOT / relative).read_bytes()
+            with self.subTest(mr1_execution_bytes=relative):
+                _r2_bind_checkout_content(relative, objects[relative], live,
+                    attributes=attributes, autocrlf="false")
+                with self.assertRaises(AssertionError):
+                    _r2_bind_checkout_content(relative, objects[relative], live + b"\n",
+                        attributes=attributes, autocrlf="false")
+                # A valid historical projection cannot authenticate live MR1 bytes.
+                historical = _r2_mr1_historical_dev_projection(objects)
+                if objects[relative] != historical[relative]:
+                    with self.assertRaises(AssertionError):
+                        _r2_bind_checkout_content(relative, historical[relative], live,
+                            attributes=attributes, autocrlf="false")
         with self.assertRaises(AssertionError):
             _r2_checkout_execution_authority(_R2_DEV_PROFILE,
                 {**objects, path: (mode, kind, "f" * 40)})
