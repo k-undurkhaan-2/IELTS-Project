@@ -9,18 +9,218 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 const bcrypt = require('bcryptjs');
+const express = require('express');
 const otp = require('otplib');
 const session = require('express-session');
 
 const { createApp } = require('../src/app');
 const { MemoryAuthStore, PostgresAuthStore, createRateLimiter, getUserSecurityEpoch, normalizeRateLimitKey } = require('../src/auth');
-const { MemoryAuthHandoffStore, createSignedAuthState } = require('../src/authHandoff');
+const { MemoryAuthHandoffStore, createAuthHandoffRouter, createSignedAuthState } = require('../src/authHandoff');
 const { MemoryAuthSessionStore } = require('../src/authSessions');
 const { MemoryAdminStore, PostgresAdminStore, createTrafficMiddleware, normalizeAdminSearchQuery, normalizeTrafficEvent, serializeRecord } = require('../src/admin');
 const { bootstrapAdmin } = require('../src/bootstrapAdmin');
 const { runMigrations } = require('../src/migrations');
 const { MemoryPracticeRecordStore, PostgresPracticeRecordStore, createPracticeRecordService, extractColumns, mergePracticeRecords, normalizePracticeRecord } = require('../src/practiceRecords');
-const { MemoryTotpStore, PostgresTotpStore } = require('../src/totp');
+const { MemoryTotpStore, PostgresTotpStore, createTotpRouter } = require('../src/totp');
+
+const protectedPracticeRoots = ['ListeningPractice', 'ReadingPractice'];
+
+function assertProtectedDockerignore(source) {
+    const rules = source.split(/\r\n?|\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+    for (const root of protectedPracticeRoots) {
+        assert(rules.includes(root), `.dockerignore must exclude the ${root} root`);
+        assert(rules.includes(`${root}/**`), `.dockerignore must exclude ${root} descendants`);
+    }
+    // Review new exceptions explicitly: even a broad glob can re-include private descendants.
+    const publicExceptions = new Set(['!.env.example', '!backend/.env.example', '!backend/migrations/*.sql']);
+    for (const rule of rules.filter((line) => line.startsWith('!'))) {
+        assert(publicExceptions.has(rule), `unreviewed .dockerignore re-inclusion: ${rule}`);
+    }
+}
+
+function parseDockerInstructions(source) {
+    let escape = '\\';
+    let pending = '';
+    let parsingDirectives = true;
+    const seenDirectives = new Set();
+    const instructions = [];
+    for (const rawLine of source.replace(/^\uFEFF/, '').split(/\r\n?|\n/)) {
+        // Docker preserves leading whitespace on continuation lines, including operand separators.
+        const line = pending ? rawLine : rawLine.trimStart();
+        if (parsingDirectives) {
+            const directive = line.match(/^#\s*(syntax|escape|check)\s*=\s*(.+?)\s*$/i);
+            if (directive) {
+                const name = directive[1].toLowerCase();
+                assert(!seenDirectives.has(name), `duplicate Docker ${name} directive`);
+                seenDirectives.add(name);
+                if (name === 'escape') {
+                    assert(['\\', '`'].includes(directive[2]), 'unsupported Docker escape directive');
+                    escape = directive[2];
+                }
+                continue;
+            }
+            // An ordinary comment, blank line, or instruction ends Docker's directive preamble.
+            parsingDirectives = false;
+        }
+        if (!line.trim() || line.trimStart().startsWith('#')) continue;
+        const endTrimmed = line.replace(/[ \t]+$/, '');
+        const continued = endTrimmed.endsWith(escape) && endTrimmed.at(-2) !== escape;
+        pending += continued ? endTrimmed.slice(0, -1) : line;
+        if (continued) continue;
+        const instruction = pending.trimEnd().match(/^([a-z]+)(?:\s+([\s\S]*))?$/i);
+        assert(instruction, `unparsed Docker instruction: ${pending}`);
+        instructions.push({ command: instruction[1].toUpperCase(), args: instruction[2] || '' });
+        pending = '';
+    }
+    assert.equal(pending, '', 'unterminated Docker continuation');
+    return { instructions, escape };
+}
+
+function readDockerWord(source, escape) {
+    let word = '';
+    let quote = '';
+    let index = 0;
+    for (; index < source.length; index += 1) {
+        const char = source[index];
+        if (!quote && /\s/.test(char)) break;
+        if (char === escape && quote !== "'") {
+            assert(index + 1 < source.length, 'unterminated Docker escape');
+            if (quote === '"' && !['"', '$', escape].includes(source[index + 1])) {
+                word += char;
+            } else {
+                word += source[++index];
+            }
+        } else if (quote && char === quote) {
+            quote = '';
+        } else if (!quote && (char === '"' || char === "'")) {
+            quote = char;
+        } else {
+            word += char;
+        }
+    }
+    assert.equal(quote, '', 'unterminated Docker quote');
+    return { word, rest: source.slice(index).trimStart() };
+}
+
+function dockerCopyAddSources(source) {
+    const { instructions, escape } = parseDockerInstructions(source);
+    return instructions.filter(({ command }) => command === 'COPY' || command === 'ADD').flatMap(({ command, args }) => {
+        let rest = args.trim();
+        while (rest.startsWith('--')) {
+            const flag = readDockerWord(rest, escape);
+            assert(/^--[a-z][a-z-]*(?:=.+)?$/i.test(flag.word), `unparsed ${command} flag`);
+            rest = flag.rest;
+        }
+        let operands;
+        if (rest.startsWith('[')) {
+            operands = JSON.parse(rest);
+        } else {
+            operands = [];
+            while (rest) {
+                const operand = readDockerWord(rest, escape);
+                operands.push(operand.word);
+                rest = operand.rest;
+            }
+        }
+        assert(Array.isArray(operands) && operands.length >= 2 && operands.every((operand) => typeof operand === 'string' && operand), `${command} needs sources and a destination`);
+        return operands.slice(0, -1).map((operand) => {
+            // Keep this static guard bounded; dynamic sources and heredocs need explicit review.
+            assert(!operand.includes('$') && !operand.startsWith('<<'), `unresolved ${command} source: ${operand}`);
+            return operand;
+        });
+    });
+}
+
+function assertNoProtectedDockerSources(source) {
+    for (const operand of dockerCopyAddSources(source)) {
+        const normalized = path.posix.normalize(operand.replace(/\\/g, '/')).toLowerCase();
+        const components = normalized.split('/');
+        for (const root of protectedPracticeRoots) {
+            assert(!components.includes(root.toLowerCase()), `protected Docker source: ${operand}`);
+        }
+    }
+}
+
+function assertProtectedDockerignoreRegressionCoverage(source) {
+    assertProtectedDockerignore(source);
+    for (const root of protectedPracticeRoots) {
+        for (const requiredRule of [root, `${root}/**`]) {
+            const missingRule = source.split(/\r?\n/).filter((line) => line !== requiredRule).join('\n');
+            assert.throws(() => assertProtectedDockerignore(missingRule), /must exclude/);
+        }
+    }
+    for (const rule of [
+        '!ListeningPractice', '!ReadingPractice/**', '!./ListeningPractice/nested/example.html',
+        '!/ReadingPractice/', '!listeningpractice/**', '!READINGPRACTICE',
+        '!ListeningPractice\\nested\\example.html', '!public/../ReadingPractice/example.html',
+        '!**', '!*/example.html', '!**/*.html', '![LR]*Practice/**'
+    ]) {
+        assert.throws(() => assertProtectedDockerignore(`${source}\n${rule}\n`), /re-inclusion/, rule);
+    }
+}
+
+function assertProtectedDockerSourcesRegressionCoverage(dockerfile) {
+    assertNoProtectedDockerSources(dockerfile);
+    const sources = dockerCopyAddSources(dockerfile);
+    assert(sources.includes('assets'), 'public generated Listening assets remain in the image');
+    const users = parseDockerInstructions(dockerfile).instructions.filter(({ command }) => command === 'USER');
+    assert.equal(users.at(-1)?.args, 'node', 'the final runtime user must remain node');
+    for (const root of protectedPracticeRoots) {
+        for (const command of ['COPY', 'ADD']) {
+            for (const operand of [root, `./${root}`, `/${root}//nested/example.html`, `public/../${root}/file`, `nested/${root}/file`, `${root.toLowerCase()}/file`, `${root}\\nested\\file`]) {
+                const json = `${command} --chown=node:node ${JSON.stringify(['assets', operand, '/app/'])}`;
+                assert.throws(() => assertNoProtectedDockerSources(json), /protected Docker source/, json);
+            }
+            for (const instruction of [
+                `${command} ${root} /app/`,
+                `  ${command.toLowerCase()} --link --chmod=755 assets "./${root}/with space" /app/`,
+                `${command} --from=build 'nested/${root}/file' /app/`,
+                `${command} "${root}\\nested\\file" /app/`,
+                `${command} "${root.slice(0, 4)}"${root.slice(4)} /app/`,
+                `${command} assets \\\r\n# continuation comment\r\n  ./${root}/file /app/`,
+                `${command} ${root}\\\n    assets /app/`,
+                `${command} ${root.slice(0, 4)}\\\n${root.slice(4)} /app/`,
+                '# ordinary comment\n# escape=`\n' + `${command} ${root.slice(0, 6)}\\${root.slice(6)} /app/`,
+                '\n# escape=`\n' + `${command} ${root.slice(0, 6)}\\${root.slice(6)} /app/`,
+                'RUN true # ' + '\\'.repeat(3) + '\n' + `${command} ${root} /app/`,
+                '# escape=`\n' + `${command} assets ` + '`\n' + `./${root} /app/`,
+                `${command} ["\\u${root.charCodeAt(0).toString(16).padStart(4, '0')}${root.slice(1)}", "/app/"]`
+            ]) {
+                assert.throws(() => assertNoProtectedDockerSources(instruction), /protected Docker source/, instruction);
+            }
+        }
+    }
+    assert.deepEqual(dockerCopyAddSources('COPY --link --chown=node:node ["assets", "backend", "/app/"]'), ['assets', 'backend']);
+    assert.doesNotThrow(() => assertNoProtectedDockerSources([
+        '# COPY ListeningPractice /app/', 'RUN echo ReadingPractice',
+        'COPY assets/generated/listening-exams /app/ListeningPractice/',
+        'COPY backend/package*.json /app/backend/', 'ADD public/ReadingPractice-not-private /app/'
+    ].join('\n')));
+    for (const instruction of ['COPY', 'ADD ["ReadingPractice"]', 'COPY [invalid]', 'COPY "unterminated /app/', 'COPY ${PRIVATE_ROOT} /app/', 'COPY <<EOF /app/file', 'COPY assets \\']) {
+        assert.throws(() => assertNoProtectedDockerSources(instruction), undefined, instruction);
+    }
+}
+
+test('Docker COPY and ADD parser rejects private roots across equivalent forms', () => {
+    const prohibitedInstructions = [
+        'copy --link --chmod=0644 ListeningPractice /app/ListeningPractice',
+        'COPY --chown=node:node ["assets", "ListeningPractice/private.html", "/app/"]',
+        'copy ["listeningpractice/private.html", "/app/"]',
+        `ADD --checksum=sha256:${'a'.repeat(64)} ReadingPractice /app/`,
+        'add ["readingpractice/private.html", "/app/"]',
+        'COPY --from=build public/../ListeningPractice/private.html /app/'
+    ];
+    for (const instruction of prohibitedInstructions) {
+        assert.throws(
+            () => assertNoProtectedDockerSources(instruction),
+            /protected Docker source/,
+            instruction
+        );
+    }
+    assert.doesNotThrow(() => assertNoProtectedDockerSources(
+        'COPY --link [".ieltmps-build/public-listening-frontend/active.json", "/app/public/listening-frontend/active.json"]'
+    ));
+});
 
 test('docker image hardening excludes secrets and runs app as non-root', () => {
     const repoRoot = path.resolve(__dirname, '..', '..');
@@ -49,14 +249,28 @@ test('docker image hardening excludes secrets and runs app as non-root', () => {
     assert.match(dockerfile, /^FROM node:24-alpine/m);
     assert.doesNotMatch(dockerfile, /^FROM node:20-alpine/m);
     assert.match(dockerfile, /\nUSER node\s*\n/);
+    assert.match(dockerfile, /node:24-alpine remains mutable/);
+    assert.match(dockerfile, /independently approved\s*\n# registry digest is required before any authoritative production image build/);
+    const publicListeningArtifactVersion = 'lpf-v1-1a576be93d7d-a2-fad166773fa6259a';
+    for (const copyInstruction of [
+        'COPY .ieltmps-build/public-listening-frontend/active.json /app/public/listening-frontend/active.json',
+        `COPY .ieltmps-build/public-listening-frontend/${publicListeningArtifactVersion}/manifest.json /app/public/listening-frontend/${publicListeningArtifactVersion}/manifest.json`,
+        `COPY .ieltmps-build/public-listening-frontend/${publicListeningArtifactVersion}/payload/ /app/public/listening-frontend/${publicListeningArtifactVersion}/payload/`
+    ]) {
+        assert(dockerfile.split(/\r?\n/).includes(copyInstruction), `missing literal artifact COPY: ${copyInstruction}`);
+    }
+    assert.doesNotMatch(dockerfile, /^ARG\s+.*(?:LISTENING|ARTIFACT|VERSION)/mi);
+    assert.doesNotMatch(dockerfile, /^COPY\s+\.ieltmps-build\/public-listening-frontend\/?\s/m);
     for (const pattern of ['.git', 'backend/.env', 'backend/.env.*', 'backend/logs', 'backend/node_modules', 'backend/tor/bridges.local.txt', 'backend/tor/bridges.age', 'backend/tor/bridge-age-identity.txt', 'backend/tor/bridge.identity', 'backend/tor/bridge.pub', 'backend/tor/*.identity', 'backend/tor/*.pub', 'backend/tor/*.agekey']) {
         assert(
             dockerignore.split(/\r?\n/).includes(pattern),
             `.dockerignore must exclude ${pattern}`
         );
     }
-    assert(!dockerignore.split(/\r?\n/).includes('ListeningPractice'));
-    assert(dockerfile.includes('COPY ListeningPractice ./ListeningPractice'));
+    // Keep U03 vectors in this existing case: the frozen CI verifier binds the 141-case suite.
+    assertProtectedDockerignoreRegressionCoverage(dockerignore);
+    assertProtectedDockerSourcesRegressionCoverage(dockerfile);
+    assert.match(compose, /source: \.\.\/ListeningPractice\n\s+target: \/app\/ListeningPractice\n\s+read_only: true\n\s+bind:\n\s+create_host_path: false/);
     for (const listeningAssetPath of [
         'assets/generated/listening-exams/manifest.js',
         'assets/generated/listening-exams/listening-index.compat.js',
@@ -159,9 +373,26 @@ test('docker image hardening excludes secrets and runs app as non-root', () => {
     assert(deploymentRunbook.includes('Recreate only `app` with `--no-build`.'));
     assert(deploymentRunbook.includes('omitting `--no-build` can make the target host attempt'));
     assert(deploymentRunbook.includes('Listening Runtime Assets'));
-    assert(deploymentRunbook.includes('assets/generated/listening-exams/manifest.js'));
-    assert(deploymentRunbook.includes('assets/generated/listening-exams/listening-index.compat.js'));
-    assert(deploymentRunbook.includes('test -d /app/ListeningPractice'));
+    assert(deploymentRunbook.includes('Public Listening Image Assets'));
+    const listeningImageCheck = deploymentRunbook.match(/docker run --rm --entrypoint sh backend-app:latest -ec '([\s\S]*?)'/);
+    assert(listeningImageCheck, 'runbook must validate the standalone image without a private runtime bind');
+    for (const publicAsset of ['manifest.js', 'listening-index.compat.js', 'listening-practice-unified.html']) {
+        assert(listeningImageCheck[1].includes(`test -s /app/assets/generated/listening-exams/${publicAsset}`));
+    }
+    assert(!deploymentRunbook.includes('test -d /app/ListeningPractice'));
+    assert.doesNotMatch(listeningImageCheck[1], /ListeningPractice|ReadingPractice/);
+    assert(deploymentRunbook.includes('Private Listening Runtime Resources'));
+    assert.match(deploymentRunbook, /supplied\s+externally by the host bind mount, rather than by the image/);
+    assert(deploymentRunbook.includes('source: ../ListeningPractice'));
+    assert(deploymentRunbook.includes('target: /app/ListeningPractice'));
+    assert(deploymentRunbook.includes('read_only: true'));
+    assert(deploymentRunbook.includes('create_host_path: false'));
+    assert(deploymentRunbook.includes('The host source must already exist before Compose starts or recreates `app`.'));
+    assert.match(deploymentRunbook, /`read_only: true` makes the mounted resource read-only/);
+    assert.match(deploymentRunbook, /`create_host_path: false` prevents Compose from creating a missing host source/);
+    assert(deploymentRunbook.includes('U02 remains `DEFERRED_DEPENDENCY`'));
+    assert.match(deploymentRunbook, /`PRIVATE_OVERLAY_READINESS_ACCEPTANCE`\s+remains `UNRESOLVED`/);
+    assert(deploymentRunbook.includes('branch role does not grant release or deployment authority.'));
     assert(deploymentRunbook.includes('Admin Password Maintenance Rotation'));
     assert(deploymentRunbook.includes('Do not overwrite the long-lived target `backend/.env`'));
     assert(deploymentRunbook.includes('Do not commit the temporary file'));
@@ -729,6 +960,138 @@ test('production app validates public URL modes, handoff secrets, and trusted pr
             trustedProxyIps: '10.0.0.10'
         })
     );
+});
+
+test('real production process dominates caller nodeEnv in integrated createApp security controls', { concurrency: false }, async () => {
+    const hadNodeEnv = Object.prototype.hasOwnProperty.call(process.env, 'NODE_ENV');
+    const originalNodeEnv = process.env.NODE_ENV;
+    const strongSessionSecret = 'runtime-session-secret-0123456789abcdef';
+    const strongHandoffSecret = 'runtime-handoff-secret-0123456789abcdef';
+    const strongTotpKey = 'runtime-totp-key-0123456789abcdef';
+    const strongTrafficSecret = 'runtime-traffic-secret-0123456789abcdef';
+    const weakTotpKey = 'short-totp-key';
+    const weakTrafficSecret = 'traffic-development-secret';
+    const runtimeMatrix = [
+        ['production', 'test', true],
+        ['production', 'development', true],
+        ['production', undefined, true],
+        ['test', 'production', true],
+        ['development', 'production', true],
+        ['test', 'test', false],
+        ['development', 'development', false]
+    ];
+
+    function callerModeOptions(nodeEnv) {
+        return nodeEnv === undefined ? {} : { nodeEnv };
+    }
+
+    function createRuntimeAppOptions(nodeEnv, overrides = {}) {
+        const sessionStore = new session.MemoryStore();
+        const authStore = new MemoryAuthStore({ sessionStore });
+        const authSessionStore = new MemoryAuthSessionStore();
+        const totpStore = new MemoryTotpStore();
+        const practiceStore = new MemoryPracticeRecordStore();
+        const adminStore = new MemoryAdminStore({ authStore, practiceStore, totpStore, sessionStore });
+        return {
+            authStore,
+            authSessionStore,
+            totpStore,
+            practiceStore,
+            adminStore,
+            authHandoffStore: new MemoryAuthHandoffStore(),
+            sessionStore,
+            sessionSecret: strongSessionSecret,
+            authHandoffSecret: strongHandoffSecret,
+            authPublicUrl: 'https://auth.example',
+            businessPublicUrl: 'https://business.example',
+            adminPublicUrl: 'https://admin.example',
+            totpEnabled: true,
+            totpEncryptionKey: strongTotpKey,
+            trafficEnabled: true,
+            trafficSecret: strongTrafficSecret,
+            rateLimit: { maxAttempts: 100, windowMs: 60_000 },
+            ...callerModeOptions(nodeEnv),
+            ...overrides
+        };
+    }
+
+    function listenForRuntimeTest(app) {
+        return new Promise((resolve, reject) => {
+            const server = app.listen(0, '127.0.0.1', () => resolve(server));
+            server.once('error', reject);
+        });
+    }
+
+    function closeRuntimeTestServer(server) {
+        return new Promise((resolve, reject) => {
+            server.close((error) => error ? reject(error) : resolve());
+        });
+    }
+
+    try {
+        for (const [processNodeEnv, callerNodeEnv, production] of runtimeMatrix) {
+            process.env.NODE_ENV = processNodeEnv;
+            const label = `process=${processNodeEnv}, caller=${callerNodeEnv ?? 'unspecified'}`;
+            const createWeakTrafficApp = () => createApp(createRuntimeAppOptions(callerNodeEnv, {
+                trafficSecret: weakTrafficSecret
+            }));
+            const createWeakTotpApp = () => createApp(createRuntimeAppOptions(callerNodeEnv, {
+                totpEncryptionKey: weakTotpKey
+            }));
+
+            if (production) {
+                assert.throws(createWeakTrafficApp, /TRAFFIC_SECRET or SESSION_SECRET/, label);
+                assert.throws(createWeakTotpApp, /TOTP_ENCRYPTION_KEY or SESSION_SECRET/, label);
+            } else {
+                assert.doesNotThrow(createWeakTrafficApp, label);
+                assert.doesNotThrow(createWeakTotpApp, label);
+            }
+        }
+
+        process.env.NODE_ENV = 'production';
+        assert.doesNotThrow(() => createApp(createRuntimeAppOptions('test', {
+            trafficEnabled: false,
+            trafficSecret: weakTrafficSecret
+        })));
+
+        const app = createApp(createRuntimeAppOptions('test'));
+        assert.deepEqual(app.locals.publicListeningFrontendReadiness, {
+            required: true,
+            ready: false,
+            errorCode: 'PUBLIC_LISTENING_FRONTEND_INVALID'
+        });
+        const server = await listenForRuntimeTest(app);
+        try {
+            const { port } = server.address();
+            const baseUrl = `http://127.0.0.1:${port}`;
+            const health = await rawHttpRequest(baseUrl, 'GET', '/api/health');
+            assert.equal(health.response.status, 503);
+            assert.deepEqual(JSON.parse(health.text), {
+                ok: false,
+                readiness: { publicListeningFrontend: 'unavailable' }
+            });
+
+            const loopback = await rawHttpRequest(baseUrl, 'GET', '/auth/business/start?return_to=/', {
+                headers: { host: '127.0.0.1' }
+            });
+            assert.equal(loopback.response.status, 400);
+            assert.equal(loopback.text, 'Invalid auth handoff host');
+
+            const authorized = await rawHttpRequest(baseUrl, 'GET', '/auth/business/start?return_to=/', {
+                headers: { host: 'business.example' }
+            });
+            assert.equal(authorized.response.status, 302);
+
+            const csrf = await rawHttpRequest(baseUrl, 'GET', '/api/auth/csrf');
+            assert.equal(csrf.response.status, 200);
+            assert.match(JSON.parse(csrf.text).csrfToken, /^[a-f0-9]{64}$/);
+        } finally {
+            await closeRuntimeTestServer(server);
+        }
+    } finally {
+        if (hadNodeEnv) process.env.NODE_ENV = originalNodeEnv;
+        else delete process.env.NODE_ENV;
+    }
 });
 
 async function register(client, username = 'alice', password = 'StrongPass1') {
@@ -7913,30 +8276,18 @@ test('static hosting serves index and denies dotfiles with security headers', as
         assert.notEqual(encodedBackslashTraversal.response.status, 200);
         assert.doesNotMatch(encodedBackslashTraversal.text, /createApp/);
 
-        let symlinkCreated = false;
         try {
             fs.symlinkSync(outsideSecretPath, path.join(staticRoot, 'assets', 'linked-secret.txt'));
-            symlinkCreated = true;
         } catch (error) {
-            t.diagnostic(`skipping symlink boundary assertion: ${error.message}`);
+            assert.fail(`required static-boundary symlink fixture unavailable: ${error.message}`);
         }
-        if (symlinkCreated) {
-            const linkedSecret = await client.request('GET', '/assets/linked-secret.txt');
-            assert.equal(linkedSecret.response.status, 403);
-            assert.doesNotMatch(linkedSecret.text, /outside secret/);
-        }
+        const linkedSecret = await client.request('GET', '/assets/linked-secret.txt');
+        assert.equal(linkedSecret.response.status, 403);
+        assert.doesNotMatch(linkedSecret.text, /outside secret/);
 
         const bundle = await client.request('GET', '/js/bundles/core-foundation.bundle.js');
         assert.equal(bundle.response.status, 200);
         assert.match(bundle.text, /Generated by scripts\/build-bundles\.mjs/);
-
-        const publicListeningManifest = await client.request('GET', '/assets/generated/listening-exams/manifest.js');
-        assert.equal(publicListeningManifest.response.status, 200);
-        assert.match(publicListeningManifest.text, /__LISTENING_EXAM_MANIFEST__/);
-
-        const publicListeningIndex = await client.request('GET', '/assets/generated/listening-exams/listening-index.compat.js');
-        assert.equal(publicListeningIndex.response.status, 200);
-        assert.match(publicListeningIndex.text, /listeningExamIndex/);
 
         for (const protectedPath of [
             '/practice/reading/p1-high-01',
@@ -7947,6 +8298,8 @@ test('static hosting serves index and denies dotfiles with security headers', as
             '/assets/generated/reading-exams/p1-high-01.js',
             '/assets/generated/reading-explanations/p1-high-01.js',
             '/assets/generated/listening-exams/listening-practice-unified.html',
+            '/assets/generated/listening-exams/manifest.js',
+            '/assets/generated/listening-exams/listening-index.compat.js',
             '/ListeningPractice/P1/sample.html',
             '/listeningpractice/P1/sample.html',
             '/templates/legacy.html',
@@ -8038,8 +8391,8 @@ test('static hosting serves index and denies dotfiles with security headers', as
             assert.doesNotMatch(afterRevoke.text, /Listening Sample|__READING_EXAM_DATA__|Unified Listening/);
         }
         const publicManifestAfterRevoke = await revokedPublicSession.request('GET', '/assets/generated/listening-exams/manifest.js');
-        assert.equal(publicManifestAfterRevoke.response.status, 200);
-        assert.match(publicManifestAfterRevoke.text, /__LISTENING_EXAM_MANIFEST__/);
+        assert.equal(publicManifestAfterRevoke.response.status, 401);
+        assert.doesNotMatch(publicManifestAfterRevoke.text, /__LISTENING_EXAM_MANIFEST__/);
 
         client.setCookie('ielts.sid', '');
         client.setCookie('ielts.sv', '');
@@ -8173,19 +8526,15 @@ test('static boundary rechecks optional roots created after an initial miss', as
 
         const listeningRoot = path.join(staticRoot, 'ListeningPractice');
         fs.mkdirSync(listeningRoot, { recursive: true });
-        let symlinkCreated = false;
         try {
             fs.symlinkSync(outsideSecretPath, path.join(listeningRoot, 'linked-secret.txt'));
-            symlinkCreated = true;
         } catch (error) {
-            t.diagnostic(`skipping late symlink boundary assertion: ${error.message}`);
+            assert.fail(`required late static-boundary symlink fixture unavailable: ${error.message}`);
         }
 
-        if (symlinkCreated) {
-            const linkedSecret = await client.request('GET', '/ListeningPractice/linked-secret.txt');
-            assert.equal(linkedSecret.response.status, 403);
-            assert.doesNotMatch(linkedSecret.text, /late outside secret/);
-        }
+        const linkedSecret = await client.request('GET', '/ListeningPractice/linked-secret.txt');
+        assert.equal(linkedSecret.response.status, 403);
+        assert.doesNotMatch(linkedSecret.text, /late outside secret/);
     } finally {
         await client.close();
         fs.rmSync(staticRoot, { recursive: true, force: true });
